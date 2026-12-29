@@ -37,3 +37,15 @@ func TestNightlyRelay(t *testing.T) {
 		t.Fatalf("sweep: delivered %t, error %v", done, err)
 	}
 }
+
+// A ledger that cannot be read must not stop the steps after it, such as retention.
+func TestNightlyStepsRunAfterAFailure(t *testing.T) {
+	d := pg.NewDatabase(t)
+	cfg := config.Config{Env: config.Local, DatabaseURL: d.ReconcileURL, DBMaxConns: 2}
+	err := reconcile(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	for _, step := range []string{"reconcile: ", "reconcile canteen", "reconcile coop"} {
+		if err == nil || !strings.Contains(err.Error(), step) {
+			t.Errorf("missing %q in %v", step, err)
+		}
+	}
+}

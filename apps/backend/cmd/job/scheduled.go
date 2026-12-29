@@ -69,8 +69,10 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer pool.Close()
 	n := ledger.Nightly{Pool: pool, Clock: value.SystemClock{}, Log: log, Schema: finance.Name}
-	if _, err := n.Run(ctx); err != nil {
-		return fmt.Errorf("reconcile: %w", err)
+	// One failing step must not stop the others: retention and purges run every night.
+	_, runErr := n.Run(ctx)
+	if runErr != nil {
+		runErr = fmt.Errorf("reconcile: %w", runErr)
 	}
 	ownErr := errors.Join(reconcileOwn(ctx, cfg, log, canteen.Name), reconcileOwn(ctx, cfg, log, coop.Name))
 	feesErr := finance.ReconcileFees(ctx, pool, value.SystemClock{}, log)
@@ -93,7 +95,7 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	} else if uploadErr == nil {
 		log.WarnContext(ctx, "upload purge disabled without R2")
 	}
-	return errors.Join(sweep(ctx, cfg, log), ownErr, feesErr, uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
+	return errors.Join(sweep(ctx, cfg, log), runErr, ownErr, feesErr, uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
 }
 
 // reconcileOwn checks a ledger that a module keeps in its own schema (0070 NFR-003, 0071 NFR-002).
