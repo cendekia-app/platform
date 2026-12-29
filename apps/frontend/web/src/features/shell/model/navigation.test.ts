@@ -28,6 +28,10 @@ const context = (over: Partial<NavigationContext> = {}): NavigationContext => ({
   entitlements: allModules,
   flags: [
     { key: "finance.teller_deposit", enabled: true },
+    { key: "finance.cash_custody", enabled: true },
+    { key: "finance.day_close", enabled: true },
+    { key: "finance.deduction", enabled: true },
+    { key: "finance.withdrawal", enabled: true },
     { key: "finance.fees", enabled: true },
     { key: "billing.subscription_invoices", enabled: true },
   ],
@@ -73,8 +77,20 @@ describe("navigationFor", () => {
   });
 
   it("hides a page until its rollout flag is on", () => {
-    expect(routes(navigationFor(context({ flags: [] })))).not.toContain("/teller-desk/deposit");
-    expect(routes(navigationFor(context()))).toContain("/teller-desk/deposit");
+    const waiting = [
+      "/teller-desk/deposit",
+      "/teller-desk/handover",
+      "/savings/custody",
+      "/savings/handovers",
+      "/savings/withdrawals",
+      "/savings/deductions",
+      "/savings/purposes",
+      "/savings/purpose-payments",
+      "/savings/closing",
+    ];
+    const off = routes(navigationFor(context({ flags: [] })));
+    expect(off.filter((route) => waiting.includes(route))).toEqual([]);
+    expect(routes(navigationFor(context()))).toEqual(expect.arrayContaining(waiting));
   });
 
   it("hides every page the person has no lens on", () => {

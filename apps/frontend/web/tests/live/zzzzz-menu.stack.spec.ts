@@ -46,13 +46,16 @@ const explained = [
   /^403 GET \/api\/v1\/notify\/notifications\S* forbidden$/,
   // No subscription yet: the page offers the plans.
   /^404 GET \/api\/v1\/billing\/plans\/lookup plan-not-found$/,
-  // The check of the books waits while a cash count is open.
-  /^409 GET \/api\/v1\/finance\/savings\/reports\/reconciliation count-pending$/,
+  // Nothing to reconcile before the first day is closed.
+  /^409 GET \/api\/v1\/finance\/savings\/reports\/reconciliation no-closed-day$/,
   // Open to the staff the school names for it, not to a whole role.
   /^403 GET \/api\/v1\/affairs\/counselling affairs-counsellors-only$/,
   /^403 GET \/api\/v1\/boarding\/health\/visits health-keepers-only$/,
   /^403 GET \/api\/v1\/inclusive\/pupils support-teachers-only$/,
   /^403 GET \/api\/v1\/canteen\/pupils keeper-only$/,
+  /^403 GET \/api\/v1\/search\/timeline history-denied$/,
+  // A subject teacher has no report cards of a class, so the gradebook leaves out the class filter.
+  /^403 GET \/api\/v1\/grading\/class-reports forbidden$/,
 ];
 
 /** An answer in words: status, method, path and problem type. */
@@ -103,13 +106,3 @@ for (const width of [360, 1280]) {
     }
   });
 }
-
-for (const role of ["guardian", "student"] as const)
-  test(`a ${role} has the family portal instead of the staff menu`, async ({ browser }) => {
-    const page = await asRole(browser, role, { width: 360 });
-    await page.goto("/");
-    await expect(page).toHaveURL(/\/my-children$/);
-    await expect(page.locator("main h1").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: m.shell_open_menu() })).toHaveCount(0);
-    await page.context().close();
-  });

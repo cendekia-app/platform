@@ -132,6 +132,7 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         { key: "org.official.read", relation: "all" },
         { key: "notify.notification.read", relation: "own" },
         { key: "notify.notification.update", relation: "own" },
+        { key: "roster.class_group.read", relation: "own" },
         { key: "attendance.register.read", relation: "all" },
         { key: "attendance.register.create", relation: "all" },
         { key: "attendance.correction.create", relation: "all" },
@@ -340,6 +341,10 @@ export function createDemoShell(store: DemoStore): ShellRepository {
         entitlements: [...entitlementsOf(units), ...own],
         flags: [
           { key: "finance.teller_deposit", enabled: true },
+          { key: "finance.cash_custody", enabled: true },
+          { key: "finance.day_close", enabled: true },
+          { key: "finance.deduction", enabled: true },
+          { key: "finance.withdrawal", enabled: true },
           { key: "attendance.daily_register", enabled: true },
           { key: "finance.fees", enabled: true },
           { key: "roster.rollover", enabled: true },

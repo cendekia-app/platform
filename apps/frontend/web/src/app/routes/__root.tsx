@@ -7,14 +7,16 @@ import { RouteError } from "~/components/states/route-error";
 import { LockedBanner } from "~/features/cash-closing";
 import { PortalFrame } from "~/features/family-portal";
 import { PendingDepositsProvider } from "~/features/savings";
-import { AppShell } from "~/features/shell";
+import { AppShell, useIsReleased } from "~/features/shell";
 import { isExamPath, isPortalPath } from "~/lib/portal-paths";
 
 import { Devtools } from "../devtools";
 
 function SavingsBanner() {
   const path = useRouterState({ select: (state) => state.location.pathname });
-  return import.meta.env.VITE_API_MOCK !== "true" &&
+  const closes = useIsReleased("finance.day_close");
+  return closes &&
+    import.meta.env.VITE_API_MOCK !== "true" &&
     /^\/(?:finance\/savings|(?:family-|student-|class-)?savings|teller-desk)(?:\/|$)/.test(path) ? (
     <LockedBanner />
   ) : null;
