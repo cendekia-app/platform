@@ -1,5 +1,5 @@
 import type { Intake } from "@cendekia/api-client/admission";
-import { formatIsoDate, formatNumber } from "@cendekia/i18n";
+import { formatDate, formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -28,7 +28,6 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { admissionApi, keys } from "../hooks/admission-api";
 import { askedNames, paperNames, statementTitles } from "../model/form-plan";
 import {
-  day,
   languages,
   orders,
   seatsToMove,
@@ -145,7 +144,7 @@ export function WavePage({
             {state.label()}
           </Badge>,
           m.adm_grade_year({ grade: data.gradeLevelName, year: data.schoolYearName }),
-          m.adm_range({ from: day(data.opensOn), to: day(data.endsOn) }),
+          m.adm_range({ from: formatDate(data.opensOn), to: formatDate(data.endsOn) }),
         ]}
         actions={<WaveActions {...{ unit, can, data, ask, register, tracks }} />}
       />

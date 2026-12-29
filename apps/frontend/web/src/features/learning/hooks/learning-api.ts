@@ -29,16 +29,10 @@ import {
 } from "@cendekia/api-client/learning";
 
 import { json, ok } from "~/api/desk-requests";
+import { atVersion, idempotent } from "~/api/unit-requests";
 
 type Ref = { id: string; version: number };
 
-const at = (unit: string, { version }: Ref) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
-/** A retry after a lost answer carries the same key, so nothing is added twice. */
-const once = (unit: string, key: string) => ({
-  headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
-});
 const after = (cursor: string | undefined) => (cursor ? { cursor } : {});
 
 export type PlanFilter = Pick<ListLessonPlansParams, "subjectId" | "q" | "mine" | "archived">;
@@ -56,25 +50,25 @@ export const learningApi = {
     ok<LessonPlanPage>(listLessonPlans({ ...filter, limit: 50, ...after(cursor) }, json(unit))),
   plan: (unit: string, id: string) => ok<LessonPlan>(getLessonPlan(id, json(unit))),
   addPlan: (unit: string, key: string, body: LessonPlanForm) =>
-    ok<LessonPlan>(createLessonPlan(body, once(unit, key))),
+    ok<LessonPlan>(createLessonPlan(body, idempotent(unit, key))),
   savePlan: (unit: string, plan: Ref, body: LessonPlanUpdate) =>
-    ok<LessonPlan>(updateLessonPlan(plan.id, body, at(unit, plan))),
+    ok<LessonPlan>(updateLessonPlan(plan.id, body, atVersion(unit, plan.version))),
   schedule: async (unit: string, from: string, to: string) =>
     (await ok<LessonSchedule>(listLessonSchedule({ from, to }, json(unit)))).items,
   /** Without a plan the meetings are cleared. */
   setPlan: (unit: string, key: string, meetings: LessonMeeting[], planId?: string) =>
-    planLessons({ meetings, ...(planId ? { planId } : {}) }, once(unit, key)),
+    planLessons({ meetings, ...(planId ? { planId } : {}) }, idempotent(unit, key)),
 
   assignments: (unit: string, semesterId: string, cursor?: string) =>
     ok<AssignmentPage>(listAssignments({ semesterId, limit: 50, ...after(cursor) }, json(unit))),
   give: async (unit: string, key: string, body: AssignmentForm) =>
-    (await ok<AssignmentPage>(createAssignments(body, once(unit, key)))).items,
+    (await ok<AssignmentPage>(createAssignments(body, idempotent(unit, key)))).items,
   assignment: (unit: string, id: string) => ok<Assignment>(getAssignment(id, json(unit))),
   saveAssignment: (unit: string, one: Ref, body: AssignmentText) =>
-    ok<Assignment>(updateAssignment(one.id, body, at(unit, one))),
-  discard: (unit: string, one: Ref) => discardAssignment(one.id, at(unit, one)),
+    ok<Assignment>(updateAssignment(one.id, body, atVersion(unit, one.version))),
+  discard: (unit: string, one: Ref) => discardAssignment(one.id, atVersion(unit, one.version)),
   saveWork: (unit: string, one: Ref, body: AssignmentWork) =>
-    ok<Assignment>(saveAssignmentWork(one.id, body, at(unit, one))),
+    ok<Assignment>(saveAssignmentWork(one.id, body, atVersion(unit, one.version))),
   send: (unit: string, one: Ref, body: AssignmentSendForm) =>
-    ok<AssignmentSent>(sendAssignmentScores(one.id, body, at(unit, one))),
+    ok<AssignmentSent>(sendAssignmentScores(one.id, body, atVersion(unit, one.version))),
 };

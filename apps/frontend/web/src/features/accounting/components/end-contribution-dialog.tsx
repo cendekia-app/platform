@@ -1,4 +1,5 @@
 import type { Contribution } from "@cendekia/api-client/accounting";
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Select } from "@cendekia/ui/components/select";
@@ -7,7 +8,6 @@ import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { transfersApi } from "../hooks/transfers-api";
-import { monthName } from "../model/months";
 import { lastMonths } from "../model/transfers";
 
 /** Stops a contribution after a month, or takes back one that no school paid yet. */
@@ -41,7 +41,7 @@ export function EndContributionDialog({
             required
             placeholder={m.group_prompt()}
             options={[
-              ...months.map((value) => ({ value, label: monthName(value) })),
+              ...months.map((value) => ({ value, label: formatCalendarMonth(value) })),
               ...(never ? [{ value: never, label: m.acc_due_never() }] : []),
             ]}
           />

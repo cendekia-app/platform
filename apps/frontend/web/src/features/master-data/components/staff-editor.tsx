@@ -249,8 +249,11 @@ function History({
                 <Tags
                   items={[
                     target.endsOn
-                      ? m.student_range({ from: day(target.startsOn), to: day(target.endsOn) })
-                      : m.student_from({ from: day(target.startsOn) }),
+                      ? m.student_range({
+                          from: formatDate(target.startsOn),
+                          to: formatDate(target.endsOn),
+                        })
+                      : m.student_from({ from: formatDate(target.startsOn) }),
                   ]}
                 />
               </div>
@@ -294,8 +297,6 @@ function TaskFields({ action, errors }: { action: Action | undefined; errors: Er
     </section>
   );
 }
-
-const day = (iso: string) => formatDate(new Date(iso));
 
 function editorTitle(editor: Editor) {
   if (editor.kind === "detail") return editor.fullName;

@@ -1,5 +1,5 @@
 import type { FoundationStatements } from "@cendekia/api-client/accounting";
-import { formatIsoDate, formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
@@ -18,7 +18,6 @@ import { ListState } from "~/components/directory/directory-card";
 
 import { booksApi, keys } from "../hooks/books-api";
 import { groupColumns, groupTable, groupYears, unmatchedParties } from "../model/group";
-import { monthName } from "../model/months";
 import {
   periodText,
   reportColumns,
@@ -80,7 +79,7 @@ export function FoundationStatementsPage({ foundation }: { foundation: string })
           onValueChange={(value) => void go(value)}
           options={months.toReversed().map((value) => ({
             value,
-            label: m.acc_until_month({ month: monthName(value) }),
+            label: m.acc_until_month({ month: formatCalendarMonth(value) }),
           }))}
         />
       </Block>

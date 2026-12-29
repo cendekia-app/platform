@@ -24,10 +24,7 @@ import {
 } from "@cendekia/api-client/grading";
 
 import { json, ok } from "~/api/desk-requests";
-
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
+import { atVersion } from "~/api/unit-requests";
 
 type BookRef = Pick<Gradebook, "teachingId" | "semesterId" | "version">;
 type ClassRef = Pick<ClassReport, "classGroupId" | "semesterId" | "version">;
@@ -76,27 +73,31 @@ export const gradingApi = {
   book: (unit: string, semester: string, teaching: string) =>
     ok<Gradebook>(getGradebook(teaching, semester, json(unit))),
   savePlan: (unit: string, b: BookRef, body: GradebookPlan) =>
-    ok<Gradebook>(saveGradebookPlan(b.teachingId, b.semesterId, body, at(unit, b.version))),
+    ok<Gradebook>(saveGradebookPlan(b.teachingId, b.semesterId, body, atVersion(unit, b.version))),
   saveScores: (unit: string, b: BookRef, body: ScoreChanges) =>
-    ok<Gradebook>(saveScores(b.teachingId, b.semesterId, body, at(unit, b.version))),
+    ok<Gradebook>(saveScores(b.teachingId, b.semesterId, body, atVersion(unit, b.version))),
   handIn: (unit: string, b: BookRef) =>
-    ok<Gradebook>(submitGradebook(b.teachingId, b.semesterId, at(unit, b.version))),
+    ok<Gradebook>(submitGradebook(b.teachingId, b.semesterId, atVersion(unit, b.version))),
   giveBack: (unit: string, b: BookRef, reason: string) =>
-    ok<Gradebook>(returnGradebook(b.teachingId, b.semesterId, { reason }, at(unit, b.version))),
+    ok<Gradebook>(
+      returnGradebook(b.teachingId, b.semesterId, { reason }, atVersion(unit, b.version)),
+    ),
 
   reports: async (unit: string, semesterId: string) =>
     (await ok<ClassReportList>(listClassReports({ semesterId }, json(unit)))).items,
   report: (unit: string, semester: string, classGroup: string) =>
     ok<ClassReport>(getClassReport(classGroup, semester, json(unit))),
   saveEntries: (unit: string, r: ClassRef, items: ReportEntry[]) =>
-    ok<ClassReport>(saveClassReport(r.classGroupId, r.semesterId, { items }, at(unit, r.version))),
+    ok<ClassReport>(
+      saveClassReport(r.classGroupId, r.semesterId, { items }, atVersion(unit, r.version)),
+    ),
   submit: (unit: string, r: ClassRef) =>
-    ok<ClassReport>(submitClassReport(r.classGroupId, r.semesterId, at(unit, r.version))),
+    ok<ClassReport>(submitClassReport(r.classGroupId, r.semesterId, atVersion(unit, r.version))),
   publish: (unit: string, r: ClassRef) =>
-    ok<ClassReport>(publishClassReport(r.classGroupId, r.semesterId, at(unit, r.version))),
+    ok<ClassReport>(publishClassReport(r.classGroupId, r.semesterId, atVersion(unit, r.version))),
   reopen: (unit: string, r: ClassRef, reason: string) =>
     ok<ClassReport>(
-      returnClassReport(r.classGroupId, r.semesterId, { reason }, at(unit, r.version)),
+      returnClassReport(r.classGroupId, r.semesterId, { reason }, atVersion(unit, r.version)),
     ),
   cards: async (unit: string, semester: string, classGroup: string) =>
     (await ok<ReportCards>(listClassCards(classGroup, semester, json(unit)))).items,

@@ -8,7 +8,7 @@ import {
   declineIncomingTransferBodyReasonMax,
   declineIncomingTransferBodyReasonMin,
 } from "@cendekia/contracts/people";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
@@ -38,7 +38,7 @@ import { ListState, Pager } from "~/components/directory/directory-card";
 import { PageMessage } from "~/components/states/page-message";
 
 import { decide, offer, offers, transferUnits, type Decision } from "../hooks/student-status-api";
-import { day, offerLabel, studentProblem } from "../model/student-status";
+import { offerLabel, studentProblem } from "../model/student-status";
 import { Waiting } from "./waiting";
 
 type Access = { read: boolean; accept: boolean; decline: boolean };
@@ -152,8 +152,8 @@ const cells = (row: IncomingTransferSummary, source: string) => [
   <span key="source" className="truncate">
     {source}
   </span>,
-  day(row.effectiveOn),
-  row.status === "pending" ? day(row.expiresAt) : offerLabel[row.status](),
+  formatDate(row.effectiveOn),
+  row.status === "pending" ? formatDate(row.expiresAt) : offerLabel[row.status](),
 ];
 
 type OfferProps = {
@@ -313,11 +313,11 @@ function Facts({ row, source }: { row: IncomingTransfer; source: string }) {
         { label: m.staff_name(), value: row.studentName || "-" },
         {
           label: m.pupil_birthday(),
-          value: row.studentBirthDate ? day(row.studentBirthDate) : "-",
+          value: row.studentBirthDate ? formatDate(row.studentBirthDate) : "-",
         },
         { label: m.pupil_nisn(), value: row.studentNisn || "-" },
         { label: m.transfer_origin(), value: source },
-        { label: m.transfer_moved_on(), value: day(row.effectiveOn) },
+        { label: m.transfer_moved_on(), value: formatDate(row.effectiveOn) },
         { label: m.transfer_guardians(), value: String(row.guardianCount ?? 0) },
       ]}
     />

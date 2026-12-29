@@ -1,5 +1,5 @@
 import type { IncomingLetter } from "@cendekia/api-client/administration";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { DataList } from "@cendekia/ui/components/data-list";
@@ -31,7 +31,7 @@ import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { keys, officeApi } from "../hooks/office-api";
-import { day, incomingTable } from "../model/letter";
+import { incomingTable } from "../model/letter";
 
 type Asking = { kind: "add" } | { kind: "read" | "edit"; one: IncomingLetter };
 
@@ -114,7 +114,7 @@ export function IncomingLetters({
                     </span>
                   </span>,
                   one.sender,
-                  day(one.receivedOn),
+                  formatDate(one.receivedOn),
                   one.number,
                 ],
               }))}
@@ -171,8 +171,8 @@ function Reader({
             items={[
               { label: m.ofc_sender(), value: one.sender },
               { label: m.ofc_summary(), value: one.summary },
-              { label: m.ofc_received_on(), value: day(one.receivedOn) },
-              { label: m.ofc_written_on(), value: day(one.writtenOn) },
+              { label: m.ofc_received_on(), value: formatDate(one.receivedOn) },
+              { label: m.ofc_written_on(), value: formatDate(one.writtenOn) },
               { label: m.ofc_their_number(), value: one.letterNumber || "–" },
               { label: m.ofc_handler(), value: one.addressee || "–" },
               { label: m.ofc_note(), value: one.note || "–" },

@@ -4,13 +4,14 @@ import type {
   LibraryLoan,
   LibraryLoanForm,
 } from "@cendekia/api-client/library";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { errorMessage, problemCode } from "~/api/errors";
 
-import { day, type Answer } from "../model/loan";
+import { type Answer } from "../model/loan";
 import { libraryApi } from "./library-api";
 
 /** The desk answers beside the field, so no toast repeats it. */
@@ -57,7 +58,10 @@ export function useLending(unit: string, start: BorrowerLookup["borrower"]) {
       setAccount(next);
       const lent = next.loans.find((loan) => loan.code === code);
       if (lent)
-        setAnswer({ ok: true, text: m.lib_lent({ title: lent.title, day: day(lent.dueOn) }) });
+        setAnswer({
+          ok: true,
+          text: m.lib_lent({ title: lent.title, day: formatDate(lent.dueOn) }),
+        });
       changed();
     },
     onError: (error, loan) => {
@@ -82,7 +86,10 @@ export function useLending(unit: string, start: BorrowerLookup["borrower"]) {
       setAccount(next);
       setAnswer({
         ok: true,
-        text: how === "renew" ? m.lib_renewed({ title, day: day(due) }) : m.lib_returned({ title }),
+        text:
+          how === "renew"
+            ? m.lib_renewed({ title, day: formatDate(due) })
+            : m.lib_returned({ title }),
       });
       changed();
     },

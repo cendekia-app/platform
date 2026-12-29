@@ -5,11 +5,12 @@ import type {
   PaySlip,
   PaySlipLine,
 } from "@cendekia/api-client/payroll";
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import type { ExportTable } from "~/lib/spreadsheet";
 
-import { monthName, percent } from "./words";
+import { percent } from "./words";
 
 const step = (month: string, count: number) => {
   const next = new Date(`${month}-01T00:00:00Z`);
@@ -78,7 +79,7 @@ export const taxTable = (run: Pick<PayRun, "month" | "slips">): ExportTable => (
   ],
   rows: run.slips.map((slip) => [
     slip.name,
-    monthName(run.month),
+    formatCalendarMonth(run.month),
     slip.terms.taxStatus,
     slip.terms.permanent ? m.pay_permanent() : m.pay_not_permanent(),
     slip.taxGross,

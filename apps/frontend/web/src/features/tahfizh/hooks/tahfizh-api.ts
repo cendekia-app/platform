@@ -26,14 +26,9 @@ import {
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
+import { uncachedJson, idempotentJson } from "~/api/unit-requests";
 
 import type { Group } from "../model/groups";
-
-/** Nothing about a pupil may stay in the browser's cache. */
-const read = (unit: string) => ({ ...json(unit), cache: "no-store" as const });
-const once = (unit: string, key: string) => ({
-  headers: { ...json(unit).headers, "Idempotency-Key": key },
-});
 
 export const keys = {
   halaqahs: (unit: string) => ["tahfizh", unit, "halaqahs"],
@@ -44,7 +39,7 @@ export const keys = {
 };
 
 export const tahfizhApi = {
-  halaqahs: (unit: string) => ok<Halaqahs>(listHalaqahs(read(unit))),
+  halaqahs: (unit: string) => ok<Halaqahs>(listHalaqahs(uncachedJson(unit))),
   save: (unit: string, key: string, form: HalaqahForm, halaqah?: Halaqah) =>
     ok<Halaqah>(
       halaqah
@@ -53,7 +48,7 @@ export const tahfizhApi = {
             { ...form, archived: false },
             { headers: { ...json(unit).headers, "If-Match": `"${halaqah.version}"` } },
           )
-        : createHalaqah(form, once(unit, key)),
+        : createHalaqah(form, idempotentJson(unit, key)),
     ),
   close: (unit: string, { id, name, staffId, version }: Halaqah) =>
     ok<Halaqah>(
@@ -67,17 +62,17 @@ export const tahfizhApi = {
     ok<TahfizhProgress>(
       listTahfizhProgress(
         kind === "halaqah" ? { halaqahId: id } : { classGroupId: id },
-        read(unit),
+        uncachedJson(unit),
       ),
     ),
   student: (unit: string, student: string) =>
-    ok<StudentTahfizh>(getStudentTahfizh(student, read(unit))),
+    ok<StudentTahfizh>(getStudentTahfizh(student, uncachedJson(unit))),
   record: (unit: string, key: string, deposit: DepositForm) =>
-    ok<Deposit>(recordDeposit(deposit, once(unit, key))),
+    ok<Deposit>(recordDeposit(deposit, idempotentJson(unit, key))),
   voidDeposit: (unit: string, id: string, reason: string) =>
     voidDeposit(id, { reason }, json(unit)),
   examine: (unit: string, key: string, exam: TahfizhExamForm) =>
-    ok<TahfizhExam>(recordTahfizhExam(exam, once(unit, key))),
+    ok<TahfizhExam>(recordTahfizhExam(exam, idempotentJson(unit, key))),
   voidExam: (unit: string, id: string, reason: string) =>
     voidTahfizhExam(id, { reason }, json(unit)),
   aim: (unit: string, studentIds: string[], goal?: GoalText) =>

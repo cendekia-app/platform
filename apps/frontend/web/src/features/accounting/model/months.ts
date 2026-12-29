@@ -1,5 +1,4 @@
 import type { BookCalendar } from "@cendekia/api-client/accounting";
-import { formatMonthYear } from "@cendekia/i18n";
 
 /** A month is written as "2026-07". */
 const iso = (year: number, month: number, day: number) =>
@@ -7,8 +6,6 @@ const iso = (year: number, month: number, day: number) =>
 const parts = (day: string) => [Number(day.slice(0, 4)), Number(day.slice(5, 7))] as const;
 
 export const monthOf = (day: string) => day.slice(0, 7);
-export const monthName = (month: string) =>
-  formatMonthYear(new Date(`${month}-01T00:00:00Z`), { timeZone: "UTC" });
 
 export const monthDays = (month: string) => {
   const [year, number] = parts(month);

@@ -16,11 +16,9 @@ import {
 } from "@cendekia/api-client/roster";
 
 import { allPages } from "~/api/all-pages";
+import { atVersion } from "~/api/unit-requests";
 
 const scope = (unit: string) => ({ cache: "no-store" as const, headers: { "X-Unit-ID": unit } });
-const at = (unit: string, plan: YearRollover) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${plan.version}"` },
-});
 
 /** The body of a saved or read plan, or an error when the server answered with anything else. */
 function ok<R extends { status: number; data: unknown }>(
@@ -83,11 +81,14 @@ export const rolloverApi = {
       ),
     ),
   decide: async (unit: string, plan: YearRollover, body: DecideYearRolloverRequest) =>
-    ok("decideYearRollover", await decideYearRollover(plan.id, body, at(unit, plan))),
+    ok(
+      "decideYearRollover",
+      await decideYearRollover(plan.id, body, atVersion(unit, plan.version)),
+    ),
   submit: async (unit: string, plan: YearRollover) =>
-    ok("submitYearRollover", await submitYearRollover(plan.id, at(unit, plan))),
+    ok("submitYearRollover", await submitYearRollover(plan.id, atVersion(unit, plan.version))),
   giveBack: async (unit: string, plan: YearRollover) =>
-    ok("returnYearRollover", await returnYearRollover(plan.id, at(unit, plan))),
+    ok("returnYearRollover", await returnYearRollover(plan.id, atVersion(unit, plan.version))),
   open: async (unit: string, plan: YearRollover, body: LockYearRolloverRequest) =>
-    ok("lockYearRollover", await lockYearRollover(plan.id, body, at(unit, plan))),
+    ok("lockYearRollover", await lockYearRollover(plan.id, body, atVersion(unit, plan.version))),
 };

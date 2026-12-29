@@ -1,4 +1,5 @@
 import type { AuditFinding, FoundationAudit } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -10,7 +11,6 @@ import { CaretLeftIcon } from "@phosphor-icons/react";
 import { Facts } from "~/components/display/fact-list";
 
 import { auditMark, findingMark, openFindings, weights } from "../model/audit";
-import { dayText } from "../model/day";
 import type { Governed, Viewer } from "../model/reader";
 import type { AuditCan, AuditStep } from "./audit-dialogs";
 
@@ -106,16 +106,19 @@ export function AuditView({
                 {
                   label: m.gov_audit_period(),
                   value: m.gov_span({
-                    from: dayText(audit.checkedFrom),
-                    to: dayText(audit.checkedTo),
+                    from: formatShortDate(audit.checkedFrom),
+                    to: formatShortDate(audit.checkedTo),
                   }),
                 },
                 {
                   label: m.gov_audit_days(),
-                  value: m.gov_span({ from: dayText(audit.startsOn), to: dayText(audit.endsOn) }),
+                  value: m.gov_span({
+                    from: formatShortDate(audit.startsOn),
+                    to: formatShortDate(audit.endsOn),
+                  }),
                 },
                 ...(audit.closedOn
-                  ? [{ label: m.gov_audit_closed_on(), value: dayText(audit.closedOn) }]
+                  ? [{ label: m.gov_audit_closed_on(), value: formatShortDate(audit.closedOn) }]
                   : []),
               ]}
             />
@@ -170,7 +173,7 @@ function FindingCard({
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Badge tone={mark.tone}>{mark.text}</Badge>
             <Badge>{weights[finding.weight]()}</Badge>
-            <Badge>{m.gov_finding_due({ day: dayText(finding.dueOn) })}</Badge>
+            <Badge>{m.gov_finding_due({ day: formatShortDate(finding.dueOn) })}</Badge>
           </div>
         </div>
         {parts.map((part) => (
@@ -180,7 +183,7 @@ function FindingCard({
           <div className="flex flex-col gap-3 rounded-lg bg-subtle p-4">
             {finding.answer && finding.answeredOn && (
               <Told
-                label={m.gov_finding_answered({ day: dayText(finding.answeredOn) })}
+                label={m.gov_finding_answered({ day: formatShortDate(finding.answeredOn) })}
                 text={finding.answer}
               />
             )}

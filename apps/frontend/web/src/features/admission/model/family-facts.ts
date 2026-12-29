@@ -1,8 +1,8 @@
 import type { Application } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { relationships } from "./form";
-import { day } from "./intake";
 
 type Family = Pick<Application, "child" | "guardian">;
 
@@ -17,7 +17,7 @@ export function familyFacts({ child, guardian }: Family) {
       },
       {
         label: m.pupil_birthday(),
-        value: [child.birthPlace, day(child.birthDate)].filter(Boolean).join(", "),
+        value: [child.birthPlace, formatDate(child.birthDate)].filter(Boolean).join(", "),
       },
     );
     if (child.previousSchool)

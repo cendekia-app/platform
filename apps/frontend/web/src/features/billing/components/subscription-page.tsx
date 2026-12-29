@@ -1,5 +1,5 @@
 import { ApiError } from "@cendekia/api-client";
-import { formatDate, formatIsoDate, formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatShortDate, formatIsoDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -26,7 +26,6 @@ const states: Record<
   read_only: { label: m.prepaid_readonly, tone: "warning" },
   not_active: { label: m.prepaid_inactive, tone: "neutral" },
 };
-const dayText = (day: string) => formatDate(new Date(day), { month: "short" });
 
 /** The foundation's plan, period, student quota and modules (spec 0032 UX-001). Only the console changes them. */
 export function SubscriptionPage({ unit }: { unit: string | null }) {
@@ -115,8 +114,8 @@ function Agreement({ data }: { data: Subscription }) {
           of={m.prepaid_days_left()}
           meter={period.passed}
           facts={[
-            { label: m.prepaid_starts(), value: dayText(agreement.startsOn) },
-            { label: m.prepaid_ends(), value: dayText(agreement.endsOn) },
+            { label: m.prepaid_starts(), value: formatShortDate(agreement.startsOn) },
+            { label: m.prepaid_ends(), value: formatShortDate(agreement.endsOn) },
           ]}
         />
         <Quota data={data} />
@@ -141,8 +140,8 @@ function Agreement({ data }: { data: Subscription }) {
                     {row.startsOn && row.endsOn && (
                       <span className="block text-xs text-muted-foreground">
                         {m.prepaid_until({
-                          start: dayText(row.startsOn),
-                          end: dayText(row.endsOn),
+                          start: formatShortDate(row.startsOn),
+                          end: formatShortDate(row.endsOn),
                         })}
                       </span>
                     )}
@@ -182,7 +181,7 @@ function Quota({ data }: { data: Subscription }) {
         quota.over
           ? { label: m.prepaid_quota_over(), value: formatNumber(quota.over) }
           : { label: m.prepaid_quota_left(), value: formatNumber(quota.left) },
-        { label: m.prepaid_counted(), value: dayText(quota.countedAt) },
+        { label: m.prepaid_counted(), value: formatShortDate(quota.countedAt) },
       ]}
     />
   );

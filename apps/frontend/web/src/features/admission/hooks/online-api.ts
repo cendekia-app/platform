@@ -17,8 +17,9 @@ import {
 } from "@cendekia/api-client/admission";
 
 import { json, ok } from "~/api/desk-requests";
+import { atVersion } from "~/api/unit-requests";
 
-import { at, keys } from "./admission-api";
+import { keys } from "./admission-api";
 
 export const onlineKeys = {
   portal: (unit: string) => ["admission", unit, "portal"],
@@ -37,11 +38,11 @@ export const onlineApi = {
   answers: (unit: string, id: string, sensitive = false) =>
     ok<FormAnswers>(getSubmissionAnswers(id, { sensitive }, json(unit))),
   take: (unit: string, form: OnlineForm, documentsSeen: IntakeDocumentsItem[]) =>
-    ok<OnlineForm>(takeSubmission(form.id, { documentsSeen }, at(unit, form))),
+    ok<OnlineForm>(takeSubmission(form.id, { documentsSeen }, atVersion(unit, form.version))),
   sendBack: (unit: string, form: OnlineForm, reason: string) =>
-    ok<OnlineForm>(returnSubmission(form.id, { reason }, at(unit, form))),
+    ok<OnlineForm>(returnSubmission(form.id, { reason }, atVersion(unit, form.version))),
   refuse: (unit: string, form: OnlineForm, reason: string) =>
-    ok<OnlineForm>(refuseSubmission(form.id, { reason }, at(unit, form))),
+    ok<OnlineForm>(refuseSubmission(form.id, { reason }, atVersion(unit, form.version))),
   renewCode: async (unit: string, form: OnlineForm) =>
-    (await ok<RenewedCode>(renewSubmissionCode(form.id, at(unit, form)))).code,
+    (await ok<RenewedCode>(renewSubmissionCode(form.id, atVersion(unit, form.version)))).code,
 };

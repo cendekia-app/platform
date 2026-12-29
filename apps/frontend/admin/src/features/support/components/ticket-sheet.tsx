@@ -7,7 +7,7 @@ import {
   type SupportTicket,
   type UpdateSupportTicketRequestCategory,
 } from "@cendekia/api-client/billing";
-import { formatDateTime, formatIsoDate, formatNumber } from "@cendekia/i18n";
+import { formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -24,14 +24,13 @@ import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField } from "~/components/record-fields";
 import { matchOptions, ok, readOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
+import { recordedTime } from "~/lib/recorded-time";
 import { reporterRoles, ticketCategories, ticketChannels, ticketStates } from "~/lib/words";
 
 import { QuestionTalk } from "./question-talk";
 import { SolveQuestion } from "./solve-question";
 
 type Step = "edit" | "respond" | "resolve" | "reopen";
-
-const at = (value?: string) => (value ? formatDateTime(new Date(value)) : m.console_not_yet());
 
 /** A ticket from the first message to its solution, with the next step as the main button. */
 export function TicketSheet({
@@ -89,8 +88,8 @@ export function TicketSheet({
           { label: m.console_ticket_channel(), value: ticketChannels[ticket.channel]() },
           ...(ticket.page ? [{ label: m.console_question_page(), value: ticket.page }] : []),
           { label: m.console_ticket_reporter(), value: reporterRoles[ticket.reporterRole]() },
-          { label: m.console_ticket_received(), value: at(ticket.receivedAt) },
-          { label: m.console_ticket_responded_at(), value: at(ticket.respondedAt) },
+          { label: m.console_ticket_received(), value: recordedTime(ticket.receivedAt) },
+          { label: m.console_ticket_responded_at(), value: recordedTime(ticket.respondedAt) },
           ...(ticket.firstResponseWorkingMinutes === undefined
             ? []
             : [
@@ -99,7 +98,7 @@ export function TicketSheet({
                   value: workingTime(ticket.firstResponseWorkingMinutes),
                 },
               ]),
-          { label: m.console_ticket_resolved_at(), value: at(ticket.resolvedAt) },
+          { label: m.console_ticket_resolved_at(), value: recordedTime(ticket.resolvedAt) },
         ]}
       />
       {asked && <QuestionTalk ticket={ticket} />}

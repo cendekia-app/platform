@@ -1,5 +1,5 @@
 import type { Class, MonthlyReport } from "@cendekia/api-client/attendance";
-import { formatNumber } from "@cendekia/i18n";
+import { formatCalendarMonth, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { SegmentBar } from "@cendekia/ui/charts/segment-bar";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -13,7 +13,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 
 import { monthlyReport } from "../hooks/attendance-api";
-import { monthName, plainDay, recentMonths, share } from "../model/school-day";
+import { plainDay, recentMonths, share } from "../model/school-day";
 
 /** One class over one month, with what is missing said apart from what was absent. */
 export function MonthPanel({
@@ -55,7 +55,7 @@ export function MonthPanel({
           className="sm:w-48"
           value={month}
           onValueChange={setMonth}
-          options={months.map((value) => ({ value, label: monthName(value) }))}
+          options={months.map((value) => ({ value, label: formatCalendarMonth(value) }))}
         />
       </div>
       {query.data ? (

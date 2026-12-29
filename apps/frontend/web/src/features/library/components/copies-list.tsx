@@ -1,11 +1,11 @@
 import type { LibraryCopy } from "@cendekia/api-client/library";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 
 import { whereabouts } from "../model/book";
-import { day } from "../model/loan";
 
 /** The copies of a title. Who has one is told at the desk, not here. */
 export function CopiesList({
@@ -37,7 +37,7 @@ export function CopiesList({
           ...(onOpen && { onClick: () => onOpen(copy) }),
           cells: [
             copy.code,
-            copy.dueOn ? day(copy.dueOn) : "–",
+            copy.dueOn ? formatDate(copy.dueOn) : "–",
             <Badge key="state" tone={tone}>
               {label}
             </Badge>,

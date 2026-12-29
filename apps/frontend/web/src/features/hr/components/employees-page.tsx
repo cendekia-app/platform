@@ -1,4 +1,5 @@
 import type { EmployeeSummary } from "@cendekia/api-client/hr";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card } from "@cendekia/ui/components/card";
@@ -24,7 +25,6 @@ import {
   statusLabel,
   toCheck,
 } from "../model/employee";
-import { day } from "../model/period";
 import { EmployeePage } from "./employee-page";
 
 /** Who works at the school and on what terms (spec 0045). `pegawai` is the person whose file is open. */
@@ -122,7 +122,7 @@ function People({
             <span className="font-normal text-muted-foreground">{positionsOf(one)}</span>
           </span>,
           one.employment ? statusLabel[one.employment.status]() : "–",
-          one.employment?.joinedOn ? day(one.employment.joinedOn) : "–",
+          one.employment?.joinedOn ? formatDate(one.employment.joinedOn) : "–",
           <Paper key="paper" one={one} />,
         ],
       }))}
@@ -135,5 +135,5 @@ function Paper({ one }: { one: EmployeeSummary }) {
   if (check) return <Badge tone={check.tone}>{check.text}</Badge>;
   if (!one.contract) return "–";
   const last = lastDay(one.contract);
-  return last ? m.hr_alert_ends({ day: day(last) }) : m.hr_in_force();
+  return last ? m.hr_alert_ends({ day: formatDate(last) }) : m.hr_in_force();
 }

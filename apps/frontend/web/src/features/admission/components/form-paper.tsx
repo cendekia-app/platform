@@ -4,6 +4,7 @@ import type {
   Intake,
   IntakeDocumentsItem,
 } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
 
@@ -11,7 +12,7 @@ import { agreementOf, answered, labelOf } from "~/lib/biodata";
 import { plainDay } from "~/lib/day-text";
 
 import { relationships } from "../model/form";
-import { day, paperName } from "../model/intake";
+import { paperName } from "../model/intake";
 
 type Line = {
   key: string;
@@ -187,7 +188,7 @@ function laterPart({ wave, sections, row }: Form) {
             <p className="mt-2">
               <Box ticked={!!agreed} />
               {agreed
-                ? m.apply_statement_agreed_on({ date: day(agreed.by.at) })
+                ? m.apply_statement_agreed_on({ date: formatDate(agreed.by.at) })
                 : m.apply_statement_agree()}
             </p>
           </section>

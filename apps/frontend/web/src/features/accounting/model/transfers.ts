@@ -3,11 +3,11 @@ import type {
   ContributionMonth,
   UnitTransfer,
 } from "@cendekia/api-client/accounting";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
-import { monthName, monthOf, monthsBetween, moveMonth } from "./months";
+import { monthOf, monthsBetween, moveMonth } from "./months";
 
 export type Mark = { text: string; tone: BadgeTone };
 
@@ -98,7 +98,7 @@ export const askedText = ({ amount, share }: Pick<Contribution, "amount" | "shar
     : formatRupiah(amount);
 
 export const paysText = ({ paysName, pays }: Pick<UnitTransfer, "paysName" | "pays">) =>
-  pays && m.acc_due_memo({ name: paysName, month: monthName(monthOf(pays.month)) });
+  pays && m.acc_due_memo({ name: paysName, month: formatCalendarMonth(monthOf(pays.month)) });
 
 /** "2,5" typed by a person, in hundredths of a percent; undefined when it is not a share up to 100. */
 export function shareOf(text: string): number | undefined {

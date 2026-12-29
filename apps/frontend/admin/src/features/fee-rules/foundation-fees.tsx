@@ -1,5 +1,5 @@
 import { listFeeAuthorities, type UnitSummary } from "@cendekia/api-client/org";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatCalendarDay, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { OrgAvatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -12,7 +12,7 @@ import { ok, readOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
 
 import { RuleSheet } from "./components/rule-sheet";
-import { dayText, feeKinds, sortRules, standing } from "./model";
+import { feeKinds, sortRules, standing } from "./model";
 
 /** What each school may collect from families. A school without an approved rule cannot bill anyone. */
 export function FoundationFees({ foundation }: { foundation: string }) {
@@ -66,7 +66,7 @@ export function FoundationFees({ foundation }: { foundation: string }) {
                   </Badge>
                 </span>
               </span>,
-              latest ? dayText(latest.validThrough) : "–",
+              latest ? formatCalendarDay(latest.validThrough) : "–",
               <Badge key="state" tone={state.tone}>
                 {state.label}
               </Badge>,

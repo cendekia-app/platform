@@ -1,5 +1,4 @@
 import type { FeeAuthority } from "@cendekia/api-client/org";
-import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
@@ -10,7 +9,6 @@ export const feeKinds: Record<FeeKind, () => string> = {
   reenrolment: m.fee_kind_reenrolment,
   activity: m.fee_kind_activity,
 };
-export const dayText = (day: string) => formatDate(new Date(`${day}T12:00:00+07:00`));
 
 /** The rule a school collects under now, the one waiting for a second person, and what came before. */
 export function sortRules(rules: FeeAuthority[]) {

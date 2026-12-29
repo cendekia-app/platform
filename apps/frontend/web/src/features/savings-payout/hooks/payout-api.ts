@@ -27,13 +27,10 @@ import {
 
 import { json, ok, readGuardians } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
+import { atVersion } from "~/api/unit-requests";
 import type { DeskPort } from "~/components/desk/desk-request";
 
 import { deskRequest, paymentOf } from "../model/payout";
-
-const at = (unit: string, batch: PayoutBatch) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${batch.version}"` },
-});
 
 export const payoutApi = {
   batches: (unit: string) =>
@@ -69,13 +66,13 @@ export const payoutApi = {
       ),
     ),
   approve: (unit: string, batch: PayoutBatch) =>
-    ok<PayoutBatch>(approvePayoutBatch(batch.id, at(unit, batch))),
+    ok<PayoutBatch>(approvePayoutBatch(batch.id, atVersion(unit, batch.version))),
   sendBack: (unit: string, batch: PayoutBatch, reason: string) =>
-    ok<PayoutBatch>(rejectPayoutBatch(batch.id, { reason }, at(unit, batch))),
+    ok<PayoutBatch>(rejectPayoutBatch(batch.id, { reason }, atVersion(unit, batch.version))),
   cancel: (unit: string, batch: PayoutBatch, reason: string) =>
-    ok<PayoutBatch>(cancelPayoutBatch(batch.id, { reason }, at(unit, batch))),
+    ok<PayoutBatch>(cancelPayoutBatch(batch.id, { reason }, atVersion(unit, batch.version))),
   close: (unit: string, batch: PayoutBatch) =>
-    ok<PayoutBatch>(closePayoutBatch(batch.id, at(unit, batch))),
+    ok<PayoutBatch>(closePayoutBatch(batch.id, atVersion(unit, batch.version))),
   async receipt(unit: string, payout: Payout) {
     const result = await getPayout(payout.id, {
       headers: { "X-Unit-ID": unit, Accept: "application/pdf" },

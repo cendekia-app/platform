@@ -1,5 +1,5 @@
 import type { PaySlip } from "@cendekia/api-client/payroll";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatDate, formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { ReactNode } from "react";
 
@@ -7,7 +7,6 @@ import type { Fact } from "~/components/display/fact-list";
 import { Letterhead, Paper, PrintJob } from "~/components/documents/paper";
 import { useLetterhead } from "~/hooks/use-letterhead";
 
-import { day, monthName } from "../model/words";
 import { deductionFacts, earningFacts, employerFacts, yearFacts } from "./slip-facts";
 
 type Printed = { slip: PaySlip; name: string; month: string; paidOn?: string };
@@ -26,11 +25,11 @@ function PayslipPaper({
     <Paper>
       <Letterhead {...school} />
       <h2 className="doc-text-title mt-5 text-center uppercase">{m.pay_slip()}</h2>
-      <p className="text-center">{monthName(month)}</p>
+      <p className="text-center">{formatCalendarMonth(month)}</p>
       <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
         <Line label={m.pay_name()}>{name}</Line>
         <Line label={m.pay_tax_status()}>{slip.terms.taxStatus}</Line>
-        {paidOn && <Line label={m.pay_paid_on()}>{day(paidOn)}</Line>}
+        {paidOn && <Line label={m.pay_paid_on()}>{formatDate(paidOn)}</Line>}
       </dl>
       <Part title={m.pay_earnings()} items={earningFacts(slip)} />
       <Part title={m.pay_taken_off()} items={deductionFacts(slip)} />

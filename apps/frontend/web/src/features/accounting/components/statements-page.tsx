@@ -1,3 +1,4 @@
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
@@ -16,7 +17,7 @@ import { PrintJob } from "~/components/documents/paper";
 import { useLetterhead } from "~/hooks/use-letterhead";
 
 import { booksApi, keys } from "../hooks/books-api";
-import { bookYearOf, bookYears, monthName, monthOf, monthsOfYear, yearName } from "../model/months";
+import { bookYearOf, bookYears, monthOf, monthsOfYear, yearName } from "../model/months";
 import {
   reportKinds,
   reportPeriod,
@@ -96,7 +97,7 @@ function Statements({ unit, books: { calendar, today } }: { unit: string; books:
           onValueChange={(value) => void go(value)}
           options={months.toReversed().map((value) => ({
             value,
-            label: m.acc_until_month({ month: monthName(value) }),
+            label: m.acc_until_month({ month: formatCalendarMonth(value) }),
           }))}
         />
       </Block>

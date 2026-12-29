@@ -21,14 +21,13 @@ import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField } from "~/components/record-fields";
 import { matchOptions, writeOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
+import { recordedTime } from "~/lib/recorded-time";
 import { incidentStates, labels, noticeRecipients, severities } from "~/lib/words";
 
 import { AffectedField } from "./incident-form";
 import { NoticeForm } from "./notice-form";
 
 type Step = "edit" | "contained" | "closed" | "public";
-
-const at = (value?: string) => (value ? formatDateTime(new Date(value)) : m.console_not_yet());
 
 /** One incident: what happened, who has to be told and by when, and the step that moves it on. */
 export function IncidentSheet({ incident, onClose }: { incident: Incident; onClose: () => void }) {
@@ -74,9 +73,12 @@ export function IncidentSheet({ incident, onClose }: { incident: Incident; onClo
         items={[
           { label: m.console_foundation(), value: nameOf(incident.foundationId) },
           { label: m.console_unit(), value: incident.unitIds.map(nameOf).join(", ") },
-          { label: m.console_incident_detected(), value: at(incident.detectedAt) },
-          { label: m.console_incident_aware(), value: at(incident.processorAwareAt) },
-          { label: m.console_incident_controller(), value: at(incident.controllerAwareAt) },
+          { label: m.console_incident_detected(), value: recordedTime(incident.detectedAt) },
+          { label: m.console_incident_aware(), value: recordedTime(incident.processorAwareAt) },
+          {
+            label: m.console_incident_controller(),
+            value: recordedTime(incident.controllerAwareAt),
+          },
           ...(incident.affectedSubjectCount === undefined
             ? []
             : [
@@ -149,8 +151,8 @@ function NoticeRow({ notice, onSend }: { notice: IncidentNotice; onSend: () => v
         <span className="truncate font-medium">{noticeRecipients[notice.recipient]()}</span>
         <span className="text-xs text-muted-foreground tabular">
           {sent && notice.sentAt
-            ? m.console_notice_sent_at({ time: formatDateTime(new Date(notice.sentAt)) })
-            : m.console_notice_due({ time: formatDateTime(new Date(notice.dueAt)) })}
+            ? m.console_notice_sent_at({ time: formatDateTime(notice.sentAt) })
+            : m.console_notice_due({ time: formatDateTime(notice.dueAt) })}
         </span>
       </span>
       <Badge tone={sent ? "success" : late ? "danger" : "warning"}>

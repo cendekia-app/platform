@@ -33,20 +33,13 @@ import {
 import { queryOptions } from "@tanstack/react-query";
 
 import { json, ok } from "~/api/desk-requests";
+import { atVersion, idempotent } from "~/api/unit-requests";
 
 import { waitingFindings } from "../model/audit";
 import { toConfirm } from "../model/policy";
 import type { Governed, Reader } from "../model/reader";
 
 type Ref = { id: string; version: number };
-
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
-/** A retry after a lost answer carries the same key, so nothing is recorded twice. */
-const once = (unit: string, key: string) => ({
-  headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
-});
 
 const listed = <T>(list: {
   items: T[];
@@ -100,38 +93,42 @@ export const governanceQueries = {
 
 export const governanceApi = {
   saveProfile: (unit: string, version: number, body: FoundationProfileForm) =>
-    ok<FoundationProfile>(saveFoundationProfile(body, at(unit, version))),
+    ok<FoundationProfile>(saveFoundationProfile(body, atVersion(unit, version))),
 
   addPolicy: (unit: string, key: string, body: PolicyForm) =>
-    ok<FoundationPolicy>(createFoundationPolicy(body, once(unit, key))),
+    ok<FoundationPolicy>(createFoundationPolicy(body, idempotent(unit, key))),
   changePolicy: (unit: string, one: Ref, body: PolicyForm) =>
-    ok<FoundationPolicy>(updateFoundationPolicy(one.id, body, at(unit, one.version))),
+    ok<FoundationPolicy>(updateFoundationPolicy(one.id, body, atVersion(unit, one.version))),
   issuePolicy: (unit: string, one: Ref, schoolIds: string[]) =>
-    ok<FoundationPolicy>(issueFoundationPolicy(one.id, { schoolIds }, at(unit, one.version))),
+    ok<FoundationPolicy>(
+      issueFoundationPolicy(one.id, { schoolIds }, atVersion(unit, one.version)),
+    ),
   withdrawPolicy: (unit: string, one: Ref, reason: string) =>
-    ok<FoundationPolicy>(withdrawFoundationPolicy(one.id, { reason }, at(unit, one.version))),
+    ok<FoundationPolicy>(
+      withdrawFoundationPolicy(one.id, { reason }, atVersion(unit, one.version)),
+    ),
   confirmPolicy: (unit: string, one: Ref) =>
-    ok<FoundationPolicy>(confirmFoundationPolicy(one.id, at(unit, one.version))),
+    ok<FoundationPolicy>(confirmFoundationPolicy(one.id, atVersion(unit, one.version))),
 
   planAudit: (unit: string, key: string, body: AuditForm) =>
-    ok<FoundationAudit>(createFoundationAudit(body, once(unit, key))),
+    ok<FoundationAudit>(createFoundationAudit(body, idempotent(unit, key))),
   changeAudit: (unit: string, one: Ref, body: AuditForm) =>
-    ok<FoundationAudit>(updateFoundationAudit(one.id, body, at(unit, one.version))),
+    ok<FoundationAudit>(updateFoundationAudit(one.id, body, atVersion(unit, one.version))),
   closeAudit: (unit: string, one: Ref, conclusion: string) =>
-    ok<FoundationAudit>(closeFoundationAudit(one.id, { conclusion }, at(unit, one.version))),
+    ok<FoundationAudit>(closeFoundationAudit(one.id, { conclusion }, atVersion(unit, one.version))),
 
   addFinding: (unit: string, key: string, audit: string, body: FindingForm) =>
-    ok<AuditFinding>(createAuditFinding(audit, body, once(unit, key))),
+    ok<AuditFinding>(createAuditFinding(audit, body, idempotent(unit, key))),
   changeFinding: (unit: string, one: Ref, body: FindingForm) =>
-    ok<AuditFinding>(updateAuditFinding(one.id, body, at(unit, one.version))),
+    ok<AuditFinding>(updateAuditFinding(one.id, body, atVersion(unit, one.version))),
   sendFinding: (unit: string, one: Ref) =>
-    ok<AuditFinding>(sendAuditFinding(one.id, at(unit, one.version))),
+    ok<AuditFinding>(sendAuditFinding(one.id, atVersion(unit, one.version))),
   answerFinding: (unit: string, one: Ref, answer: string) =>
-    ok<AuditFinding>(answerAuditFinding(one.id, { answer }, at(unit, one.version))),
+    ok<AuditFinding>(answerAuditFinding(one.id, { answer }, atVersion(unit, one.version))),
   decideFinding: (unit: string, one: Ref, accept: boolean, reason = "") =>
-    ok<AuditFinding>(decideAuditFinding(one.id, { accept, reason }, at(unit, one.version))),
+    ok<AuditFinding>(decideAuditFinding(one.id, { accept, reason }, atVersion(unit, one.version))),
   withdrawFinding: (unit: string, one: Ref, reason: string) =>
-    ok<AuditFinding>(withdrawAuditFinding(one.id, { reason }, at(unit, one.version))),
+    ok<AuditFinding>(withdrawAuditFinding(one.id, { reason }, atVersion(unit, one.version))),
 };
 
 /** What waits on the tasks page: policies a principal has not confirmed. */

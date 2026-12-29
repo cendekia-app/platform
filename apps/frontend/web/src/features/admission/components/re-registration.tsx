@@ -4,6 +4,7 @@ import type {
   Intake,
   IntakeDocumentsItem,
 } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
@@ -16,7 +17,7 @@ import { FormDialog } from "~/components/forms/form-sheet";
 
 import { admissionApi } from "../hooks/admission-api";
 import { text } from "../model/form";
-import { day, paperName } from "../model/intake";
+import { paperName } from "../model/intake";
 import { SeenPapers } from "./seen-papers";
 import { StatementList, StatementText, StatementWindow } from "./statement-list";
 
@@ -65,7 +66,8 @@ export function ReRegistration({
               number: at + 1,
               title: statement.title,
               agreed:
-                agreed && m.adm_statement_agreed({ name: agreed.name, date: day(agreed.by.at) }),
+                agreed &&
+                m.adm_statement_agreed({ name: agreed.name, date: formatDate(agreed.by.at) }),
               read: () => read(statement),
             };
           })}

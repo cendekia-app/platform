@@ -57,16 +57,7 @@ import {
 } from "@cendekia/api-client/coop";
 
 import { json, ok } from "~/api/desk-requests";
-
-/** Nothing about somebody's savings may stay in the browser's cache. */
-const read = (unit: string) => ({ ...json(unit), cache: "no-store" as const });
-/** A retry after a lost answer carries the same key, so nothing is recorded twice. */
-const once = (unit: string, key: string) => ({
-  headers: { ...json(unit).headers, "Idempotency-Key": key },
-});
-const at = (unit: string, version: number) => ({
-  headers: { ...json(unit).headers, "If-Match": `"${version}"` },
-});
+import { uncachedJson, idempotentJson, jsonAtVersion } from "~/api/unit-requests";
 
 export const keys = {
   all: (unit: string) => ["coop", unit],
@@ -85,51 +76,52 @@ export const keys = {
 };
 
 export const coopApi = {
-  mine: (unit: string) => ok<CoopMine>(getMyCoop(read(unit))),
-  rules: (unit: string) => ok<CoopRules>(getCoopRules(read(unit))),
+  mine: (unit: string) => ok<CoopMine>(getMyCoop(uncachedJson(unit))),
+  rules: (unit: string) => ok<CoopRules>(getCoopRules(uncachedJson(unit))),
   saveRules: (unit: string, version: number, form: CoopRulesForm) =>
-    setCoopRules(form, at(unit, version)),
+    setCoopRules(form, jsonAtVersion(unit, version)),
   staff: (unit: string) => ok<CoopStaffList>(listCoopStaff(json(unit))),
-  members: (unit: string) => ok<CoopMembers>(listCoopMembers(read(unit))),
-  member: (unit: string, id: string) => ok<CoopMemberAccount>(getCoopMember(id, read(unit))),
-  people: (unit: string) => ok<CoopPeople>(listCoopPeople(read(unit))),
+  members: (unit: string) => ok<CoopMembers>(listCoopMembers(uncachedJson(unit))),
+  member: (unit: string, id: string) =>
+    ok<CoopMemberAccount>(getCoopMember(id, uncachedJson(unit))),
+  people: (unit: string) => ok<CoopPeople>(listCoopPeople(uncachedJson(unit))),
   join: (unit: string, form: CoopMemberForm) => ok<CoopJoined>(addCoopMember(form, json(unit))),
   leave: (unit: string, key: string, id: string, via: "cash" | "bank") =>
-    ok(endCoopMembership(id, { via }, once(unit, key))),
+    ok(endCoopMembership(id, { via }, idempotentJson(unit, key))),
 
   save: (unit: string, key: string, form: CoopSavingsForm) =>
-    ok(recordCoopSavings(form, once(unit, key))),
-  cash: (unit: string) => ok<CoopCash>(getCoopCash(read(unit))),
+    ok(recordCoopSavings(form, idempotentJson(unit, key))),
+  cash: (unit: string) => ok<CoopCash>(getCoopCash(uncachedJson(unit))),
   pay: (unit: string, key: string, form: CoopMoneyForm) =>
-    ok(recordCoopMoney(form, once(unit, key))),
-  corrections: (unit: string) => ok<CoopCorrections>(listCoopCorrections(read(unit))),
+    ok(recordCoopMoney(form, idempotentJson(unit, key))),
+  corrections: (unit: string) => ok<CoopCorrections>(listCoopCorrections(uncachedJson(unit))),
   askCorrection: (unit: string, movement: string, reason: string) =>
     askCoopCorrection(movement, { reason }, json(unit)),
   decide: (unit: string, id: string, approve: boolean) =>
     decideCoopCorrection(id, { approve }, json(unit)),
 
-  products: (unit: string) => ok<CoopProducts>(listCoopProducts(read(unit))),
+  products: (unit: string) => ok<CoopProducts>(listCoopProducts(uncachedJson(unit))),
   addProduct: (unit: string, form: CoopProductForm) => ok(createCoopProduct(form, json(unit))),
   saveProduct: (
     unit: string,
     { id, version }: Pick<CoopProduct, "id" | "version">,
     form: CoopProductChange,
-  ) => updateCoopProduct(id, form, at(unit, version)),
+  ) => updateCoopProduct(id, form, jsonAtVersion(unit, version)),
   receive: (unit: string, key: string, form: CoopGoodsForm) =>
-    ok(receiveCoopGoods(form, once(unit, key))),
+    ok(receiveCoopGoods(form, idempotentJson(unit, key))),
   count: (unit: string, key: string, form: CoopCountForm) =>
-    ok(countCoopGoods(form, once(unit, key))),
+    ok(countCoopGoods(form, idempotentJson(unit, key))),
 
-  sales: (unit: string) => ok<CoopSales>(listCoopSales(read(unit))),
+  sales: (unit: string) => ok<CoopSales>(listCoopSales(uncachedJson(unit))),
   sell: (unit: string, key: string, form: CoopSaleForm) =>
-    ok(recordCoopSale(form, once(unit, key))),
+    ok(recordCoopSale(form, idempotentJson(unit, key))),
   takeBack: (unit: string, key: string, sale: string, form: CoopReturnForm) =>
-    ok(returnCoopSale(sale, form, once(unit, key))),
-  orders: (unit: string) => ok<CoopOrders>(listCoopOrders(read(unit))),
+    ok(returnCoopSale(sale, form, idempotentJson(unit, key))),
+  orders: (unit: string) => ok<CoopOrders>(listCoopOrders(uncachedJson(unit))),
   changeOrder: (unit: string, id: string, form: CoopOrderChange) =>
     changeCoopOrder(id, form, json(unit)),
 
-  year: (unit: string, year: number) => ok<CoopYear>(getCoopYear(year, read(unit))),
+  year: (unit: string, year: number) => ok<CoopYear>(getCoopYear(year, uncachedJson(unit))),
   prepare: (unit: string, year: number, form: CoopProfitForm) =>
     prepareCoopProfit(year, form, json(unit)),
   approve: (unit: string, year: number, form: CoopProfitApproval) =>

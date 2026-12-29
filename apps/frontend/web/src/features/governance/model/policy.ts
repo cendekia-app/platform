@@ -1,8 +1,8 @@
 import type { FoundationPolicy } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
-import { dayText } from "./day";
 import type { Viewer } from "./reader";
 
 type Read = Pick<FoundationPolicy, "state" | "receipts">;
@@ -21,7 +21,7 @@ export function policyMark(policy: Read, viewer: Viewer): { text: string; tone: 
   if (viewer === "school") {
     const [own] = policy.receipts;
     return own?.confirmedOn
-      ? { text: m.gov_read_on({ day: dayText(own.confirmedOn) }), tone: "success" }
+      ? { text: m.gov_read_on({ day: formatShortDate(own.confirmedOn) }), tone: "success" }
       : { text: m.gov_to_read(), tone: "warning" };
   }
   const done = confirmed(policy);

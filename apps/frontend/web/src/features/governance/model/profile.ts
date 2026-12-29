@@ -3,12 +3,11 @@ import type {
   FoundationProfile,
   FoundationProfileForm,
 } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
 import { addDays } from "~/lib/week";
-
-import { dayText } from "./day";
 
 export const organs: readonly { key: FoundationMember["organ"]; label: () => string }[] = [
   { key: "patrons", label: m.gov_organ_patrons },
@@ -25,17 +24,17 @@ export function termMark(
 ): { text: string; tone: BadgeTone } | undefined {
   if (!until || until > addDays(today, soon)) return undefined;
   return until < today
-    ? { text: m.gov_term_ended({ day: dayText(until) }), tone: "danger" }
-    : { text: m.gov_term_ends({ day: dayText(until) }), tone: "warning" };
+    ? { text: m.gov_term_ended({ day: formatShortDate(until) }), tone: "danger" }
+    : { text: m.gov_term_ends({ day: formatShortDate(until) }), tone: "warning" };
 }
 
 export const termText = ({ from, until }: Pick<FoundationMember, "from" | "until">) =>
   from && until
-    ? m.gov_span({ from: dayText(from), to: dayText(until) })
+    ? m.gov_span({ from: formatShortDate(from), to: formatShortDate(until) })
     : from
-      ? m.gov_since({ day: dayText(from) })
+      ? m.gov_since({ day: formatShortDate(from) })
       : until
-        ? m.gov_until({ day: dayText(until) })
+        ? m.gov_until({ day: formatShortDate(until) })
         : "–";
 
 /** The whole profile as the server takes it, with some parts replaced. */

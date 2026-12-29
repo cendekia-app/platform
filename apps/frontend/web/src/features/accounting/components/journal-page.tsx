@@ -1,4 +1,5 @@
 import type { BookEntry } from "@cendekia/api-client/accounting";
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -15,7 +16,7 @@ import { MonthSwitch } from "~/components/page/month-switch";
 
 import { keys } from "../hooks/books-api";
 import type { JournalAccess } from "../model/access";
-import { isClosed, monthDays, monthName, monthOf, monthToClose } from "../model/months";
+import { isClosed, monthDays, monthOf, monthToClose } from "../model/months";
 import { AccountsView } from "./accounts-view";
 import { EntriesView } from "./entries-view";
 import { FinanceView } from "./finance-view";
@@ -156,7 +157,7 @@ function JournalActions({
       {closing && (
         <Button onClick={() => onAsk({ kind: "close", through: closing })}>
           <LockIcon aria-hidden />
-          {m.acc_close({ month: monthName(monthOf(closing)) })}
+          {m.acc_close({ month: formatCalendarMonth(monthOf(closing)) })}
         </Button>
       )}
       {can.record && (

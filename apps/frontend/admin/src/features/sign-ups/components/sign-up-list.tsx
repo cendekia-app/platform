@@ -1,5 +1,5 @@
 import type { Signup } from "@cendekia/api-client/billing";
-import { formatDate, formatNumber } from "@cendekia/i18n";
+import { formatShortDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
@@ -15,7 +15,6 @@ import { signUpStates, type SignUpState } from "../model/states";
 
 type Filter = "all" | SignUpState;
 const filters: Filter[] = ["submitted", "accepted", "declined", "cancelled", "all"];
-const day = (at: string) => formatDate(new Date(at), { month: "short" });
 
 /** The requests to join; it opens on those that wait for an answer, the longest waiting on top. */
 export function SignUpList({ onOpen }: { onOpen: (id: string) => void }) {
@@ -62,7 +61,7 @@ export function SignUpList({ onOpen }: { onOpen: (id: string) => void }) {
             <Badge key="state" tone={state.tone}>
               {state.label()}
             </Badge>,
-            day(request.submittedAt),
+            formatShortDate(request.submittedAt),
           ],
         };
       }}

@@ -1,5 +1,5 @@
 import type { GraduationLine } from "@cendekia/api-client/administration";
-import { formatNumber } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
@@ -21,7 +21,6 @@ import { useHeld } from "~/hooks/use-held";
 
 import { keys, officeApi } from "../hooks/office-api";
 import type { GraduationAccess } from "../model/access";
-import { day } from "../model/letter";
 import { GraduationDetail } from "./graduation-detail";
 import { SetupSheet } from "./setup-sheet";
 import { StateBadge } from "./state-badge";
@@ -151,7 +150,7 @@ const YearList = ({
       onClick: () => onOpen(one.id),
       cells: [
         one.schoolYear,
-        day(one.decidedOn),
+        formatDate(one.decidedOn),
         m.ofc_count_of({
           graduated: formatNumber(one.graduated),
           pupils: formatNumber(one.pupils),
