@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/integration/internal/domain"
@@ -55,7 +56,7 @@ func (s *Service) AddWebhook(ctx context.Context, submission string, form d.Webh
 			return err
 		}
 		if before != nil {
-			if before.Address != hook.Address {
+			if before.Address != hook.Address || !slices.Equal(before.Events, hook.Events) {
 				return d.ErrKeyReused
 			}
 			replay = true

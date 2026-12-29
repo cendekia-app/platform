@@ -344,3 +344,22 @@ func TestSitePublishesThePageRead(t *testing.T) {
 	wantProblem(t, w.setRead("principal", old, "live"), 412, "version-conflict")
 	w.wantShown(0, 0, 0)
 }
+
+// What is on the site stays in the office's list, however much is added later, so that it can be taken down.
+func TestSchoolSiteLiveItemsStayInReach(t *testing.T) {
+	t.Parallel()
+	w := newSiteWorld(t)
+	photo, news := value.NewID(), value.NewID()
+	w.exec(`INSERT INTO communication.site_photo(unit_id,id,caption,width,height,live,added_at) VALUES($1,$2,'Lama',10,10,true,'2026-01-01')`, w.unit, photo)
+	w.exec(`INSERT INTO communication.site_photo(unit_id,id,caption,width,height,live,added_at) SELECT $1,gen_random_uuid(),'Baru',10,10,false,'2026-02-01' FROM generate_series(1,110)`, w.unit)
+	add := `INSERT INTO communication.announcement(unit_id,id,title,body,audience,status,published_at,published_by,author_id,submission_key) SELECT $1,coalesce($2::uuid,gen_random_uuid()),'Kabar','Isi','school','published',$3::timestamptz,$4,$4,'site-'||$5::text||n FROM generate_series(1,$6::int) n`
+	w.exec(add, w.unit, news, "2026-01-01", value.NewID(), "a", 1)
+	w.exec(add, w.unit, nil, "2026-02-01", value.NewID(), "b", 110)
+	w.exec(`INSERT INTO communication.site_news(unit_id,announcement_id,added_at) VALUES($1,$2,now())`, w.unit, news)
+
+	desk := w.must(w.teacher("principal", "GET", sitePath, ""), 200)
+	if len(rows(desk, "photos")) != 101 || len(rows(desk, "news")) != 101 {
+		t.Fatalf("the office sees %d photos and %d news", len(rows(desk, "photos")), len(rows(desk, "news")))
+	}
+	w.must(w.teacher("principal", "PUT", fmt.Sprintf("%s/photos/%s", sitePath, photo), `{"state":"draft"}`), 204)
+}

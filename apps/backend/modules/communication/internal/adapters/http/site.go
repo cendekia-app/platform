@@ -73,8 +73,8 @@ type SchoolSite struct {
 	Name     string          `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Of the school, as its profile says."`
 	Settings *SiteSettings   `json:"settings,omitempty" nullable:"false" doc:"Absent until somebody chooses an address."`
 	Pages    []SitePage      `json:"pages" maxItems:"200" nullable:"false"`
-	News     []SiteNewsOffer `json:"news" maxItems:"100" nullable:"false" doc:"The announcements for the whole school, newest first."`
-	Photos   []SitePhoto     `json:"photos" maxItems:"100" nullable:"false" doc:"Newest first."`
+	News     []SiteNewsOffer `json:"news" maxItems:"200" nullable:"false" doc:"The announcements for the whole school, newest first."`
+	Photos   []SitePhoto     `json:"photos" maxItems:"200" nullable:"false" doc:"Newest first."`
 }
 
 type SiteOpening struct {
