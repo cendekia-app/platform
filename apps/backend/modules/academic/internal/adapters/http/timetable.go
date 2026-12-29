@@ -166,9 +166,24 @@ func hoursBody(w domain.Week, version int32) LessonHours {
 func classBody(c application.ClassLessons) ClassTimetable {
 	out := ClassTimetable{ClassGroupID: c.Class.ID, ClassGroupName: c.Class.Name, GradeLevelName: c.Class.Grade, Version: c.Version, Lessons: make([]LessonPost, len(c.Lessons))}
 	for i, l := range c.Lessons {
-		out.Lessons[i] = LessonPost{Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching}
+		out.Lessons[i] = LessonPost{Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching, GroupID: optional(l.Group)}
 	}
 	return out
+}
+
+// optional is absent for the zero ID, which means the whole class.
+func optional(id value.ID) *value.ID {
+	if id == (value.ID{}) {
+		return nil
+	}
+	return &id
+}
+
+func named(names map[value.ID]string, id value.ID) *string {
+	if name, ok := names[id]; ok {
+		return &name
+	}
+	return nil
 }
 
 // named lists teaching rows with their teachers' names.
@@ -217,6 +232,18 @@ func (h Handler) getTimetable(ctx context.Context, in *yearInput) (*result[Timet
 	if out.Teaching, err = h.named(ctx, t.Teaching); err != nil {
 		return nil, err
 	}
+	staffs := make([]value.ID, len(t.Groups))
+	for i, g := range t.Groups {
+		staffs[i] = g.Staff
+	}
+	names, err := h.service.School.StaffNames(ctx, staffs)
+	if err != nil {
+		return nil, problem(err)
+	}
+	for _, g := range t.Groups {
+		out.Groups = append(out.Groups, LessonGroup{ID: g.ID, ClassGroupID: g.Class, DivisionID: g.Division, Division: g.DivisionName, Name: g.Name,
+			TeachingID: g.Teaching, StaffID: g.Staff, StaffName: named(names, g.Staff)})
+	}
 	return private(out), nil
 }
 
@@ -248,6 +275,9 @@ func (h Handler) saveTimetable(ctx context.Context, in *saveTimetableInput) (*re
 	lessons := make([]domain.Lesson, len(in.Body.Lessons))
 	for i, l := range in.Body.Lessons {
 		lessons[i] = domain.Lesson{Slot: domain.Slot{Weekday: l.Weekday, Number: l.Hour}, Class: in.ID, Teaching: l.TeachingID}
+		if l.GroupID != nil {
+			lessons[i].Group = *l.GroupID
+		}
 	}
 	out, err := h.service.SaveLessons(ctx, in.Body.SchoolYearID, in.ID, version(in.Match), lessons)
 	if err != nil {

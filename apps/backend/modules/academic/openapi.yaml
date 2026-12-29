@@ -147,6 +147,7 @@ components:
           description: Pupils of the class in none of the groups.
           items:
             format: uuid
+            maxLength: 36
             type: string
           maxItems: 200
           type: array
@@ -708,6 +709,7 @@ components:
         studentIds:
           items:
             format: uuid
+            maxLength: 36
             type: string
           maxItems: 200
           type: array
@@ -744,6 +746,7 @@ components:
           description: Pupils of the class.
           items:
             format: uuid
+            maxLength: 36
             type: string
           maxItems: 200
           type: array

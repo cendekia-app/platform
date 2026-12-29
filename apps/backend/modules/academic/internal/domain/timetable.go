@@ -16,6 +16,7 @@ var (
 	ErrHoursInUse   = errors.New("academic: a timetable uses a lesson hour that would go")
 	ErrNoHour       = errors.New("academic: lesson outside the lesson hours")
 	ErrJournalShut  = errors.New("academic: the day is outside the time to write a journal")
+	ErrMixedHour    = errors.New("academic: an hour holds the whole class or groups of one division")
 )
 
 // A school day holds at most this many lessons, and lessons with breaks.
@@ -98,20 +99,33 @@ func (w Week) Has(s Slot) bool {
 // Slot is a lesson hour of the week.
 type Slot struct{ Weekday, Number int32 }
 
-// Lesson is one lesson hour of a class.
+// Lesson is one lesson hour of a class, or of one pupil group of it.
 type Lesson struct {
 	Slot
 	Class, Teaching value.ID
+	// Group is zero for the whole class.
+	Group value.ID
+	// Staff is who teaches it: the group's teacher, else the subject's. It is set when a lesson is read.
+	Staff value.ID
 }
 
-// CheckLessons refuses an hour that is taken twice or that the week does not have.
-func CheckLessons(w Week, lessons []Lesson) error {
-	seen := map[Slot]bool{}
+// CheckLessons refuses an hour the week does not have, and one that holds anything but either one lesson of the whole
+// class or different groups of one division.
+func CheckLessons(w Week, lessons []Lesson, division map[value.ID]value.ID) error {
+	held := map[Slot][]value.ID{}
 	for _, l := range lessons {
-		if l.Number < 1 || seen[l.Slot] || !w.Has(l.Slot) {
+		if l.Number < 1 || !w.Has(l.Slot) {
 			return ErrNoHour
 		}
-		seen[l.Slot] = true
+		for _, other := range held[l.Slot] {
+			if other == l.Group {
+				return ErrNoHour
+			}
+			if other == (value.ID{}) || l.Group == (value.ID{}) || division[other] != division[l.Group] {
+				return ErrMixedHour
+			}
+		}
+		held[l.Slot] = append(held[l.Slot], l.Group)
 	}
 	return nil
 }
@@ -128,28 +142,29 @@ type ClashError struct{ Clashes []Clash }
 
 func (e *ClashError) Error() string { return "academic: a teacher has two classes at once" }
 
-// Block is consecutive hours of one teaching in one class.
+// Block is consecutive hours of one teaching in one class, or in one group of it.
 type Block struct {
 	Weekday, First, Last int32
 	Class, Teaching      value.ID
+	Group, Staff         value.ID
 }
 
-// Blocks joins the consecutive hours of a teaching: the teacher writes one journal for them. A break does not split
-// them.
+// Blocks joins the consecutive hours of a teaching and group: the teacher writes one journal for them. A break does not
+// split them.
 func Blocks(lessons []Lesson) []Block {
 	rows := slices.Clone(lessons)
 	slices.SortFunc(rows, func(a, b Lesson) int {
-		return cmp.Or(cmp.Compare(a.Weekday, b.Weekday), bytes.Compare(a.Class[:], b.Class[:]), cmp.Compare(a.Number, b.Number))
+		return cmp.Or(cmp.Compare(a.Weekday, b.Weekday), bytes.Compare(a.Class[:], b.Class[:]), bytes.Compare(a.Group[:], b.Group[:]), cmp.Compare(a.Number, b.Number))
 	})
 	var out []Block
 	for _, l := range rows {
 		if n := len(out); n > 0 {
-			if p := &out[n-1]; p.Weekday == l.Weekday && p.Class == l.Class && p.Teaching == l.Teaching && p.Last+1 == l.Number {
+			if p := &out[n-1]; p.Weekday == l.Weekday && p.Class == l.Class && p.Teaching == l.Teaching && p.Group == l.Group && p.Last+1 == l.Number {
 				p.Last++
 				continue
 			}
 		}
-		out = append(out, Block{l.Weekday, l.Number, l.Number, l.Class, l.Teaching})
+		out = append(out, Block{l.Weekday, l.Number, l.Number, l.Class, l.Teaching, l.Group, l.Staff})
 	}
 	return out
 }

@@ -90,10 +90,7 @@ func (h Handler) listJournal(ctx context.Context, in *listJournalInput) (*result
 	var staff []value.ID
 	who := make([]value.ID, len(j.Lessons))
 	for i, l := range j.Lessons {
-		who[i] = j.Teaching[l.Teaching].Staff
-		if l.Entry != nil {
-			who[i] = l.Entry.Staff
-		}
+		who[i] = l.Staff
 		staff = append(staff, who[i])
 	}
 	names, err := h.service.School.StaffNames(ctx, staff)
@@ -109,7 +106,10 @@ func (h Handler) listJournal(ctx context.Context, in *listJournalInput) (*result
 	}
 	for i, l := range j.Lessons {
 		row := JournalLesson{Day: l.On, FirstHour: l.First, LastHour: l.Last, TeachingID: l.Teaching, ClassGroupID: l.Class, ClassGroupName: j.Classes[l.Class],
-			SubjectName: j.Teaching[l.Teaching].Subject.Name, StaffID: who[i], Planned: l.Planned}
+			SubjectName: j.Teaching[l.Teaching].Subject.Name, GroupID: optional(l.Group), StaffID: who[i], Planned: l.Planned}
+		if name, ok := j.Groups[l.Group]; ok {
+			row.GroupName = &name
+		}
 		if name, ok := names[who[i]]; ok {
 			row.StaffName = &name
 		}
@@ -126,7 +126,7 @@ func (h Handler) saveJournal(ctx context.Context, in *saveJournalInput) (*result
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	e, err := h.service.WriteEntry(ctx, version(in.Match), domain.Entry{Teaching: in.Teaching, On: in.Day, First: in.Hour, Last: in.Body.LastHour, Outcome: in.Body.Outcome, Topic: in.Body.Topic, Note: in.Body.Note})
+	e, err := h.service.WriteEntry(ctx, version(in.Match), domain.Entry{Teaching: in.Teaching, Group: in.Group, On: in.Day, First: in.Hour, Last: in.Body.LastHour, Outcome: in.Body.Outcome, Topic: in.Body.Topic, Note: in.Body.Note})
 	if err != nil {
 		return nil, problem(err)
 	}

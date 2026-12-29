@@ -43,6 +43,33 @@ func (h Handler) loads(c app.Contracts) {
 	}, h.getLoad)
 }
 
-func (h Handler) getLoad(_ context.Context, _ *loadInput) (*result[TeachingLoad], error) {
-	return nil, errNoDatabase
+func (h Handler) getLoad(ctx context.Context, in *loadInput) (*result[TeachingLoad], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	l, err := h.service.Load(ctx, in.ID, in.On)
+	if err != nil {
+		return nil, problem(err)
+	}
+	staff := make([]value.ID, len(l.Loads))
+	for i, x := range l.Loads {
+		staff[i] = x.Staff
+	}
+	names, err := h.service.School.StaffNames(ctx, staff)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := TeachingLoad{Day: l.Day, Known: l.Known, Items: make([]TeacherLoad, len(l.Loads))}
+	for i, x := range l.Loads {
+		row := TeacherLoad{StaffID: x.Staff, StaffName: named(names, x.Staff), Lessons: x.Lessons, Minutes: x.Minutes, Parts: make([]LoadPart, len(x.Parts))}
+		for n, p := range x.Parts {
+			part := LoadPart{ClassGroupName: l.Classes[p.Class], SubjectName: l.Teaching[p.Teaching].Subject.Name, Lessons: p.Lessons, Minutes: p.Minutes}
+			if name, ok := l.Groups[p.Group]; ok {
+				part.GroupName = &name
+			}
+			row.Parts[n] = part
+		}
+		out.Items[i] = row
+	}
+	return private(out), nil
 }

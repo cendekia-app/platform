@@ -32,6 +32,24 @@ func (h Handler) families(c app.Contracts) {
 	}, h.childTimetable)
 }
 
-func (h Handler) childTimetable(_ context.Context, _ *struct{}) (*app.PrivateBody[ChildTimetable], error) {
-	return nil, errNoDatabase
+func (h Handler) childTimetable(ctx context.Context, _ *struct{}) (*app.PrivateBody[ChildTimetable], error) {
+	if h.family == nil {
+		return nil, errNoDatabase
+	}
+	lessons, err := h.family.Week(ctx)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := ChildTimetable{Days: []ChildDay{}}
+	for _, l := range lessons {
+		if n := len(out.Days); n == 0 || out.Days[n-1].Weekday != l.Weekday {
+			out.Days = append(out.Days, ChildDay{Weekday: l.Weekday, Lessons: []ChildLesson{}})
+		}
+		row := ChildLesson{Hour: l.Number, StartsAt: clock(l.From), EndsAt: clock(l.To), SubjectName: l.Subject}
+		if l.Group != "" {
+			row.GroupName = &l.Group
+		}
+		out.Days[len(out.Days)-1].Lessons = append(out.Days[len(out.Days)-1].Lessons, row)
+	}
+	return app.Private(out), nil
 }

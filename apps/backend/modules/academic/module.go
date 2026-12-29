@@ -3,10 +3,14 @@
 package academic
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"embed"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
@@ -35,7 +39,7 @@ const Name = "academic"
 
 // Module is the academic module. Everything it serves stays behind ReportsFlag.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "attendance", "org", "people", "roster", "audit", "entitlement"}},
-	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Private, newService, newFamily, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service) teaching { return teaching{s} }, fx.As(new(Teaching)), fx.As(new(LessonsTaught)))),
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
@@ -46,6 +50,26 @@ type storage struct {
 	fx.In
 	Pool  *pgxpool.Pool `optional:"true"`
 	Audit audit.Service `optional:"true"`
+}
+
+// newFamily returns nil without a database, like newService.
+func newFamily(in storage, owners sources, clock value.Clock) *application.Family {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Family{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: familySchool{school{sources: owners, clock: clock}, in.Audit}}
+}
+
+type familySchool struct {
+	school
+	audit audit.Service
+}
+
+func (s familySchool) Seen(ctx context.Context, operation string) error {
+	if err := audit.RecordChildRead(ctx, s.audit, operation); err != nil {
+		return fmt.Errorf("record family read: %w", err)
+	}
+	return nil
 }
 
 // newService returns nil without a database, so the contract builds alone and its operations answer 501.
@@ -63,6 +87,7 @@ type sources struct {
 	Units  org.Service           `optional:"true"`
 	People people.Service        `optional:"true"`
 	Terms  roster.Terms          `optional:"true"`
+	Roster roster.Service        `optional:"true"`
 	Days   attendance.SchoolDays `optional:"true"`
 	Flags  *flag.Store           `optional:"true"`
 }
@@ -84,7 +109,7 @@ func (s school) Open(ctx context.Context) error {
 	if !on {
 		return domain.ErrOff
 	}
-	if s.Units == nil || s.People == nil || s.Terms == nil {
+	if s.Units == nil || s.People == nil || s.Terms == nil || s.Roster == nil {
 		return domain.ErrUnavailable
 	}
 	return nil
@@ -180,4 +205,26 @@ func (s school) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]
 		return nil, fmt.Errorf("name staff: %w", err)
 	}
 	return names, nil
+}
+
+func (s school) Pupils(ctx context.Context, class value.ID) ([]application.Pupil, error) {
+	ids, err := s.Roster.StudentsIn(ctx, class, value.Today(s.clock))
+	if err != nil {
+		return nil, fmt.Errorf("read class pupils: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.People.StudentsByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("name class pupils: %w", err)
+	}
+	out := make([]application.Pupil, len(rows))
+	for i, r := range rows {
+		out[i] = application.Pupil{ID: r.ID, Name: r.FullName}
+	}
+	slices.SortFunc(out, func(a, b application.Pupil) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), bytes.Compare(a.ID[:], b.ID[:]))
+	})
+	return out, nil
 }
