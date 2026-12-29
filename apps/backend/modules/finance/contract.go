@@ -216,3 +216,7 @@ type WithheldRefund = domain.WithheldRefund
 
 // TrialSymbol renders a non-payable code for the local provider.
 func TrialSymbol(id value.ID) ([]byte, error) { return application.TrialSymbol(id) }
+
+// UnitWeek and MonthIncidents are the aggregate rows used in monthly reports.
+type UnitWeek = application.UnitWeek
+type MonthIncidents = application.MonthIncidents
