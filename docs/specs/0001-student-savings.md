@@ -535,6 +535,12 @@ components:
         receiptId: { type: string, format: uuid, maxLength: 36 }
         receiptNumber: { type: string, maxLength: 40 }
         status: { $ref: "#/components/schemas/DepositLineStatus" }
+        correctedAmount:
+          description: What a corrected line is worth now, 0 when it was cancelled. Only a corrected line has it.
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000
         reversed: { type: boolean }
     CollectiveDeposit:
       description: Name kept for compatibility; also returned by createTellerDeposit, getDeposit and listDeposits.

@@ -32,7 +32,9 @@ func (r *SavingsRepository) DepositPage(ctx context.Context, f application.Depos
  ORDER BY a.posted_on DESC,a.id DESC LIMIT $12
  )
  SELECT p.id,p.posted_on,p.class_group_id,p.recorded_by,p.channel,coalesce(p.note,''),
- l.id,l.account_id,e.amount,l.journal_id,l.receipt_id,l.receipt_number,e.status
+ l.id,l.account_id,e.amount,l.journal_id,l.receipt_id,l.receipt_number,e.status,
+ CASE WHEN e.status='corrected' THEN (SELECT coalesce(c.corrected_amount,0) FROM deposit_correction c
+  WHERE (c.unit_id,c.deposit_line_id)=(l.unit_id,l.id) AND c.status='approved') END
  FROM page p JOIN deposit_line l ON (l.unit_id,l.deposit_id)=(p.unit_id,p.id)
  JOIN effective_deposit_line e ON (e.unit_id,e.id)=(l.unit_id,l.id)
  ORDER BY p.posted_on DESC,p.id DESC,l.position`,
@@ -40,7 +42,7 @@ func (r *SavingsRepository) DepositPage(ctx context.Context, f application.Depos
 				for rows.Next() {
 					var d domain.RecordedDeposit
 					var l domain.RecordedLine
-					if err := rows.Scan(&d.ID, &d.On, &d.Class, &d.Staff, &d.Channel, &d.Note, &l.ID, &l.AccountID, &l.Amount, &l.Journal, &l.Receipt, &l.Number, &l.Status); err != nil {
+					if err := rows.Scan(&d.ID, &d.On, &d.Class, &d.Staff, &d.Channel, &d.Note, &l.ID, &l.AccountID, &l.Amount, &l.Journal, &l.Receipt, &l.Number, &l.Status, &l.Corrected); err != nil {
 						return fmt.Errorf("scan deposit: %w", err)
 					}
 					if len(out) == 0 || out[len(out)-1].ID != d.ID {

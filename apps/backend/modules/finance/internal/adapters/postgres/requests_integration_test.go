@@ -180,6 +180,29 @@ func TestRequestCorrection(t *testing.T) {
 				t.Fatalf("%v %v %v", safe, savings, err)
 			}
 		}
+		// The history keeps the line. After a count it says what the line is worth now; before one, the replacement does.
+		page, err := x.store.Repo.DepositPage(x.ctx, application.DepositFilter{Scope: access.Filter{All: true}, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, d := range page {
+			for _, l := range d.Lines {
+				if l.ID != x.line {
+					if l.Corrected != nil {
+						t.Fatalf("an uncorrected line has a corrected amount: %+v", l)
+					}
+					continue
+				}
+				found = true
+				if l.Amount != 15000 || credited != (l.Corrected != nil && *l.Corrected == amount) || credited != (l.Status == "corrected") {
+					t.Fatalf("history line: %+v", l)
+				}
+			}
+		}
+		if !found {
+			t.Fatal("the corrected line left the history")
+		}
 	}
 }
 

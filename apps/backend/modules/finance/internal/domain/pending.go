@@ -71,6 +71,8 @@ type RecordedLine struct {
 	DepositLine
 	ID, Journal, Receipt value.ID
 	Number, Status       string
+	// Corrected is what a corrected line is worth now; nil for every other line.
+	Corrected *value.Rupiah
 }
 
 // RecordedDeposit contains only the data needed to replay the first response.
