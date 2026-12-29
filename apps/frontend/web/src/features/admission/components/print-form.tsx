@@ -1,4 +1,5 @@
 import type { Application, FormAnswers, Intake } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { useQuery } from "@tanstack/react-query";
 
@@ -7,7 +8,7 @@ import { useLetterhead } from "~/hooks/use-letterhead";
 import { admissionApi } from "../hooks/admission-api";
 import { applicantFacts, deskApplicant } from "../model/applicant-facts";
 import { wantedSections } from "../model/form-plan";
-import { day, waveName } from "../model/intake";
+import { waveName } from "../model/intake";
 import { formPaper } from "./form-paper";
 import { PrintSheet } from "./print-sheet";
 
@@ -31,7 +32,7 @@ export function PrintEmptyForm({ unit, wave }: { unit: string; wave: Intake }) {
             { label: m.adm_wave(), value: waveName(wave) },
             { label: m.adm_grade(), value: wave.gradeLevelName },
             { label: m.adm_year(), value: wave.schoolYearName },
-            { label: m.adm_sheet_until(), value: day(wave.endsOn) },
+            { label: m.adm_sheet_until(), value: formatDate(wave.endsOn) },
           ],
           body: formPaper({
             school: school?.name ?? "",

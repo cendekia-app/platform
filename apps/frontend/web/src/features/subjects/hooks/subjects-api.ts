@@ -18,10 +18,7 @@ import { listStaff } from "@cendekia/api-client/people";
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
 import { readSchoolYears } from "~/api/school-years";
-
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
+import { atVersion } from "~/api/unit-requests";
 
 export const keys = {
   subjects: (unit: string) => ["academic", unit, "subjects"],
@@ -33,14 +30,14 @@ export const subjectsApi = {
   preset: async (unit: string) => (await ok<Subjects>(addSubjectPreset(json(unit)))).items,
   add: (unit: string, body: NewSubject) => ok<Subject>(createSubject(body, json(unit))),
   change: (unit: string, row: Subject, body: SubjectChange) =>
-    ok<Subject>(updateSubject(row.id, body, at(unit, row.version))),
+    ok<Subject>(updateSubject(row.id, body, atVersion(unit, row.version))),
 
   years: readSchoolYears,
   teaching: async (unit: string, schoolYearId: string) =>
     (await ok<TeachingList>(listTeaching({ schoolYearId }, json(unit)))).items,
   saveTeaching: (unit: string, schoolYearId: string, row: ClassTeaching, items: TeachingPost[]) =>
     ok<ClassTeaching>(
-      saveClassTeaching(row.classGroupId, { schoolYearId, items }, at(unit, row.version)),
+      saveClassTeaching(row.classGroupId, { schoolYearId, items }, atVersion(unit, row.version)),
     ),
   /** Everyone who works here now; a principal or an administrator may teach as well. */
   staff: async (unit: string) =>

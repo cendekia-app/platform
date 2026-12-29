@@ -1,4 +1,3 @@
-import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
@@ -24,4 +23,3 @@ export const channelText = (channel: "collective" | "teller") =>
   channel === "collective" ? m.correction_channel_class() : m.correction_channel_teller();
 
 /** Midday in Indonesia, so the date never slips a day in any of its zones. */
-export const dayText = (day: string) => formatDate(new Date(`${day}T05:00:00Z`));

@@ -24,8 +24,6 @@ export const kindLabel: Record<LetterLine["kind"], () => string> = {
   certificate: m.ofc_kind_certificate,
 };
 
-export const day = (iso: string) => formatDate(new Date(iso));
-
 /** Who a letter is for: the pupil it is about, else the first line of its address. */
 export const toWhom = ({ studentName, addressee }: LetterLine) =>
   studentName || addressee.split("\n")[0] || "–";
@@ -41,7 +39,7 @@ export const letterTable = (items: readonly LetterLine[]): ExportTable => ({
   ],
   rows: items.map((one) => [
     one.number ?? "",
-    one.issuedOn ? day(one.issuedOn) : "",
+    one.issuedOn ? formatDate(one.issuedOn) : "",
     kindLabel[one.kind](),
     one.subject,
     toWhom(one),
@@ -63,8 +61,8 @@ export const incomingTable = (items: readonly IncomingLetter[]): ExportTable => 
   ],
   rows: items.map((one) => [
     one.number,
-    day(one.receivedOn),
-    day(one.writtenOn),
+    formatDate(one.receivedOn),
+    formatDate(one.writtenOn),
     one.letterNumber,
     one.sender,
     one.summary,

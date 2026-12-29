@@ -1,4 +1,5 @@
 import type { Employee, StaffContract } from "@cendekia/api-client/hr";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -15,7 +16,6 @@ import { LoadingPage } from "~/components/page/loading-page";
 
 import { hrApi, keys } from "../hooks/hr-api";
 import { educationLabel, positionsOf, statusLabel } from "../model/employee";
-import { day } from "../model/period";
 import { EndPaperSheet } from "./end-paper-sheet";
 import { PaperSheet } from "./paper-sheet";
 import { PaperDetail, PapersCard } from "./papers-card";
@@ -149,7 +149,7 @@ function Terms({ one }: { one: Employee }) {
             },
             {
               label: m.hr_joined_on(),
-              value: employment?.joinedOn ? day(employment.joinedOn) : "–",
+              value: employment?.joinedOn ? formatDate(employment.joinedOn) : "–",
             },
             {
               label: m.hr_education(),

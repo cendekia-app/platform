@@ -1,11 +1,9 @@
 import type { StaffLeave, StaffLeaveForm } from "@cendekia/api-client/hr";
-import { formatNumber } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
 import type { ExportTable } from "~/lib/spreadsheet";
-
-import { day } from "./period";
 
 export type LeaveKind = StaffLeaveForm["kind"];
 export type LeaveState = StaffLeave["state"];
@@ -70,8 +68,8 @@ export const leaveTable = (items: readonly StaffLeave[]): ExportTable => ({
   rows: items.map((one) => [
     one.name,
     kindLabel[one.kind](),
-    day(one.startsOn),
-    day(one.endsOn),
+    formatDate(one.startsOn),
+    formatDate(one.endsOn),
     one.days,
     one.substitute,
     stateLabel[one.state](),

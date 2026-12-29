@@ -1,4 +1,5 @@
 import type { FoundationAudit } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -15,7 +16,6 @@ import { ListState } from "~/components/directory/directory-card";
 import { governanceQueries } from "../hooks/governance-api";
 import { useSteps } from "../hooks/use-steps";
 import { auditMark, findingMark, openFindings, waitingFindings } from "../model/audit";
-import { dayText } from "../model/day";
 import type { Governed, Reader, Viewer } from "../model/reader";
 import { type AuditCan, AuditDialogs, type AuditStep } from "./audit-dialogs";
 import { AuditView } from "./audit-view";
@@ -155,7 +155,7 @@ function AuditList({
                 </span>
               )}
             </span>,
-            m.gov_span({ from: dayText(one.startsOn), to: dayText(one.endsOn) }),
+            m.gov_span({ from: formatShortDate(one.startsOn), to: formatShortDate(one.endsOn) }),
             m.gov_count_of({ done: openFindings(one).length, of: one.findings.length }),
             <Badge key="state" tone={mark.tone}>
               {mark.text}

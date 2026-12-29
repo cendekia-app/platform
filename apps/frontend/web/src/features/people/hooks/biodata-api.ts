@@ -7,23 +7,20 @@ import {
   saveStudentBiodataPart,
 } from "@cendekia/api-client/people";
 
+import { uncachedUnit } from "~/api/unit-requests";
+
 type OpenKey = Parameters<typeof saveStudentBiodataPart>[1];
 type SensitiveKey = Parameters<typeof saveSensitiveBiodataPart>[1];
 
-const at = (unit: string, version?: number) => ({
-  cache: "no-store" as const,
-  headers: { "X-Unit-ID": unit, ...(version && { "If-Match": `"${version}"` }) },
-});
-
 export async function biodata(unit: string, student: string) {
-  const result = await getStudentBiodata(student, at(unit));
+  const result = await getStudentBiodata(student, uncachedUnit(unit));
   if (result.status !== 200) throw new Error("getStudentBiodata");
   return result.data.parts;
 }
 
 /** Every call is a separate audited read. */
 export async function sensitivePart(unit: string, student: string, key: string) {
-  const result = await getSensitiveBiodataPart(student, key as SensitiveKey, at(unit));
+  const result = await getSensitiveBiodataPart(student, key as SensitiveKey, uncachedUnit(unit));
   if (result.status !== 200) throw new Error("getSensitiveBiodataPart");
   return result.data;
 }
@@ -35,7 +32,7 @@ export async function savePart(
   { key, sensitive, version }: BiodataPart,
   answers: BiodataAnswer[],
 ) {
-  const options = at(unit, version);
+  const options = uncachedUnit(unit, version);
   const result = sensitive
     ? await saveSensitiveBiodataPart(student, key as SensitiveKey, { answers }, options)
     : await saveStudentBiodataPart(student, key as OpenKey, { answers }, options);

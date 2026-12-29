@@ -1,5 +1,5 @@
 import type { Intake, Selection, SelectionRow } from "@cendekia/api-client/admission";
-import { formatDateTime, formatNumber } from "@cendekia/i18n";
+import { formatDate, formatDateTime, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
@@ -26,7 +26,7 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
 import { text } from "../model/form";
-import { day, orders, type Access } from "../model/intake";
+import { orders, type Access } from "../model/intake";
 
 type Props = {
   unit: string;
@@ -136,7 +136,7 @@ function Proposal({
               .join(", "),
           },
           { label: m.adm_order(), value: orders[wave.order].label() },
-          { label: m.adm_offer_until(), value: day(selection.offerUntil) },
+          { label: m.adm_offer_until(), value: formatDate(selection.offerUntil) },
           ...(selection.reserves
             ? [{ label: m.adm_reserve_first(), value: formatNumber(selection.reserves) }]
             : []),
@@ -168,7 +168,7 @@ function Ranked({ title, rows, wave }: { title: string; rows: SelectionRow[]; wa
   ];
   const ground = (row: SelectionRow) => {
     if (wave.order === "score") return row.score === undefined ? "-" : formatNumber(row.score);
-    if (wave.order === "age") return row.birthDate ? day(row.birthDate) : "-";
+    if (wave.order === "age") return row.birthDate ? formatDate(row.birthDate) : "-";
     return formatNumber(row.number);
   };
   return (

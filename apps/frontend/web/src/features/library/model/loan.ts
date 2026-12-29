@@ -5,8 +5,6 @@ import { m } from "@cendekia/i18n/messages";
 import { scannedCode } from "~/lib/card-code";
 import type { ExportTable } from "~/lib/spreadsheet";
 
-export const day = (iso: string) => formatDate(new Date(iso));
-
 /** Barcodes on books next to QR. An ISBN barcode is left out: every copy of a title carries the same one. */
 export const bookFormats = ["qr_code", "code_128", "code_39", "code_93", "codabar"] as const;
 
@@ -52,8 +50,8 @@ export const loanTable = (items: readonly LibraryLoan[]): ExportTable => ({
       nameOf(one.reader),
       one.title,
       one.code,
-      day(one.borrowedOn),
-      day(one.dueOn),
+      formatDate(one.borrowedOn),
+      formatDate(one.dueOn),
       one.lateDays,
     ]),
   text: [3],

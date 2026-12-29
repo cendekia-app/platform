@@ -8,7 +8,6 @@ import { Fragment } from "react";
 import { Letterhead, Paper } from "~/components/documents/paper";
 
 const cell = "border doc-rule px-2 py-1 align-top";
-const day = (on: string) => formatDate(new Date(on));
 
 /** The invoice on A4 for the foundation's own books. Cendekia is the sender, so its name heads the sheet. */
 export function InvoicePaper({ invoice }: { invoice: Invoice }) {
@@ -17,8 +16,8 @@ export function InvoicePaper({ invoice }: { invoice: Invoice }) {
     [m.sub_inv_for(), invoice.foundationName],
     [m.sub_inv_agreement(), invoice.reference],
     [m.sub_inv_months(), invoiceMonths(invoice)],
-    [m.sub_inv_issued(), day(invoice.issuedOn)],
-    [m.sub_inv_due(), day(invoice.dueOn)],
+    [m.sub_inv_issued(), formatDate(invoice.issuedOn)],
+    [m.sub_inv_due(), formatDate(invoice.dueOn)],
     [m.sub_inv_status(), subscriptionInvoiceStates[invoice.state].label()],
   ];
   const sums: [string, number][] = [

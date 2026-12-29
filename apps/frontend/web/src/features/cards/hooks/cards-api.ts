@@ -15,12 +15,9 @@ import {
 import { readClasses, readClassMembers } from "~/api/class-members";
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
+import { atVersion } from "~/api/unit-requests";
 
 import { batches, type Holder, type HolderKind, type StopReason } from "../model/card";
-
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
 
 export const keys = {
   all: (unit: string) => ["identity-cards", unit],
@@ -80,7 +77,7 @@ export const cardsApi = {
     return lists.flatMap(({ items }) => items);
   },
   block: (unit: string, card: IdentityCard, reason: StopReason) =>
-    ok<IdentityCard>(blockIdentityCard(card.id, { reason }, at(unit, card.version))),
+    ok<IdentityCard>(blockIdentityCard(card.id, { reason }, atVersion(unit, card.version))),
   replace: (unit: string, card: IdentityCard, reason: StopReason) =>
-    ok<PrintableCard>(replaceIdentityCard(card.id, { reason }, at(unit, card.version))),
+    ok<PrintableCard>(replaceIdentityCard(card.id, { reason }, atVersion(unit, card.version))),
 };

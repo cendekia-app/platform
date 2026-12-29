@@ -1,5 +1,5 @@
 import type { GuardianLink } from "@cendekia/api-client/people";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
@@ -18,7 +18,6 @@ import {
   documentLabel,
   type AuthorityDocument,
 } from "../model/guardian-authority";
-import { day } from "../model/student-status";
 import { GuardianDialog, type Outcome } from "./guardian-form";
 
 /** Whether the guardian may decide for the child, and what the office saw to know it. Only operators receive it. */
@@ -33,12 +32,12 @@ export function AuthorityState({ link }: { link: GuardianLink }) {
         <span>
           {m.authority_seen({
             document: documentLabel[seen](),
-            date: day(link.authorityCheckedAt),
+            date: formatDate(link.authorityCheckedAt),
           })}
         </span>
       )}
       {status === "verified" && link.authorityUntil && (
-        <span>{m.authority_until({ date: day(lastDay(link.authorityUntil)) })}</span>
+        <span>{m.authority_until({ date: formatDate(lastDay(link.authorityUntil)) })}</span>
       )}
     </span>
   );

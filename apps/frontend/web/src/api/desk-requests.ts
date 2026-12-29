@@ -4,10 +4,9 @@ import { listStudentGuardians } from "@cendekia/api-client/people";
 import type { DeskStatus, Guardian } from "~/components/desk/desk-request";
 
 import { readAll } from "./savings-accounts";
+import { json } from "./unit-requests";
 
-export const json = (unit: string) => ({
-  headers: { "X-Unit-ID": unit, Accept: "application/json" },
-});
+export { json };
 
 export const unitOf = (headers: Record<string, string>) => headers["X-Unit-ID"] ?? "";
 

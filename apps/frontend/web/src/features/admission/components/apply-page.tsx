@@ -1,4 +1,5 @@
 import type { AdmissionPage, NewSubmission, OpenWave } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
@@ -19,7 +20,7 @@ import { InLanguage } from "~/lib/page-language";
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyForm } from "../model/form";
 import { paperNames } from "../model/form-plan";
-import { day, waveName } from "../model/intake";
+import { waveName } from "../model/intake";
 import { stepName } from "../model/steps";
 import { FamilyFields } from "./family-fields";
 import { PublicFailure, PublicPage } from "./public-page";
@@ -71,7 +72,7 @@ function NoForm({ page }: { page: UseQueryResult<AdmissionPage> }) {
 }
 
 const waveFacts = (wave: OpenWave) =>
-  `${m.adm_grade_year({ grade: wave.gradeLevel, year: wave.schoolYear })}. ${m.apply_until({ date: day(wave.endsOn) })}`;
+  `${m.adm_grade_year({ grade: wave.gradeLevel, year: wave.schoolYear })}. ${m.apply_until({ date: formatDate(wave.endsOn) })}`;
 
 function ApplyForm({
   address,

@@ -1,5 +1,5 @@
 import type { Intake } from "@cendekia/api-client/admission";
-import { formatIsoDate, formatNumber } from "@cendekia/i18n";
+import { formatDate, formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -22,7 +22,7 @@ import { PageMessage } from "~/components/states/page-message";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import { day, waveName, waveState, type Access } from "../model/intake";
+import { waveName, waveState, type Access } from "../model/intake";
 import { IntakeSheet } from "./intake-sheet";
 import { PortalCard } from "./page-card";
 import { WavePage } from "./wave-page";
@@ -135,7 +135,7 @@ function cells(wave: Intake, today: string) {
         {wave.ownPupils && <Tag>{m.onward_own()}</Tag>}
       </span>
     </span>,
-    m.adm_range({ from: day(wave.opensOn), to: day(wave.endsOn) }),
+    m.adm_range({ from: formatDate(wave.opensOn), to: formatDate(wave.endsOn) }),
     <span key="seats" className="flex w-full max-w-36 flex-col gap-1.5">
       <span>{m.adm_seats_of({ taken: formatNumber(taken), seats: formatNumber(wave.seats) })}</span>
       <Progress aria-label={m.adm_seats_taken()} value={taken} max={wave.seats} />

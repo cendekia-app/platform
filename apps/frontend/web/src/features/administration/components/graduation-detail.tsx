@@ -1,4 +1,5 @@
 import type { Graduate, Graduation } from "@cendekia/api-client/administration";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
@@ -14,7 +15,6 @@ import { LoadingPage } from "~/components/page/loading-page";
 import { keys, officeApi } from "../hooks/office-api";
 import { useGraduateDrafts } from "../hooks/use-graduate-drafts";
 import type { GraduationAccess } from "../model/access";
-import { day } from "../model/letter";
 import { DiplomasCard } from "./diplomas-card";
 import { DocumentsCard } from "./documents-card";
 import { GraduationActions } from "./graduation-actions";
@@ -92,7 +92,7 @@ function Opened({
         }
         meta={[
           <StateBadge key="state" state={g.state} />,
-          m.ofc_decided_chip({ date: day(g.decidedOn) }),
+          m.ofc_decided_chip({ date: formatDate(g.decidedOn) }),
         ]}
         actions={idle && <GraduationActions {...{ g, can }} onAsk={ask} />}
       />

@@ -23,12 +23,7 @@ import { listStaff, type StaffSummary } from "@cendekia/api-client/people";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
-
-/** Nothing about a pupil may stay in the browser's cache. */
-const read = (unit: string) => ({ ...json(unit), cache: "no-store" as const });
-const at = (unit: string, version: number) => ({
-  headers: { ...json(unit).headers, "If-Match": `"${version}"` },
-});
+import { uncachedJson, jsonAtVersion } from "~/api/unit-requests";
 
 export const keys = {
   all: (unit: string) => ["inclusive", unit],
@@ -45,13 +40,15 @@ export const inclusiveApi = {
     readAll<StaffSummary>((page) =>
       listStaff({ limit: 100, includeEnded: false, ...page }, json(unit)),
     ),
-  helps: (unit: string) => ok<AccommodationList>(listAccommodations(read(unit))),
-  pupils: (unit: string) => ok<PlanPupils>(listPlanPupils(read(unit))),
-  plans: (unit: string, student: string) => ok<StudentPlans>(getStudentPlans(student, read(unit))),
+  helps: (unit: string) => ok<AccommodationList>(listAccommodations(uncachedJson(unit))),
+  pupils: (unit: string) => ok<PlanPupils>(listPlanPupils(uncachedJson(unit))),
+  plans: (unit: string, student: string) =>
+    ok<StudentPlans>(getStudentPlans(student, uncachedJson(unit))),
   /** Version 0 begins a draft. */
   save: (unit: string, student: string, version: number, draft: PlanDraftForm) =>
-    savePlanDraft(student, draft, at(unit, version)),
-  share: (unit: string, { id, version }: StudentPlan) => sharePlan(id, at(unit, version)),
+    savePlanDraft(student, draft, jsonAtVersion(unit, version)),
+  share: (unit: string, { id, version }: StudentPlan) =>
+    sharePlan(id, jsonAtVersion(unit, version)),
   answer: (unit: string, plan: string, answer: PlanAnswerForm) =>
     recordPlanAnswer(plan, answer, json(unit)),
   end: (unit: string, plan: string, reason: string) => endPlan(plan, { reason }, json(unit)),

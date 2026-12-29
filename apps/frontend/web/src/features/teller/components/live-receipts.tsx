@@ -1,5 +1,5 @@
 import type { Receipt } from "@cendekia/api-client/finance";
-import { formatDate, formatRupiah } from "@cendekia/i18n";
+import { formatCalendarDay, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
@@ -30,9 +30,6 @@ import { CashLink, DeskLayout } from "./desk-layout";
 
 const receiptIcon = <ReceiptIcon />;
 const RECENT = 5;
-
-/** Noon in Indonesia, so the calendar day is the same in every zone. */
-const day = (on: string) => formatDate(new Date(`${on}T05:00:00Z`));
 
 function statusOf(receipt: Receipt): { label: string; tone: BadgeTone } | undefined {
   switch (receipt.currentStatus) {
@@ -155,13 +152,13 @@ export function LiveHistory({ canHand }: { canHand?: boolean }) {
                 onClick: () => setOpen(receipt),
                 cells: [
                   <SlipName key="student" receipt={receipt} />,
-                  day(receipt.issuedOn),
+                  formatCalendarDay(receipt.issuedOn),
                   <StatusBadge key="status" receipt={receipt} />,
                   <span key="amount">
                     {formatRupiah(receipt.amount)}
                     <span className="mt-1 block text-xs font-normal text-muted-foreground @2xl:hidden">
                       <span className="sr-only">{m.teller_date()} </span>
-                      {day(receipt.issuedOn)}
+                      {formatCalendarDay(receipt.issuedOn)}
                     </span>
                   </span>,
                 ],
@@ -212,7 +209,7 @@ function ReceiptSheet({ receipt, onClose }: { receipt: Receipt; onClose: () => v
           <FactGrid
             items={[
               { label: m.teller_receipt_number(), value: receipt.number },
-              { label: m.teller_date(), value: day(receipt.issuedOn) },
+              { label: m.teller_date(), value: formatCalendarDay(receipt.issuedOn) },
               { label: m.teller_balance_on_slip(), value: formatRupiah(receipt.balanceAfter) },
               {
                 label: m.teller_waiting_on_slip(),

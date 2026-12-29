@@ -1,5 +1,5 @@
 import type { Evaluation, EvaluationTopic, Improvement } from "@cendekia/api-client/quality";
-import { formatDate } from "@cendekia/i18n";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
@@ -42,17 +42,15 @@ export function evaluationYears(today: string, known: readonly number[]) {
   return [...new Set([now, now - 1, ...known])].toSorted((a, b) => b - a);
 }
 
-const day = (iso: string) => formatDate(new Date(iso), { month: "short" });
-
 /** Where an improvement stands, and who sees to it until when. */
 export function improvementState(one: Improvement, today: string) {
-  const by = m.fix_due_by({ lead: one.lead, date: day(one.dueOn) });
+  const by = m.fix_due_by({ lead: one.lead, date: formatShortDate(one.dueOn) });
   if (one.cancelled) return { tone: "neutral", text: m.fix_cancelled(), by } as const;
   if (one.doneOn)
     return {
       tone: "success",
       text: m.fix_done(),
-      by: m.fix_done_at({ lead: one.lead, date: day(one.doneOn) }),
+      by: m.fix_done_at({ lead: one.lead, date: formatShortDate(one.doneOn) }),
     } as const;
   if (one.dueOn < today) return { tone: "warning", text: m.fix_late(), by } as const;
   return { tone: "info", text: m.fix_open(), by } as const;

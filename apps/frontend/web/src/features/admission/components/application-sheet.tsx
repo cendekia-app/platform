@@ -1,5 +1,5 @@
 import type { Application, Intake, IntakeDocumentsItem } from "@cendekia/api-client/admission";
-import { formatDateTime, formatNumber } from "@cendekia/i18n";
+import { formatDate, formatDateTime, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -30,7 +30,7 @@ import { stepsApi } from "../hooks/steps-api";
 import { deskApplicant } from "../model/applicant-facts";
 import { familyFacts } from "../model/family-facts";
 import { applicationForm, text } from "../model/form";
-import { day, movesOf, pastState, stateOf, type Access } from "../model/intake";
+import { movesOf, pastState, stateOf, type Access } from "../model/intake";
 import { stepName } from "../model/steps";
 import { ApplicationFields } from "./application-fields";
 import { ApplicationSteps, type StepMove } from "./application-steps";
@@ -206,7 +206,7 @@ function factsOf(row: Application): Fact[] {
     { label: m.adm_number_label(), value: formatNumber(row.number) },
     ...(row.online ? [{ label: m.online_way(), value: m.online_way_online() }] : []),
     ...(row.offerUntil && ["offered", "expired"].includes(row.status)
-      ? [{ label: m.adm_offer_until(), value: day(row.offerUntil), strong: true }]
+      ? [{ label: m.adm_offer_until(), value: formatDate(row.offerUntil), strong: true }]
       : []),
     ...familyFacts(row),
     ...(row.score === undefined ? [] : [{ label: m.adm_score(), value: formatNumber(row.score) }]),

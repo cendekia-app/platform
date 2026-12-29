@@ -2,10 +2,9 @@ import { listSavingsAccounts, type SavingsAccount } from "@cendekia/api-client/f
 import { listClassGroups } from "@cendekia/api-client/roster";
 
 import { allPages } from "./all-pages";
+import { json } from "./unit-requests";
 
 const PAGE = 200;
-
-const json = (unit: string) => ({ headers: { "X-Unit-ID": unit, Accept: "application/json" } });
 
 /** Every item of a paged list. A school has at most a few thousand rows, and searching by name needs them all. */
 export const readAll = <T>(

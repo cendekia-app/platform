@@ -23,9 +23,10 @@ import { listStaff, type StaffSummary } from "@cendekia/api-client/people";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
+import { atVersion } from "~/api/unit-requests";
 
 import type { StepKind } from "../model/steps";
-import { at, keys } from "./admission-api";
+import { keys } from "./admission-api";
 
 export const stepKeys = {
   /** Inside the wave, so a change in the wave reads the sessions again. */
@@ -43,16 +44,19 @@ export const stepsApi = {
       createSession(wave, body, { headers: { "X-Unit-ID": unit, "Idempotency-Key": key } }),
     ),
   change: (unit: string, session: SelectionSession, body: SessionPlan) =>
-    ok<SelectionSession>(updateSession(session.id, body, at(unit, session))),
-  remove: (unit: string, session: SelectionSession) => deleteSession(session.id, at(unit, session)),
+    ok<SelectionSession>(updateSession(session.id, body, atVersion(unit, session.version))),
+  remove: (unit: string, session: SelectionSession) =>
+    deleteSession(session.id, atVersion(unit, session.version)),
   place: (unit: string, session: SelectionSession, applicationIds: string[]) =>
-    ok<SelectionSession>(placeApplicants(session.id, { applicationIds }, at(unit, session))),
+    ok<SelectionSession>(
+      placeApplicants(session.id, { applicationIds }, atVersion(unit, session.version)),
+    ),
   record: (unit: string, application: string, step: StepKind, body: NewStepResult) =>
     ok<StepResult>(recordStepResult(application, step, body, json(unit))),
   waive: (unit: string, row: Application, step: StepKind, reason: string) =>
-    ok<Application>(waiveStep(row.id, step, { reason }, at(unit, row))),
+    ok<Application>(waiveStep(row.id, step, { reason }, atVersion(unit, row.version))),
   takeBack: (unit: string, row: Application, step: StepKind) =>
-    ok<Application>(voidStepResult(row.id, step, at(unit, row))),
+    ok<Application>(voidStepResult(row.id, step, atVersion(unit, row.version))),
   staff: (unit: string) =>
     readAll<StaffSummary>((page) =>
       listStaff({ limit: 100, includeEnded: false, ...page }, json(unit)),

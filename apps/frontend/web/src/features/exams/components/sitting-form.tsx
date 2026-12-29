@@ -66,14 +66,12 @@ function whenSteps({
   ];
 }
 
-const day = (iso: string) => formatDate(new Date(iso));
-
 function whenLines(when: When, minutes: number) {
-  if (!when.onScreen) return [{ label: m.exm_held_on(), value: day(when.day) }];
+  if (!when.onScreen) return [{ label: m.exm_held_on(), value: formatDate(when.day) }];
   const end = closing(when, minutes);
   return [
-    { label: m.exm_opens(), value: `${day(when.day)}, ${when.opens}` },
-    { label: m.exm_closes(), value: `${day(end.day)}, ${end.clock}` },
+    { label: m.exm_opens(), value: `${formatDate(when.day)}, ${when.opens}` },
+    { label: m.exm_closes(), value: `${formatDate(end.day)}, ${end.clock}` },
     { label: m.exm_guard(), value: guards[when.guard]() },
     { label: m.exm_shuffled(), value: when.shuffled ? m.exm_yes() : m.exm_no() },
   ];

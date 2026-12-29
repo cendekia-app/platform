@@ -1,6 +1,6 @@
 import { ApiError } from "@cendekia/api-client";
 import type { ApplicationRow, Intake } from "@cendekia/api-client/admission";
-import { formatIsoDate, formatNumber } from "@cendekia/i18n";
+import { formatDate, formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
@@ -18,7 +18,7 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi } from "../hooks/admission-api";
 import { text } from "../model/form";
-import { day, forecast, shifted } from "../model/intake";
+import { forecast, shifted } from "../model/intake";
 
 /** The operator asks the principal to decide. Equal ranks at the last seat are placed by hand, with a reason. */
 export function ProposeSheet({
@@ -150,7 +150,7 @@ function TieList({
                   m.adm_number({ number: row.number }),
                   scored && row.score !== undefined
                     ? m.adm_score_is({ score: formatNumber(row.score) })
-                    : row.birthDate && day(row.birthDate),
+                    : row.birthDate && formatDate(row.birthDate),
                 ]
                   .filter(Boolean)
                   .join(", ")}

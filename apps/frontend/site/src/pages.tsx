@@ -19,7 +19,6 @@ type View = {
   up: string;
 };
 
-const day = (at: string) => formatDate(new Date(at), { timeZone: "Asia/Jakarta" });
 const photo = (id: string) => `foto/${id}.jpg`;
 
 type Entry = { href: string; label: string };
@@ -175,7 +174,7 @@ const NewsList = ({ news, up }: { news: VisitedNews[]; up: string }) => (
   <ol className="news">
     {news.map(({ id, title, body, publishedAt }) => (
       <li key={id}>
-        <time dateTime={publishedAt.slice(0, 10)}>{day(publishedAt)}</time>
+        <time dateTime={publishedAt.slice(0, 10)}>{formatDate(publishedAt)}</time>
         <a href={`${up}berita/${id}/`}>{title}</a>
         <p>{start(body)}</p>
       </li>
@@ -344,7 +343,7 @@ export function filesOf(site: VisitedSite): Map<string, string> {
         start(body),
         <>
           <Words>{body}</Words>
-          <p className="stamp">{m.pub_updated({ day: day(publishedAt) })}</p>
+          <p className="stamp">{m.pub_updated({ day: formatDate(publishedAt) })}</p>
         </>,
       ),
     );
@@ -368,7 +367,7 @@ export function filesOf(site: VisitedSite): Map<string, string> {
         "",
         start(body),
         <>
-          <p className="stamp">{day(publishedAt)}</p>
+          <p className="stamp">{formatDate(publishedAt)}</p>
           <Words>{body}</Words>
         </>,
       ),

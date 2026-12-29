@@ -1,4 +1,4 @@
-import { formatDateTime, formatRupiah } from "@cendekia/i18n";
+import { formatCalendarDay, formatDateTime, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -17,7 +17,7 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import type { Correction, DepositEntry, DepositHistoryRepository } from "../model/deposit-history";
 import { CorrectionSheet } from "./correction-sheet";
-import { channelText, correctionMeta, dayText } from "./correction-status";
+import { channelText, correctionMeta } from "./correction-status";
 import { DepositSheet } from "./deposit-sheet";
 
 type Props = {
@@ -149,7 +149,9 @@ function Deposits({
         row={(item) => (
           <RowButton onClick={() => setOpen(item)}>
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">{item.day ? dayText(item.day) : "-"}</span>
+              <span className="block font-medium">
+                {item.day ? formatCalendarDay(item.day) : "-"}
+              </span>
               <span className="mt-1 flex flex-wrap gap-1">
                 {item.className && <Tag>{m.cs_class({ group: item.className })}</Tag>}
                 {item.channel && <Tag>{channelText(item.channel)}</Tag>}

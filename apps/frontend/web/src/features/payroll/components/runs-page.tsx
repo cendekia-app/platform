@@ -1,5 +1,5 @@
 import type { PayRun } from "@cendekia/api-client/payroll";
-import { formatIsoDate, formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatIsoDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -21,7 +21,7 @@ import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, payApi } from "../hooks/pay-api";
 import { openMonths, unfinished } from "../model/run";
-import { monthName, stateLabel, stateTone } from "../model/words";
+import { stateLabel, stateTone } from "../model/words";
 import { RunPage, type RunAccess } from "./run-page";
 
 /** Pay by month (spec 0046). `gaji` is the open month. */
@@ -82,7 +82,7 @@ function Runs({
                   onClick: () => onOpen(run.id),
                   cells: [
                     <span key="month" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {monthName(run.month)}
+                      {formatCalendarMonth(run.month)}
                       <Badge tone={stateTone[run.state]}>{stateLabel[run.state]()}</Badge>
                     </span>,
                     formatNumber(run.people),
@@ -136,7 +136,7 @@ function NewRun({
         <Field label={m.pay_period()} hint={m.pay_new_run_hint()}>
           <Select
             value={month}
-            options={months.map((value) => ({ value, label: monthName(value) }))}
+            options={months.map((value) => ({ value, label: formatCalendarMonth(value) }))}
             onValueChange={(next) => {
               changed();
               pick(next);

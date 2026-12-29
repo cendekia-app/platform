@@ -62,19 +62,13 @@ import {
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
+import { atVersion, idempotent } from "~/api/unit-requests";
 
 import { lastGradeFirst } from "../model/graduation";
 
 type Ref = { id: string; version: number };
 type Page<T> = { items: T[]; nextCursor?: string };
 
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
-/** A retry after a lost answer carries the same key, so nothing is added twice. */
-const once = (unit: string, key: string) => ({
-  headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
-});
 const after = (cursor: string | undefined) => (cursor ? { cursor } : {});
 const about = (q: string) => (q ? { q } : {});
 
@@ -110,42 +104,44 @@ export const officeApi = {
     ),
   letter: (unit: string, id: string) => ok<Letter>(getLetter(id, json(unit))),
   addLetter: (unit: string, key: string, body: LetterForm) =>
-    ok<Letter>(createLetter(body, once(unit, key))),
+    ok<Letter>(createLetter(body, idempotent(unit, key))),
   saveLetter: (unit: string, one: Ref, body: LetterForm) =>
-    ok<Letter>(updateLetter(one.id, body, at(unit, one.version))),
-  submitLetter: (unit: string, one: Ref) => ok<Letter>(submitLetter(one.id, at(unit, one.version))),
+    ok<Letter>(updateLetter(one.id, body, atVersion(unit, one.version))),
+  submitLetter: (unit: string, one: Ref) =>
+    ok<Letter>(submitLetter(one.id, atVersion(unit, one.version))),
   returnLetter: (unit: string, one: Ref, reason: string) =>
-    ok<Letter>(returnLetter(one.id, { reason }, at(unit, one.version))),
-  issueLetter: (unit: string, one: Ref) => ok<Letter>(issueLetter(one.id, at(unit, one.version))),
+    ok<Letter>(returnLetter(one.id, { reason }, atVersion(unit, one.version))),
+  issueLetter: (unit: string, one: Ref) =>
+    ok<Letter>(issueLetter(one.id, atVersion(unit, one.version))),
   voidLetter: (unit: string, one: Ref, reason: string) =>
-    ok<Letter>(voidLetter(one.id, { reason }, at(unit, one.version))),
-  discardLetter: (unit: string, one: Ref) => discardLetter(one.id, at(unit, one.version)),
+    ok<Letter>(voidLetter(one.id, { reason }, atVersion(unit, one.version))),
+  discardLetter: (unit: string, one: Ref) => discardLetter(one.id, atVersion(unit, one.version)),
 
   incoming: (unit: string, q: string, cursor?: string) =>
     ok<IncomingLetterList>(
       listIncomingLetters({ limit: 50, ...about(q), ...after(cursor) }, json(unit)),
     ),
   addIncoming: (unit: string, key: string, body: IncomingLetterForm) =>
-    ok<IncomingLetter>(createIncomingLetter(body, once(unit, key))),
+    ok<IncomingLetter>(createIncomingLetter(body, idempotent(unit, key))),
   saveIncoming: (unit: string, one: Ref, body: IncomingLetterForm) =>
-    ok<IncomingLetter>(updateIncomingLetter(one.id, body, at(unit, one.version))),
+    ok<IncomingLetter>(updateIncomingLetter(one.id, body, atVersion(unit, one.version))),
 
   graduations: async (unit: string) =>
     (await ok<GraduationList>(listGraduations(json(unit)))).items,
   graduation: (unit: string, id: string) => ok<Graduation>(getGraduation(id, json(unit))),
   addGraduation: (unit: string, key: string, body: GraduationForm) =>
-    ok<Graduation>(createGraduation(body, once(unit, key))),
+    ok<Graduation>(createGraduation(body, idempotent(unit, key))),
   saveGraduation: (unit: string, one: Ref, body: GraduationForm) =>
-    ok<Graduation>(updateGraduation(one.id, body, at(unit, one.version))),
+    ok<Graduation>(updateGraduation(one.id, body, atVersion(unit, one.version))),
   averages: (unit: string, id: string) => ok<ReportAverages>(averageReportCards(id, json(unit))),
   submitGraduation: (unit: string, one: Ref) =>
-    ok<Graduation>(submitGraduation(one.id, at(unit, one.version))),
+    ok<Graduation>(submitGraduation(one.id, atVersion(unit, one.version))),
   returnGraduation: (unit: string, one: Ref, reason: string) =>
-    ok<Graduation>(returnGraduation(one.id, { reason }, at(unit, one.version))),
+    ok<Graduation>(returnGraduation(one.id, { reason }, atVersion(unit, one.version))),
   issueGraduation: (unit: string, one: Ref) =>
-    ok<Graduation>(issueGraduation(one.id, at(unit, one.version))),
+    ok<Graduation>(issueGraduation(one.id, atVersion(unit, one.version))),
   saveDiplomas: (unit: string, one: Ref, numbers: DiplomaNumber[]) =>
-    ok<Graduation>(saveDiplomaNumbers(one.id, { numbers }, at(unit, one.version))),
+    ok<Graduation>(saveDiplomaNumbers(one.id, { numbers }, atVersion(unit, one.version))),
 
   /** The classes of a school year, those of the last grade first. */
   classes: async (unit: string, schoolYearId: string) => {
@@ -164,7 +160,7 @@ export const officeApi = {
   /** Writes what a document needs on the pupil's own record, at the version it has now. */
   completePupil: async (unit: string, id: string, body: UpdateStudentRequest) => {
     const { version } = await ok<Student>(getStudent(id, json(unit)));
-    return ok<Student>(updateStudent(id, body, at(unit, version)));
+    return ok<Student>(updateStudent(id, body, atVersion(unit, version)));
   },
   /** Everything the master register prints about one pupil, from the modules that own it. */
   register: async (unit: string, id: string, withBiodata: boolean) => {

@@ -1,5 +1,5 @@
 import type { PayRun, PayRunSummary } from "@cendekia/api-client/payroll";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
@@ -18,7 +18,6 @@ import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, payApi } from "../hooks/pay-api";
 import { bpjsTable, premiums, rateText, taxTable, workPart } from "../model/run";
-import { monthName } from "../model/words";
 import { RatesView } from "./rates-view";
 
 type View = "tax" | "bpjs" | "rates";
@@ -142,14 +141,17 @@ function MonthRecap({
               className="w-48"
               aria-label={m.pay_period()}
               value={id}
-              options={runs.map((one) => ({ value: one.id, label: monthName(one.month) }))}
+              options={runs.map((one) => ({
+                value: one.id,
+                label: formatCalendarMonth(one.month),
+              }))}
               onValueChange={onPick}
             />
           }
           actions={
             run && (
               <ExportMenu
-                subject={subjects[view]({ month: monthName(run.month) })}
+                subject={subjects[view]({ month: formatCalendarMonth(run.month) })}
                 table={() => tables[view](run)}
               />
             )
