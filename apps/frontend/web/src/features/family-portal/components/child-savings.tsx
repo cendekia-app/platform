@@ -2,7 +2,7 @@ import type { ChildMovement } from "@cendekia/api-client/finance";
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
-import { PiggyBankIcon } from "@phosphor-icons/react";
+import { WalletIcon } from "@phosphor-icons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { childSavingsQuery } from "../hooks/child-api";
@@ -13,7 +13,7 @@ import { PartCard, PartNote } from "./part-card";
 export function ChildSavings({ child }: { child: string }) {
   const query = useInfiniteQuery(childSavingsQuery(child));
   return (
-    <PartCard title={m.nav_savings()} icon={<PiggyBankIcon />} query={query}>
+    <PartCard title={m.nav_savings()} icon={<WalletIcon />} query={query}>
       {({ balance, status, items }) => (
         <>
           <p className="text-sm text-muted-foreground">{m.portal_savings_balance()}</p>
