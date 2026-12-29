@@ -1,6 +1,6 @@
 import { type Browser, devices } from "@playwright/test";
 
-import { watchLayout } from "./layout";
+import { failOnDefects, watchLayout } from "./layout";
 
 /** The school TestLiveStack seeded (apps/backend/tests/live/seed_test.go). */
 export interface School {
@@ -167,6 +167,6 @@ export async function asRole(browser: Browser, role: Role, { width }: { width: n
     }),
   });
   const page = await context.newPage();
-  await watchLayout(page, `${width}-${role}`);
+  await watchLayout(page, failOnDefects(`${role} at ${width} px`));
   return page;
 }

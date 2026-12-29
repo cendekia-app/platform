@@ -143,7 +143,8 @@ for (const { width, closes } of [
     // An entry with free lines says how far it is from balancing.
     await treasurer.button("Catat transaksi").click();
     await treasurer.sheet.getByRole("button", { name: "Pakai jurnal umum" }).click();
-    await treasurer.fill("Keterangan", "Penyusutan komputer");
+    const wear = `Penyusutan komputer ${width}`;
+    await treasurer.fill("Keterangan", wear);
     await treasurer.find("Akun", "Penyusutan", 0);
     await treasurer.sheet.getByRole("textbox", { name: "Nominal" }).first().fill("90000");
     await expect(treasurer.sheet.getByText("Selisih Rp 90.000")).toBeVisible();
@@ -154,12 +155,16 @@ for (const { width, closes } of [
     await treasurer.send("Simpan");
 
     // A mistake is cancelled, never erased.
-    await treasurer.button(/Penyusutan komputer/).click();
+    await treasurer.button(new RegExp(wear)).click();
     await treasurer.shot("buku-06-rincian");
     await treasurer.sheet.getByRole("button", { name: "Batalkan catatan" }).click();
     await treasurer.fill("Alasan", "Sudah dicatat bulan lalu");
     await treasurer.send("Batalkan catatan");
-    await expect(treasurer.main.getByText("Dibatalkan", { exact: true }).first()).toBeVisible();
+    await expect(
+      treasurer.main
+        .getByRole("button", { name: new RegExp(wear) })
+        .filter({ hasText: "Dibatalkan" }),
+    ).toBeVisible();
     await treasurer.shot("buku-07-catatan");
 
     // What finance did is there without typing.
