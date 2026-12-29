@@ -93,3 +93,18 @@ for (const keepPageFocus of [true, false]) {
     await expect(page).toHaveURL(url);
   });
 }
+
+test("a staff member who is a parent opens the family portal without a staff workspace", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/tasks");
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /Hana Prameswari/ })
+    .press("Enter");
+  await page.getByRole("menuitem", { name: "Anak saya" }).click();
+  await expect(page).toHaveURL(/\/my-children$/);
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+  await expect(page.locator("#child-savings")).toBeVisible();
+});

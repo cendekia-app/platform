@@ -42,31 +42,31 @@ describe("searchFeatures", () => {
   });
 
   it("matches and distinguishes colliding labels using their existing groups", () => {
-    const savings = [
+    const pupils = [
       {
-        label: () => "Tabungan",
+        label: () => "Sekolah",
         groups: [
           {
-            label: () => "Tabungan Anak",
-            items: [item("/family-savings/passbook", "Buku Tabungan")],
+            label: () => "Orang",
+            items: [item("/people-data/students", "Murid")],
           },
           {
-            label: () => "Tabungan Saya",
-            items: [item("/student-savings/history", "Buku Tabungan")],
+            label: () => "Presensi",
+            items: [item("/attendance/students", "Murid")],
           },
         ],
       },
     ];
-    expect(searchFeatures(savings, "buku").map(({ route, group }) => [route, group])).toEqual([
-      ["/family-savings/passbook", "Tabungan Anak"],
-      ["/student-savings/history", "Tabungan Saya"],
+    expect(searchFeatures(pupils, "murid").map(({ route, group }) => [route, group])).toEqual([
+      ["/people-data/students", "Orang"],
+      ["/attendance/students", "Presensi"],
     ]);
-    expect(searchFeatures(savings, "buku anak").map(({ route, group }) => [route, group])).toEqual([
-      ["/family-savings/passbook", "Tabungan Anak"],
-    ]);
-    expect(searchFeatures(savings, "tabungan").map(({ route }) => route)).toEqual([
-      "/family-savings/passbook",
-      "/student-savings/history",
+    expect(searchFeatures(pupils, "murid orang").map(({ route, group }) => [route, group])).toEqual(
+      [["/people-data/students", "Orang"]],
+    );
+    expect(searchFeatures(pupils, "sekolah").map(({ route }) => route)).toEqual([
+      "/people-data/students",
+      "/attendance/students",
     ]);
   });
 

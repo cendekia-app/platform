@@ -263,7 +263,6 @@ export const systems: readonly System[] = [
 
 /** Sidebar groups that gather features from several sections. */
 export type GroupKey =
-  | "child-school"
   | "transactions"
   | "cash"
   | "data"
@@ -275,7 +274,6 @@ export type GroupKey =
   | "foundation-org";
 
 export const groupLabel: Record<GroupKey, () => string> = {
-  "child-school": m.nav_child_school,
   transactions: m.nav_transactions,
   cash: m.nav_cash,
   data: m.nav_data,
@@ -2216,191 +2214,6 @@ export const sections: readonly Section[] = [
           "privacy.request.refuse",
         ],
         lenses: ["kelola", "pantau"],
-      },
-    ],
-  },
-  {
-    id: "family-savings",
-    label: m.nav_child_savings,
-    system: "savings",
-    module: "finance",
-    part: "savings",
-    features: [
-      {
-        key: "passbook",
-        label: m.nav_passbook,
-        icon: BookOpenIcon,
-        route: "/family-savings/passbook",
-        permission: "finance.passbook",
-        lenses: ["pribadi"],
-      },
-      {
-        key: "charges",
-        label: m.nav_deductions,
-        icon: ReceiptIcon,
-        route: "/family-savings/charges",
-        permission: "finance.deduction",
-        lenses: ["pribadi"],
-      },
-      {
-        key: "card",
-        label: m.nav_child_card,
-        icon: CreditCardIcon,
-        route: "/family-savings/card",
-        permission: "finance.savings_card",
-        lenses: ["pribadi"],
-      },
-    ],
-  },
-  // A guardian's view of fees belongs to the fees part, so it shows in a unit that sells fees without savings.
-  {
-    id: "family-fees",
-    label: m.nav_child_bills,
-    system: "finance",
-    module: "finance",
-    part: "fees",
-    features: [
-      {
-        key: "invoices",
-        label: m.nav_bills,
-        icon: FileIcon,
-        route: "/family-fees/invoices",
-        permission: "finance.guardian_fee_invoice",
-        lenses: ["pribadi"],
-      },
-    ],
-  },
-  // Sekolah Anak gathers pages of four modules; each stays behind its own module's entitlement.
-  {
-    id: "family-school",
-    label: m.nav_child_school,
-    system: "academic",
-    module: "grading",
-    features: [
-      {
-        key: "report-card",
-        label: m.nav_report_cards,
-        icon: FileIcon,
-        route: "/family-school/report-card",
-        permission: "grading.report_card",
-        lenses: ["pribadi"],
-        place: { system: "academic", group: "child-school" },
-      },
-    ],
-  },
-  {
-    id: "family-attendance",
-    label: m.nav_child_school,
-    system: "academic",
-    module: "attendance",
-    features: [
-      {
-        key: "attendance",
-        label: m.nav_attendance_record,
-        icon: FingerprintIcon,
-        route: "/family-school/attendance",
-        permission: "attendance.guardian_day",
-        lenses: ["pribadi"],
-        place: { system: "academic", group: "child-school" },
-      },
-    ],
-  },
-  {
-    id: "family-schedule",
-    label: m.nav_child_school,
-    system: "academic",
-    module: "academic",
-    features: [
-      {
-        key: "schedule",
-        label: m.nav_schedule,
-        icon: CalendarIcon,
-        route: "/family-school/schedule",
-        permission: "academic.schedule",
-        lenses: ["pribadi"],
-        place: { system: "academic", group: "child-school" },
-      },
-    ],
-  },
-  {
-    id: "family-messages",
-    label: m.nav_child_school,
-    system: "academic",
-    module: "communication",
-    features: [
-      {
-        key: "announcements",
-        label: m.nav_announcements,
-        icon: MegaphoneIcon,
-        route: "/family-school/announcements",
-        permission: "communication.announcement",
-        lenses: ["pribadi"],
-        place: { system: "academic", group: "child-school" },
-      },
-    ],
-  },
-  {
-    id: "student-savings",
-    label: m.nav_my_savings,
-    system: "savings",
-    module: "finance",
-    part: "savings",
-    features: [
-      {
-        key: "history",
-        label: m.nav_passbook,
-        icon: ClockIcon,
-        route: "/student-savings/history",
-        permission: "finance.passbook",
-        lenses: ["pribadi"],
-      },
-      {
-        key: "card",
-        label: m.nav_my_card,
-        icon: QrCodeIcon,
-        route: "/student-savings/card",
-        permission: "finance.savings_card",
-        lenses: ["pribadi"],
-      },
-    ],
-  },
-  {
-    id: "student-learning",
-    label: m.nav_my_school,
-    system: "academic",
-    module: "learning",
-    features: [
-      {
-        key: "schedule",
-        label: m.nav_schedule,
-        icon: CalendarIcon,
-        route: "/student-learning/schedule",
-        permission: "learning.schedule",
-        lenses: ["pribadi"],
-      },
-      {
-        key: "tasks",
-        label: m.nav_assignments,
-        icon: ClipboardTextIcon,
-        route: "/student-learning/tasks",
-        permission: "learning.tasks",
-        lenses: ["pribadi"],
-      },
-      {
-        key: "exams",
-        label: m.nav_exams,
-        icon: CardsIcon,
-        route: "/student-learning/exams",
-        permission: "learning.exams",
-        lenses: ["pribadi"],
-      },
-      {
-        key: "grades",
-        label: m.nav_grades,
-        icon: ChartBarIcon,
-        route: "/student-learning/grades",
-        permission: "learning.grades",
-        lenses: ["pribadi"],
       },
     ],
   },

@@ -51,7 +51,6 @@ const foundationOnly = new Set([
   "subscription",
   "relationship",
 ]);
-const ownView = (id: string) => id.startsWith("family-") || id.startsWith("student-");
 
 /** What the superadmin may do inside one unit beyond the actions of its pages. */
 const unitActions = [
@@ -149,20 +148,10 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
       ],
     };
   if (persona === "guardian" || persona === "student") {
-    const resources = sections
-      .filter((s) => s.id.startsWith(persona === "guardian" ? "family-" : "student-"))
-      .flatMap((s) => s.features.map((f) => f.permission));
-    return {
-      roles: ["guardian"],
-      readOnly: false,
-      permissions: [...new Set(resources)].map((resource) => ({
-        key: `${resource}.read`,
-        relation: "own",
-      })),
-    };
+    return { roles: ["guardian"], readOnly: true, permissions: [] };
   }
   const opens = (id: string) =>
-    unitId === null ? foundationTier.has(id) : !foundationOnly.has(id) && !ownView(id);
+    unitId === null ? foundationTier.has(id) : !foundationOnly.has(id);
   const features = sections.filter((s) => opens(s.id)).flatMap((s) => s.features);
   // Pages check reads (custody, tasks) as well as writes and their named actions, so grant all three.
   return {

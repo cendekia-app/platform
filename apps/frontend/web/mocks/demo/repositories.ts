@@ -1,5 +1,6 @@
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { reportApi } from "~/features/importer/hooks/report-api";
+import { isPortalPath, portalHome } from "~/lib/portal-paths";
 
 import { createDemoAccess } from "./access";
 import { createDemoAccount } from "./account";
@@ -98,8 +99,11 @@ export function createDemoRepositories(
  * Starts the demo for the app on the scenario's first tenant: its adapters, with onChange called after every change
  * so the app refetches.
  */
-export function startDemo(onChange: () => void): Repositories {
+export function startDemo(onChange: () => void) {
+  const persona = activeDemoPersona();
+  if ((persona === "guardian" || persona === "student") && !isPortalPath(window.location.pathname))
+    window.location.replace(portalHome + "?persona=" + persona);
   const store = createDemoStore(scenario.tenants[0]!);
   store.subscribe(onChange);
-  return createDemoRepositories(store);
+  return { store, repositories: createDemoRepositories(store) };
 }

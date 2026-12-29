@@ -47,6 +47,10 @@ const KioskPage = lazy(async () => ({
   default: (await import("~/features/attendance")).KioskPage,
 }));
 
+const DemoEntry =
+  import.meta.env.VITE_API_MOCK === "true"
+    ? lazy(async () => ({ default: (await import("../../mocks/demo/entry")).DemoEntry }))
+    : null;
 const entries = new Set([
   "/sign-in",
   "/mfa",
@@ -113,8 +117,12 @@ export function Providers({
               <Suspense>
                 <SignUpPage />
               </Suspense>
+            ) : DemoEntry && window.location.pathname === "/demo" ? (
+              <Suspense>
+                <DemoEntry />
+              </Suspense>
             ) : entries.has(window.location.pathname) ? (
-              <Entry />
+              <Entry signIn={env.VITE_API_MOCK ? "/demo" : "/sign-in"} />
             ) : (
               children
             )}
