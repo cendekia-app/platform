@@ -67,26 +67,21 @@ need no change on the ticket.
    screenshots, logs and school details out of public issues and comments. Route sensitive disclosures through
    [SECURITY.md](../../SECURITY.md).
 2. On the issue, use **Projects → Cendekia delivery**. Set **Effort** to Low (S), Medium (M) or High (L or XL).
-   Record the size in the description. In **Labels**, check `needs-triage` for new work and apply the intake
-   label required by [FR-040](../specs/0016-pilot-onboarding-and-proof.md#hardening-from-real-use-ep-22).
+   Record the size in the description. In **Labels**, add `needs-triage` and `pilot`.
 3. Reopen the issue and check its text, labels and Effort. Record the issue URL, size and receipt time against
    the ticket in the restricted support log. Never link back to the ticket from GitHub.
 
-If a required label is missing, file on time anyway. Record the intended disposition in the log, flag the gap
-to the repository owner immediately under [Issues and labels](../../CONTRIBUTING.md#issues-and-labels) and
-recheck **Labels** after sync. Apply the outstanding label and verify it before marking that check complete.
-
 ## Monday triage
 
-Before sprint planning each Monday, the duty officer opens every undecided issue from the restricted log,
-including any awaiting labels. Fariz decides each one. Record the dated decision in the log and a public-safe
+Before sprint planning each Monday, the duty officer opens every undecided issue in the restricted log.
+Fariz decides each one. Record the dated decision in the log and a public-safe
 comment on the issue. Remove `needs-triage` and check the issue against the decision.
 
-| Decision     | Action on the GitHub issue                                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| This sprint  | Keep the intake label and set **Iteration** to this week in **Cendekia delivery → All items**.                                                    |
-| Next release | Replace the intake label with the next-release label from FR-041. Leave it out of this week's iteration.                                          |
-| Declined     | Remove the intake label, explain why in the comment, apply `wontfix` and close the issue. Mark it due in the foundation's next report in the log. |
+| Decision     | Action on the GitHub issue                                                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| This sprint  | Keep `pilot` and set **Iteration** to this week in **Cendekia delivery → All items**.                                                    |
+| Next release | Replace `pilot` with `pilot:next`. Leave it out of this week's iteration.                                                                |
+| Declined     | Remove `pilot`, explain why in the comment, apply `wontfix` and close the issue. Mark it due in the foundation's next report in the log. |
 
 On the first working day of the month, before preparing the next monthly report, the release owner checks
 the log for every decline still due for that foundation. Include each request, decision and reason in plain
