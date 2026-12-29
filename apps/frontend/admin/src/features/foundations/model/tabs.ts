@@ -5,6 +5,7 @@ export const foundationTabs = [
   "licence",
   "credits",
   "fees",
+  "usage",
   "board",
   "privacy",
   "support",
