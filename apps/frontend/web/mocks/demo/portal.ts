@@ -6,6 +6,10 @@ import { http, HttpResponse } from "msw";
 import { activeDemoPersona } from "./shell";
 import type { DemoStore } from "./store";
 
+const visible = () => activeDemoPersona() !== "homeroom_teacher";
+const absent = () =>
+  HttpResponse.json({ status: 403, title: "Bagian ini belum tersedia." }, { status: 403 });
+
 export function portalHandlers(store: DemoStore) {
   const data = store.read();
   const unit = data.units.find((u) => u.modules.finance?.includes("savings")) ?? data.units[0]!;
@@ -19,9 +23,6 @@ export function portalHandlers(store: DemoStore) {
     className: data.classGroups.find((g) => g.id === enrolment?.classGroupId)?.name,
     self: activeDemoPersona() === "student",
   };
-  const visible = () => activeDemoPersona() !== "homeroom_teacher";
-  const absent = () =>
-    HttpResponse.json({ status: 403, title: "Bagian ini belum tersedia." }, { status: 403 });
   return [
     http.get("*/api/v1/access/my-children", () =>
       HttpResponse.json({ items: visible() ? [child] : [] }),
@@ -57,7 +58,7 @@ export function portalHandlers(store: DemoStore) {
             kind: line.reverses ? ("correction_reversal" as const) : ("deposit" as const),
           };
         })
-        .reverse();
+        .toReversed();
       const params = new URL(request.url).searchParams;
       const start = Number(params.get("cursor"));
       const end = start + Number(params.get("limit") ?? 5);

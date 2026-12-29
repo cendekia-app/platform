@@ -1,22 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { LiveReports, ReportsPage } from "~/features/reports";
-import { useCanAct, useReadPermission, useAccountIdentity } from "~/features/shell";
+import { LiveReports } from "~/features/reports";
+import { useReadPermission, useAccountIdentity } from "~/features/shell";
 
 function ReportsRoute() {
-  const { scope, roles } = useAccountIdentity();
-  const canExport = useCanAct("/bookkeeping/reports", "finance.report.create");
+  const { roles } = useAccountIdentity();
   const reportExport = useReadPermission("finance.report.export");
-  if (import.meta.env.VITE_API_MOCK !== "true")
-    return (
-      <LiveReports canExport={reportExport && !roles.some((r) => r.key === "foundation_board")} />
-    );
   return (
-    <ReportsPage
-      unitLabel={scope}
-      showSummary={roles.some((role) => role.key === "principal")}
-      canExport={import.meta.env.VITE_API_MOCK === "true" && canExport}
-    />
+    <LiveReports canExport={reportExport && !roles.some((r) => r.key === "foundation_board")} />
   );
 }
 
