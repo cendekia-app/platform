@@ -9,6 +9,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -178,6 +179,9 @@ func (s *service) Filter(ctx context.Context, permission string, on value.Date) 
 
 func (s *service) CurrentStaff(ctx context.Context) (value.ID, error) {
 	id, err := s.relations.CurrentStaff(ctx)
+	if err != nil && !errors.Is(err, authz.ErrForbidden) && !errors.Is(err, application.ErrNotFound) {
+		return value.ID{}, fmt.Errorf("current staff: %w", err)
+	}
 	return id, decision(err)
 }
 

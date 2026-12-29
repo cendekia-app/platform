@@ -36,7 +36,7 @@ const pupilIcon = <StudentIcon />;
 const datesIcon = <CalendarDotsIcon />;
 const option = ({ id, name }: TimelineChoice) => ({ value: id, label: name });
 
-/** A teacher without a class of their own, who is not a counsellor either (spec 0074 FR-001). */
+/** Often a teacher without a class of their own (spec 0074 FR-001), but a read-only membership is refused alike. */
 const isClosed = (error: unknown) =>
   error instanceof ApiError && error.type?.endsWith("/problems/history-denied");
 

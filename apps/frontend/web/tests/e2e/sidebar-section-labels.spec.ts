@@ -38,7 +38,7 @@ for (const scope of ["foundation", "school"] as const) {
         };
       }),
     );
-    expect(labels.length).toBeGreaterThan(0);
+    expect(labels).toHaveLength(await nav.getByRole("heading", { level: 3 }).count());
     for (const label of labels) expect(label).toEqual({ headingCount: 1, localHeading: true });
     await expect(nav.getByRole("region", { name: "Lembaga", exact: true })).toBeVisible();
   });
