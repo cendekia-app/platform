@@ -31,10 +31,13 @@ func TestReportMonth(t *testing.T) {
 
 func TestReportNotes(t *testing.T) {
 	t.Parallel()
-	for _, note := range []string{"Nama siswa contoh", "NISN 1234567890", "Nama petugas contoh"} {
+	for note, want := range map[string]error{
+		"": nil, "Pencadangan 12 Januari diulang.\nUji pemulihan berikutnya 2027-02-10.": nil,
+		"NISN 0098765432": ErrPersonalData, "Hubungi 0812-3456-7890": ErrPersonalData, "Tanya nama@example.invalid": ErrPersonalData,
+	} {
 		in := CreateClientReportRequest{FoundationID: value.NewID(), Month: "2027-01", Notes: note}
-		if _, _, err := in.Period(value.DayOf(time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC))); !errors.Is(err, ErrPersonalData) {
-			t.Fatal("accepted unreviewed report text")
+		if _, _, err := in.Period(value.DayOf(time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC))); !errors.Is(err, want) {
+			t.Errorf("%q: %v", note, err)
 		}
 	}
 }

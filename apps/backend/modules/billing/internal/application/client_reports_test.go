@@ -36,7 +36,7 @@ func TestCreateMonthlyReport(t *testing.T) {
 		replay, read bool
 		want         error
 	}{
-		{"2027-02", 0, false, false, domain.ErrMonthOpen}, {"2027-01", 18, false, true, nil}, {"2027-01", 19, false, true, domain.ErrReportLimit}, {"2027-01", 0, true, false, nil},
+		{"2027-02", 0, false, false, domain.ErrMonthOpen}, {"2027-01", 600, false, true, nil}, {"2027-01", 601, false, true, domain.ErrReportLimit}, {"2027-01", 0, true, false, nil},
 	} {
 		f := &reportFixture{count: tc.count, replay: tc.replay}
 		svc := ClientReports{Store: f, Metrics: f, Clock: &value.FixedClock{T: time.Date(2027, 2, 15, 0, 0, 0, 0, time.UTC)}}

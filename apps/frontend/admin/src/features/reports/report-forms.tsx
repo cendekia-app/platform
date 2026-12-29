@@ -3,6 +3,7 @@ import { formatCalendarMonth, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { FormDialog, text } from "~/components/form-dialog";
@@ -12,12 +13,6 @@ import { enteredChannels } from "~/lib/words";
 
 import { makeReport, recordDelivery } from "./hooks/use-reports";
 
-const notesOptions = {
-  none: m.console_report_none,
-  usage: m.console_report_usage_review,
-  difference: m.console_report_difference_review,
-  retry: m.console_report_drill_retry,
-};
 export const drills = {
   passed: m.console_report_passed,
   failed: m.console_report_failed,
@@ -54,8 +49,7 @@ export function MakeReport({
         m.console_report_make_confirm({ month: formatCalendarMonth(text(form, "month") ?? last) })
       }
       send={async (form, key) => {
-        const choice = text(form, "notes") as keyof typeof notesOptions;
-        const notes = choice === "none" ? undefined : notesOptions[choice]();
+        const notes = text(form, "notes");
         const report = await makeReport(
           {
             foundationId,
@@ -96,13 +90,13 @@ export function MakeReport({
             words={drills}
             error={errors.drill}
           />
-          <ChoiceField
-            name="notes"
+          <Field
             label={m.console_report_notes()}
-            words={notesOptions}
-            defaultValue="none"
             error={errors.notes}
-          />
+            hint={m.console_report_notes_hint()}
+          >
+            <Textarea name="notes" maxLength={2000} rows={3} />
+          </Field>
         </>
       )}
     </FormDialog>

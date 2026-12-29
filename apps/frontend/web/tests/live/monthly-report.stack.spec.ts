@@ -32,10 +32,12 @@ for (const [width, month] of [
     await form.getByLabel("Hari pencadangan berhasil").fill("31");
     await form.getByRole("combobox", { name: "Uji pemulihan" }).click();
     await page.getByRole("option", { name: "Berhasil", exact: true }).click();
+    await form.getByLabel("Catatan").fill("Uji pemulihan berikutnya bulan depan.");
     await shot("make");
     await form.getByRole("button", { name: "Buat laporan" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Buat laporan" }).click();
     await expect(page.getByText("99,87%", { exact: true })).toBeVisible();
+    await expect(page.getByText("Uji pemulihan berikutnya bulan depan.")).toBeVisible();
     await shot("detail");
     const pending = page.waitForEvent("download");
     await button("Unduh PDF").click();

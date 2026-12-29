@@ -77,30 +77,32 @@ function FrozenReport({ report: r }: { report: ClientReport }) {
       <Card>
         <CardHeader
           title={formatCalendarMonth(r.month)}
-          description={
-            r.sentAt && r.sentChannel
-              ? m.console_report_delivered({
-                  channel: enteredChannels[r.sentChannel](),
-                  time: formatDateTime(r.sentAt),
-                })
-              : m.console_report_draft()
+          actions={
+            <>
+              <Button loading={download.isPending} onClick={() => download.mutate()}>
+                {m.console_report_download()}
+              </Button>
+              {!r.sentAt && (
+                <Button variant="primary" onClick={() => setSending(true)}>
+                  {m.console_report_sent()}
+                </Button>
+              )}
+            </>
           }
         />
-        <div className="flex flex-wrap gap-2 px-5 pb-4">
-          <Button loading={download.isPending} onClick={() => download.mutate()}>
-            {m.console_report_download()}
-          </Button>
-          {!r.sentAt && (
-            <Button variant="primary" onClick={() => setSending(true)}>
-              {m.console_report_sent()}
-            </Button>
-          )}
-        </div>
+        <p className="px-5 pt-2 pb-5 text-sm text-muted-foreground">
+          {r.sentAt && r.sentChannel
+            ? m.console_report_delivered({
+                channel: enteredChannels[r.sentChannel](),
+                time: formatDateTime(r.sentAt),
+              })
+            : m.console_report_draft()}
+        </p>
         {download.error && <Notice tone="danger" title={changeError(download.error)} />}
       </Card>
       <Card>
         <CardHeader title={m.console_report_service()} />
-        <dl className="grid gap-4 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid gap-4 px-5 pt-3 pb-5 sm:grid-cols-2 lg:grid-cols-3">
           {facts.map(([label, value]) => (
             <div key={label}>
               <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -115,12 +117,12 @@ function FrozenReport({ report: r }: { report: ClientReport }) {
         {f.weeks.length ? (
           <UsageTable weeks={f.weeks} />
         ) : (
-          <p className="px-5 pb-5">{m.console_report_unknown()}</p>
+          <p className="px-5 pt-3 pb-5">{m.console_report_unknown()}</p>
         )}
       </Card>
       <Card>
         <CardHeader title={m.console_report_complete()} />
-        <div className="grid gap-3 px-5 pb-5">
+        <div className="grid gap-3 px-5 pt-3 pb-5">
           {f.completeness.length
             ? f.completeness.map((c) => (
                 <div key={c.unitId}>
@@ -136,7 +138,9 @@ function FrozenReport({ report: r }: { report: ClientReport }) {
       </Card>
       <Card>
         <CardHeader title={m.console_report_notes()} />
-        <p className="px-5 pb-5">{r.notes ?? m.console_report_none()}</p>
+        <p className="px-5 pt-3 pb-5 break-words whitespace-pre-line">
+          {r.notes ?? m.console_report_none()}
+        </p>
       </Card>
       {sending && <RecordDelivery report={r} onClose={() => setSending(false)} />}
     </>

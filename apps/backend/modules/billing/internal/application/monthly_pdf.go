@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
@@ -45,6 +46,14 @@ func (s *ClientReports) PDF(ctx context.Context, r ClientReport) ([]byte, error)
 	return document.RenderPDF(ctx, "client_report_monthly", monthlyRows(r, names))
 }
 
+func weekStart(day string) string {
+	d, err := value.ParseDate(day)
+	if err != nil {
+		return day
+	}
+	return d.Long()
+}
+
 // Only organisation labels and aggregate fields enter the template. Never print the console actor.
 func monthlyRows(r ClientReport, names org.FoundationNames) []string {
 	f := r.Figures
@@ -59,7 +68,8 @@ func monthlyRows(r ClientReport, names org.FoundationNames) []string {
 		response = fmt.Sprintf("%d menit kerja", *v)
 	}
 	drill := map[string]string{"passed": "Berhasil", "failed": "Gagal", "not_run": "Tidak dilakukan"}[r.RestoreDrillOutcome]
-	rows := []string{names.Name, "Periode " + r.Month, "", "LAYANAN",
+	month, _ := value.ParseDate(r.Month + "-01")
+	rows := []string{names.Name, "Periode " + value.MonthName(month.MidnightUTC().Month()) + " " + r.Month[:4], "", "LAYANAN",
 		"Ketersediaan layanan  " + reportPercent(r.Availability),
 		fmt.Sprintf("Pencadangan berhasil  %d hari", r.BackupDaysSucceeded),
 		"Uji pemulihan         " + drill,
@@ -67,19 +77,19 @@ func monthlyRows(r ClientReport, names org.FoundationNames) []string {
 		fmt.Sprintf("Lebih dari 3 hari kerja  %d", f.Incidents.CriticalOverThreeWorkingDays),
 		fmt.Sprintf("Usia terlama insiden kritis  %d hari kerja", f.Incidents.MaxCriticalAgeWorkingDays),
 		fmt.Sprintf("Permintaan bantuan   %d", f.SupportContacts), "Median waktu jawaban pertama  " + response,
-		"", "PENGGUNAAN", "Minggu mulai    Bendahara aktif    Wali kelas aktif    Setoran dan nilai"}
+		"", "PENGGUNAAN", "Minggu mulai       Bendahara aktif    Wali kelas aktif    Setoran dan nilai"}
 	if len(f.Weeks) == 0 {
 		rows = append(rows, unmeasured)
 	}
 	for _, w := range f.Weeks {
-		rows = append(rows, unit(w.UnitID), fmt.Sprintf("%-14s  %-17s  %-17s  %d / %s", w.WeekStart, roleShare(w.TreasurersActive, w.TreasurersTotal, w.OpenDays), roleShare(w.HomeroomActive, w.HomeroomTotal, w.OpenDays), w.DepositsCount, strings.Replace(w.DepositsTotal.String(), "Rp ", "Rp", 1)))
+		rows = append(rows, unit(w.UnitID), fmt.Sprintf("%-17s  %-17s  %-17s  %d / %s", weekStart(w.WeekStart), roleShare(w.TreasurersActive, w.TreasurersTotal, w.OpenDays), roleShare(w.HomeroomActive, w.HomeroomTotal, w.OpenDays), w.DepositsCount, strings.Replace(w.DepositsTotal.String(), "Rp ", "Rp", 1)))
 	}
 	rows = append(rows, "", "REKONSILIASI")
 	if len(f.Weeks) == 0 {
 		rows = append(rows, unmeasured)
 	}
 	for _, w := range f.Weeks {
-		rows = append(rows, unit(w.UnitID), fmt.Sprintf("%s    Tutup kas %d dari %d hari    Selisih tanpa penjelasan %d", w.WeekStart, w.DailyCloses, w.OpenDays, w.UnexplainedDifferences))
+		rows = append(rows, unit(w.UnitID), fmt.Sprintf("%-17s  Tutup kas %d dari %d hari    Selisih tanpa penjelasan %d", weekStart(w.WeekStart), w.DailyCloses, w.OpenDays, w.UnexplainedDifferences))
 	}
 	rows = append(rows, "", "KELENGKAPAN DATA SAAT AKTIVASI")
 	if len(f.Completeness) == 0 {
@@ -92,5 +102,21 @@ func monthlyRows(r ClientReport, names org.FoundationNames) []string {
 	if notes == "" {
 		notes = "Tidak ada catatan."
 	}
-	return append(rows, "", "CATATAN", notes)
+	return append(append(rows, "", "CATATAN"), wrapLines(notes, 80)...)
+}
+
+// wrapLines breaks text between words, so that the fixed-width layout does not cut one.
+func wrapLines(text string, width int) []string {
+	var lines []string
+	for paragraph := range strings.SplitSeq(text, "\n") {
+		line := ""
+		for word := range strings.FieldsSeq(paragraph) {
+			if line != "" && utf8.RuneCountInString(line)+1+utf8.RuneCountInString(word) > width {
+				lines, line = append(lines, line), ""
+			}
+			line = strings.TrimPrefix(line+" "+word, " ")
+		}
+		lines = append(lines, line)
+	}
+	return lines
 }

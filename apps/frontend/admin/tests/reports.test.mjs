@@ -6,6 +6,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
+const page = (items) => ({ pages: [{ items }], pageParams: [undefined] });
+
 test("monthly reports render each list and detail state", async (t) => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false },
@@ -41,7 +43,6 @@ test("monthly reports render each list and detail state", async (t) => {
       assert.match(html, status === 403 ? /tidak memiliki akses/ : /Coba lagi/);
     }
   }
-  const page = (items) => ({ pages: [{ items }], pageParams: [undefined] });
   client.setQueryData(list, page([]));
   assert.match(render(MonthlyReports), /Belum ada laporan bulanan/);
   const report = {

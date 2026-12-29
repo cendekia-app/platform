@@ -22,7 +22,9 @@ func ReportPDF(title string, rows []string, signatures bool) []byte {
 		fmt.Fprintf(&stream, "(%s) Tj T*\n", strings.NewReplacer("\\", "\\\\", "(", "\\(", ")", "\\)").Replace(s))
 		line++
 	}
+	plain := strings.NewReplacer("‘", "'", "’", "'", "“", `"`, "”", `"`, "–", "-", "—", "-")
 	for _, s := range rows {
+		s = plain.Replace(s)
 		var b bytes.Buffer
 		for _, r := range s {
 			if r < 32 || r > 255 {

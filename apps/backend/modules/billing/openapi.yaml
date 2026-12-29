@@ -1582,7 +1582,7 @@ components:
         completeness:
           items:
             $ref: "#/components/schemas/ReportCompleteness"
-          maxItems: 3
+          maxItems: 100
           type: array
         incidents:
           $ref: "#/components/schemas/MonthIncidents"
@@ -1601,7 +1601,7 @@ components:
         weeks:
           items:
             $ref: "#/components/schemas/UnitWeek"
-          maxItems: 18
+          maxItems: 600
           type: array
       required:
         - weeks

@@ -155,7 +155,7 @@ func freezeService(ctx context.Context, tx pgx.Tx, r *application.ClientReport, 
 	// Activation holds importer counts approved for console use. Never open a tenant scope here.
 	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (unit_id) unit_id,student_completeness,class_group_completeness
  FROM billing.activation_record WHERE foundation_id=$1 AND activated_on<$2
- ORDER BY unit_id,activated_on DESC,created_at DESC,id DESC LIMIT 4`, r.FoundationID, end)
+ ORDER BY unit_id,activated_on DESC,created_at DESC,id DESC LIMIT $3`, r.FoundationID, end, application.MaxReportUnits+1)
 	if err != nil {
 		return fmt.Errorf("freeze activation counts: %w", err)
 	}
@@ -165,7 +165,7 @@ func freezeService(ctx context.Context, tx pgx.Tx, r *application.ClientReport, 
 		if err := rows.Scan(&c.UnitID, &c.StudentCompleteness, &c.ClassGroupCompleteness); err != nil {
 			return fmt.Errorf("read completeness: %w", err)
 		}
-		if len(r.Figures.Completeness) == 3 {
+		if len(r.Figures.Completeness) == application.MaxReportUnits {
 			return domain.ErrReportLimit
 		}
 		r.Figures.Completeness = append(r.Figures.Completeness, c)

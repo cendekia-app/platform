@@ -135,6 +135,19 @@ func (d Date) String() string {
 	return fmt.Sprintf("%04d-%02d-%02d", d.year, int(d.month), d.day)
 }
 
+var monthNames = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+
+// MonthName is the Indonesian name of a month, as printed documents show it.
+func MonthName(m time.Month) string { return monthNames[m-1] }
+
+// Long formats d as printed documents show it: "4 Januari 2027", or "" for the zero Date.
+func (d Date) Long() string {
+	if d.IsZero() {
+		return ""
+	}
+	return fmt.Sprintf("%d %s %d", d.day, MonthName(d.month), d.year)
+}
+
 // MarshalText implements encoding.TextMarshaler.
 func (d Date) MarshalText() ([]byte, error) {
 	if d.IsZero() {

@@ -139,7 +139,7 @@ func reportProblem(err error) error {
 	case errors.As(err, &stale):
 		return &app.VersionConflict{ProblemDetails: app.ProblemDetails{Type: problemPrefix + "version-conflict", Title: "Data sudah berubah, muat ulang halaman", Status: 412}, CurrentVersion: stale.Current}
 	case errors.Is(err, domain.ErrPersonalData):
-		return namedProblem(422, "validation-error", "Pilih catatan tanpa data pribadi", nil)
+		return namedProblem(422, "validation-error", "Hapus nomor identitas, nomor HP, atau email dari catatan", nil)
 	case errors.Is(err, domain.ErrReportExists):
 		return namedProblem(409, "report-exists", "Laporan bulan ini sudah dibuat", nil)
 	case errors.Is(err, domain.ErrMonthOpen):
@@ -151,7 +151,7 @@ func reportProblem(err error) error {
 	case errors.Is(err, domain.ErrActivationKey):
 		return activationProblem(err)
 	case errors.Is(err, domain.ErrReportLimit):
-		return namedProblem(422, "validation-error", "Data melebihi batas laporan uji coba", nil)
+		return namedProblem(422, "validation-error", "Yayasan ini punya terlalu banyak sekolah untuk satu laporan", nil)
 	case errors.Is(err, domain.ErrInvalidReport), errors.Is(err, domain.ErrInvalidCursor):
 		return namedProblem(422, "validation-error", "Periksa bulan, hari pencadangan, catatan, dan waktu pengiriman", nil)
 	default:
