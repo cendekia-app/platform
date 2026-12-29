@@ -7,11 +7,7 @@ import {
 import { approvalApi, type ApprovalRepository } from "~/features/approvals";
 import { gateApi } from "~/features/attendance/hooks/gate-api";
 import { billingApi, type BillingRepository } from "~/features/billing";
-import {
-  depositHistoryApi,
-  type DepositHistoryRepository,
-  type ClassSavingsRepository,
-} from "~/features/class-savings";
+import { depositHistoryApi, type DepositHistoryRepository } from "~/features/class-savings";
 import { deductionApi, type DeductionRepository } from "~/features/deductions";
 import { identityApi } from "~/features/identity";
 import { reportApi } from "~/features/importer/hooks/report-api";
@@ -55,7 +51,6 @@ export type Repositories = {
   supportAccess: SupportAccessRepository;
   classBalances?: SavingsAccountsRepository;
   depositHistory?: DepositHistoryRepository;
-  classSavings: ClassSavingsRepository | null;
   deductions: DeductionRepository;
   purposes: PurposeRepository;
   purposePayments: PurposePaymentRepository;
@@ -84,7 +79,6 @@ export const apiRepositories: Repositories = {
   supportAccess: supportAccessApi,
   classBalances: liveSavingsAccountsApi,
   depositHistory: depositHistoryApi,
-  classSavings: null,
   staffAccounts: !!clerkKey,
   identity: identityApi,
   shell: clerkKey ? authenticatedShell : shellApi,

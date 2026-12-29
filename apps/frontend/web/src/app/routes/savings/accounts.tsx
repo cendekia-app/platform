@@ -3,16 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AccountsPage } from "~/features/savings-accounts";
 import { useAccountIdentity, useCanAct, usePageAccess } from "~/features/shell";
 import { useActiveUnit } from "~/hooks";
+import { useRepositories } from "~/providers/repositories";
 
 function SavingsAccountsRoute() {
   const [unit] = useActiveUnit();
+  const { classBalances } = useRepositories();
   const { roles, name, permissions } = useAccountIdentity();
   const { lens, canAct } = usePageAccess("/savings/accounts", "finance.account.update_status");
-  const role = roles.some((r) => r.key === "principal")
-    ? "principal"
-    : roles.some((r) => r.key === "treasurer")
-      ? "treasurer"
-      : undefined;
   const rights = {
     treasurer: roles.some((r) => r.key === "treasurer"),
     principal: roles.some((r) => r.key === "principal"),
@@ -26,13 +23,10 @@ function SavingsAccountsRoute() {
   if (lens !== "pantau" && lens !== "kelola") return null;
   return (
     <AccountsPage
-      key={JSON.stringify([unit, role, name, rights])}
-      role={role}
+      key={JSON.stringify([unit, name, rights])}
+      repository={classBalances}
       rights={rights}
-      actor={name}
       unitId={unit ?? undefined}
-      lens={lens}
-      canAct={canAct}
     />
   );
 }

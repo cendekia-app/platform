@@ -1,14 +1,12 @@
+import { m } from "@cendekia/i18n/messages";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ClassSavingsPage } from "~/features/class-savings";
+import { PageMessage } from "~/components/states/page-message";
 import { LiveAccounts } from "~/features/savings-accounts";
-import { useCanAct } from "~/features/shell";
 import { useActiveUnit, useClassScope } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
 function ClassRoute() {
-  const canExport = useCanAct("/class-savings/balances", "finance.report.export");
-  const canDeposit = useCanAct("/finance/savings", "finance.deposit.create");
   const [unit] = useActiveUnit();
   const { classGroupId } = useClassScope();
   const { classBalances } = useRepositories();
@@ -17,6 +15,6 @@ function ClassRoute() {
       <LiveAccounts repository={classBalances} key={unit + ":" + classGroupId} unitId={unit} />
     );
   }
-  return <ClassSavingsPage view="balances" canExport={canExport} canDeposit={canDeposit} />;
+  return <PageMessage>{m.cs_unavailable()}</PageMessage>;
 }
 export const Route = createFileRoute("/class-savings/balances")({ component: ClassRoute });

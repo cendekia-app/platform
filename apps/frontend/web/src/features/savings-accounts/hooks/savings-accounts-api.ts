@@ -12,19 +12,18 @@ import type {
 } from "../model/savings-accounts-repository";
 import { accountCommands } from "./account-commands";
 
-function toAccountRecord(account: SavingsAccount, classNames?: Map<string, string>): LookupAccount {
+export function toAccountRecord(
+  account: SavingsAccount,
+  classNames?: Map<string, string>,
+): LookupAccount {
   if (!Number.isSafeInteger(account.balance)) throw new Error("Invalid account balance");
   return {
     detail: account,
     id: account.id,
-    nis: account.studentId,
     name: account.studentName ?? account.studentId,
     classCode: (account.classGroupId && classNames?.get(account.classGroupId)) || "—",
     balance: account.balance,
-    spent: 0,
-    last: account.openedOn ?? "—",
     status: account.status,
-    canteenLimit: 15000,
     frozenReason: account.frozenReason,
   };
 }
@@ -34,10 +33,7 @@ const PAGE = 200;
 const MAX_PAGES = 25;
 
 export const liveSavingsAccountsApi: SavingsAccountsRepository = {
-  mode: "live",
   commands: accountCommands,
-  updatedAt: "",
-  list: () => null,
   async getAccount(accountId, unitId) {
     const trimmed = accountId.trim();
     if (!trimmed) return null;
@@ -72,6 +68,4 @@ export const liveSavingsAccountsApi: SavingsAccountsRepository = {
       throw error;
     }
   },
-  getHistory: () => [],
-  setStatus: () => [],
 };

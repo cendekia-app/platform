@@ -15,4 +15,9 @@ test("a direct savings account navigation renders the page after the demo worker
   expect(response?.headers()["content-type"]).toContain("text/html");
   await expect(page.getByRole("heading", { name: "Rekening", level: 1 })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Aktif/ })).toBeVisible();
+  const search = page.getByRole("textbox", { name: "Cari nama atau kelas" });
+  await search.fill("unknown-fixture");
+  await expect(page.getByText("Tidak ada rekening", { exact: true })).toBeVisible();
+  await search.clear();
+  await expect(page.getByRole("button", { name: "Halaman 2", exact: true })).toBeVisible();
 });

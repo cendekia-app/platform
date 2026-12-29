@@ -1,12 +1,13 @@
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { reportApi } from "~/features/importer/hooks/report-api";
+import { toAccountRecord } from "~/features/savings-accounts";
 import { isPortalPath, portalHome } from "~/lib/portal-paths";
 
 import { createDemoAccess } from "./access";
 import { demoBilling } from "./billing";
-import { classSavingsOf } from "./class-savings";
 import { demoPeriods } from "./periods";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
+import { accounts } from "./savings-handlers";
 import { demoSavingsRequests } from "./savings-requests";
 import { scenario } from "./scenario";
 import { demoSettings } from "./settings";
@@ -39,6 +40,15 @@ export function createDemoRepositories(
     supportAccess: createDemoSupportAccess(now, newId),
     ...demoSavingsRequests(now),
     // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
+    classBalances: {
+      ...apiRepositories.classBalances!,
+      async listLive(unitId, classGroupId) {
+        const data = store.read();
+        const names = new Map(data.classGroups.map((g) => [g.id, g.name]));
+        return accounts(data, unitId, classGroupId).map((a) => toAccountRecord(a, names));
+      },
+    },
+    depositHistory: apiRepositories.depositHistory,
     ledger: { latest: async () => ({ status: "never_run" }) },
     periods: demoPeriods(
       (id) =>
@@ -66,9 +76,6 @@ export function createDemoRepositories(
     staff: apiRepositories.staff!,
     shell: createDemoShell(store),
     billing: demoBilling(),
-    classSavings: {
-      snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
-    },
     savings: {
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey, unitId) {
