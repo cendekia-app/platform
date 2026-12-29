@@ -118,6 +118,8 @@ type InvitationMail struct {
 	Address, RoleLabel, Link string
 	ExpiresAt                time.Time
 	Reset                    bool
+	// Moved tells the address a sign-in leaves about the change. That message carries no link.
+	Moved bool
 }
 
 // InvitationMailer queues an invitation or sign-in reset before the account change commits.

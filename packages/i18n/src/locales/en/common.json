@@ -172,6 +172,7 @@
   "notify_error": "Unable to load deliveries. Try again.",
   "notify_invitation": "Invitation",
   "notify_sign_in_reset": "Access reset",
+  "notify_sign_in_moved": "Sign-in address changed",
   "notify_verification_pending": "Handover verification",
   "notify_approval_requested": "Approval request",
   "notify_finance_status": "Savings status",

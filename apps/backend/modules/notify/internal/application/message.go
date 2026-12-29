@@ -13,6 +13,7 @@ type Template string
 const (
 	Invitation          Template = "invitation"
 	SignInReset         Template = "sign_in_reset"
+	SignInMoved         Template = "sign_in_moved"
 	VerificationPending Template = "verification_pending"
 	ApprovalRequested   Template = "approval_requested"
 	FinanceStatus       Template = "finance_status"
@@ -32,7 +33,7 @@ var (
 type Recipient struct {
 	// StaffID is the staff record (people.StaffID once 0007 lands): an inbox item plus email to the record's address.
 	StaffID value.ID
-	// Address is set only for invitation, sign_in_reset and incident_notice.
+	// Address is set only for invitation, sign_in_reset, sign_in_moved and incident_notice.
 	Address string
 }
 

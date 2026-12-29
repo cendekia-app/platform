@@ -9,7 +9,7 @@ import (
 // Notification is one inbox item of the signed-in staff member.
 type Notification struct {
 	ID        value.ID   `json:"id" format:"uuid" maxLength:"36"`
-	Template  string     `json:"template" enum:"invitation,sign_in_reset,verification_pending,approval_requested,finance_status,weekly_report_ready,work_status,incident_notice"`
+	Template  string     `json:"template" enum:"invitation,sign_in_reset,sign_in_moved,verification_pending,approval_requested,finance_status,weekly_report_ready,work_status,incident_notice"`
 	Title     string     `json:"title" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" example:"2 serah terima menunggu verifikasi"`
 	Body      string     `json:"body" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
 	LinkPath  *string    `json:"linkPath,omitempty" nullable:"false" maxLength:"200" pattern:"^/[A-Za-z0-9/_?=&.-]*$" doc:"Path in the web app." example:"/keuangan/serah-terima"`
@@ -49,7 +49,7 @@ func (ReadAllResult) SchemaDescription() string { return "How many items were ma
 // EmailDelivery is one email to one recipient, with its provider status.
 type EmailDelivery struct {
 	ID               value.ID   `json:"id" format:"uuid" maxLength:"36"`
-	Template         string     `json:"template" enum:"invitation,sign_in_reset,verification_pending,approval_requested,finance_status,weekly_report_ready,work_status,incident_notice"`
+	Template         string     `json:"template" enum:"invitation,sign_in_reset,sign_in_moved,verification_pending,approval_requested,finance_status,weekly_report_ready,work_status,incident_notice"`
 	RecipientStaffID *value.ID  `json:"recipientStaffId,omitempty" nullable:"false" format:"uuid" maxLength:"36"`
 	MaskedAddress    string     `json:"maskedAddress" maxLength:"254" pattern:"^[^\\x00-\\x1f]*$" doc:"First character and domain only; empty for no_address." example:"s***@contoh.sch.id"`
 	Status           string     `json:"status" enum:"queued,rate_limited,sent,delivered,bounced,complained,failed,suppressed,coalesced,no_address"`

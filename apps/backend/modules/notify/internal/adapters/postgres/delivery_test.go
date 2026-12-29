@@ -57,6 +57,19 @@ func (d directory) Staff(context.Context, value.ID, value.Date) (people.StaffInf
 	return people.StaffInfo{Email: d.email}, nil
 }
 
+// TestMovedNoticeHasNoLink: the old address may no longer belong to the account's owner (0003 FR-021).
+func TestMovedNoticeHasNoLink(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.queueMessage(t, a.Message{Template: a.SignInMoved, To: []a.Recipient{{Address: "old@example.invalid"}}, Params: map[string]string{"unitName": "Sekolah"}, SourceKey: "moved"}, false)
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.provider.attempts != 1 || strings.Contains(f.provider.text, "http") {
+		t.Fatalf("sent %d: %s", f.provider.attempts, f.provider.text)
+	}
+}
+
 type units struct{ org.Service }
 
 func (units) Unit(context.Context, value.ID) (org.UnitInfo, error) {

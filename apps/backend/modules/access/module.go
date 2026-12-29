@@ -357,6 +357,35 @@ func (s *service) CanGrant(ctx context.Context, roles []string) error {
 	return nil
 }
 
+func (s *service) CanMoveSignIn(ctx context.Context, actor, account value.ID) error {
+	held, err := s.rolesByUnit(ctx, actor, true)
+	if err != nil {
+		return err
+	}
+	wanted, err := s.rolesByUnit(ctx, account, false)
+	if err != nil {
+		return err
+	}
+	if !domain.MayGrantAll(held, wanted) {
+		return ErrRoleNotGrantable
+	}
+	return nil
+}
+
+func (s *service) rolesByUnit(ctx context.Context, account value.ID, writes bool) (map[value.ID][]domain.Role, error) {
+	rows, err := s.repo.FoundationAccess(ctx, account.String())
+	if err != nil {
+		return nil, err
+	}
+	roles := make(map[value.ID][]domain.Role, len(rows))
+	for unit, m := range rows {
+		if !writes || !m.ReadOnly {
+			roles[unit] = m.Roles
+		}
+	}
+	return roles, nil
+}
+
 type inputs struct {
 	fx.In
 	Audit     Auditor           `optional:"true"`

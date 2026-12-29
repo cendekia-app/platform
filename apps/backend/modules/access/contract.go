@@ -86,6 +86,10 @@ type Service interface {
 	// CanGrant returns ErrRoleNotGrantable when the caller may not grant one of
 	// roles in the scoped unit (FR-013).
 	CanGrant(ctx context.Context, roles []string) error
+	// CanMoveSignIn returns ErrRoleNotGrantable unless actor may grant every role
+	// account holds, in every unit where it holds one: whoever moves a sign-in to
+	// a new address decides who gets those roles (0003 FR-021).
+	CanMoveSignIn(ctx context.Context, actor, account value.ID) error
 	// GrantFromInvitation creates the membership of an accepted invitation in
 	// the acceptance transaction (FR-016).
 	GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, account, inviter value.ID, roles []string) error

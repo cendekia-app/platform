@@ -15,6 +15,7 @@ export const deliveryLabels = {
 export const templateLabels = {
   invitation: m.notify_invitation,
   sign_in_reset: m.notify_sign_in_reset,
+  sign_in_moved: m.notify_sign_in_moved,
   verification_pending: m.notify_verification_pending,
   approval_requested: m.notify_approval_requested,
   finance_status: m.notify_finance_status,

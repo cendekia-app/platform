@@ -112,7 +112,11 @@ through an invitation (no shared accounts), and the deactivation test in AC-012 
   account and remove its second factors, so the person signs in again and enrols a new second factor.
 - FR-021: When an operator or principal resets an account's sign-in with a new email address, the system shall also
   create a relink invitation to that address; when it is accepted, the system shall link the account to the new Clerk
-  user and ban the old Clerk user.
+  user and ban the old Clerk user. The caller may do this only when they may grant (0005 FR-013) every role the account
+  holds, in every unit where it holds one; else the system shall refuse with `role-not-grantable`. Nobody grants
+  a link to a child (0036), so an account that holds one is refused too, and so is a move whose sender is deactivated. The system shall
+  check this again when the link is sent once more and when it is accepted, and shall tell the old address about the
+  change in a message without a link.
 - FR-022: If the caller targets their own account with deactivate, reactivate or reset, then the system shall refuse
   with `self-account-action`.
 - FR-023: If an account has no membership in the current unit, then the system shall answer every account operation
@@ -190,13 +194,13 @@ console operations live under `/console/` and need console staff; the three self
 | `acceptInvitation`      | `POST /invitations/accept`                              | `auth.invitation.accept` (token holder)     | key         | 200     | `invitation-no-longer-valid`, `invitation-not-found`, `invitation-expired`, `invitation-revoked`, `invitation-used`, `invitation-email-mismatch`, `account-in-other-foundation`, `identity-provider-unavailable` | FR-007–FR-010, FR-012, FR-021  |
 | `listInvitations`       | `GET /invitations`                                      | `auth.invitation.read`                      | —           | 200     | —                                                                                                                                                                                                                | FR-001, UX-006                 |
 | `createInvitation`      | `POST /invitations`                                     | `auth.invitation.create`                    | key         | 201     | `account-exists`, `invitation-pending`, `role-not-grantable`, `identity-provider-unavailable`                                                                                                                    | FR-001–FR-003, BR-006          |
-| `resendInvitation`      | `POST /invitations/{invitationId}/resend`               | `auth.invitation.resend`                    | key         | 201     | `invitation-not-resendable`, `identity-provider-unavailable`                                                                                                                                                     | FR-004                         |
+| `resendInvitation`      | `POST /invitations/{invitationId}/resend`               | `auth.invitation.resend`                    | key         | 201     | `invitation-not-resendable`, `role-not-grantable`, `identity-provider-unavailable`                                                                                                                               | FR-004                         |
 | `revokeInvitation`      | `POST /invitations/{invitationId}/revoke`               | `auth.invitation.revoke`                    | —           | 200     | `invitation-not-pending`                                                                                                                                                                                         | FR-005                         |
 | `listAccounts`          | `GET /accounts`                                         | `auth.account.read`                         | —           | 200     | —                                                                                                                                                                                                                | FR-023, UX-006                 |
 | `getAccount`            | `GET /accounts/{accountId}`                             | `auth.account.read`                         | —           | 200     | —                                                                                                                                                                                                                | FR-023                         |
 | `deactivateAccount`     | `POST /accounts/{accountId}/deactivate`                 | `auth.account.deactivate`                   | —           | 200     | `self-account-action`, `account-already-deactivated`, `last-operator`                                                                                                                                            | FR-018, FR-022, FR-023, BR-007 |
 | `reactivateAccount`     | `POST /accounts/{accountId}/reactivate`                 | `auth.account.reactivate`                   | —           | 200     | `self-account-action`, `account-not-deactivated`                                                                                                                                                                 | FR-019, FR-022                 |
-| `resetAccountSignIn`    | `POST /accounts/{accountId}/reset-sign-in`              | `auth.account.reset`                        | key         | 200     | `self-account-action`, `account-deactivated-target`, `identity-provider-unavailable`                                                                                                                             | FR-020, FR-021, FR-022         |
+| `resetAccountSignIn`    | `POST /accounts/{accountId}/reset-sign-in`              | `auth.account.reset`                        | key         | 200     | `self-account-action`, `account-deactivated-target`, `role-not-grantable`, `identity-provider-unavailable`                                                                                                       | FR-020, FR-021, FR-022         |
 | `listBoardInvitations`  | `GET /console/board-invitations`                        | `auth.board_invitation.read` (console)      | —           | 200     | —                                                                                                                                                                                                                | FR-012                         |
 | `createBoardInvitation` | `POST /console/board-invitations`                       | `auth.board_invitation.create` (console)    | key         | 201     | `account-exists`, `invitation-pending`, `identity-provider-unavailable`                                                                                                                                          | FR-012                         |
 | `revokeBoardInvitation` | `POST /console/board-invitations/{invitationId}/revoke` | `auth.board_invitation.revoke` (console)    | —           | 200     | `invitation-not-pending`                                                                                                                                                                                         | FR-012                         |
@@ -1080,6 +1084,13 @@ Given a teacher who lost access to their email, when the operator resets the sig
 invitation is sent to the new address; when it is accepted, the account ID, staff link and memberships stay the same,
 `clerk_user_id` points to the new Clerk user, and the old Clerk user is banned.
 
+### AC-027: C3 permission: moving a sign-in needs the right to grant its roles
+
+Covers: FR-021
+Given an operator, when they reset the sign-in of a principal, or of a teacher who is a principal in another unit of the
+foundation, with `newEmail`, then the response is 422 `role-not-grantable` and nothing changes. Given a relink whose
+sender has since lost that right or was deactivated, when it is sent again or accepted, then it is refused and the sign-in stays.
+
 ### AC-018: C3 permission: no action on one's own account
 
 Covers: FR-022
@@ -1193,6 +1204,10 @@ Clerk recovers succeeds.
 - [NON-BLOCKING] Release v0.4.0, for 0025. The guardian account and mobile authentication contracts are built with spec 0025.
 
 ## Changes
+
+- 29 December 2026: FR-021 lets only a person who may grant all of an account's roles move its sign-in to a new address,
+  and tells the old address (approved by Fariz). Where nobody at the school may, Cendekia recovers the sign-in with
+  [Configure staff sign-in](../runbooks/configure-sign-in.md#recover-a-sign-in-nobody-at-the-school-may-move).
 
 - 2026-12-05: first draft from roadmap EP-02 (ST-02.1, ST-02.2) and spec 0002 R1 and R4.
 
