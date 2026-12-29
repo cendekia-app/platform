@@ -8,6 +8,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 	a "github.com/cendekia-app/platform/apps/backend/modules/learning/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/learning/internal/domain"
 )
@@ -128,3 +129,5 @@ func (s session) SaveWork(ctx context.Context, assignment value.ID, rows []d.Wor
  ON CONFLICT (unit_id,assignment_id,student_id) DO UPDATE SET state=excluded.state,score=excluded.score,note=excluded.note`, assignment, students, states, scores, notes)
 	return err
 }
+
+func (s session) Rubrics() grading.RubricUses { return grading.Rubrics(s.tx) }

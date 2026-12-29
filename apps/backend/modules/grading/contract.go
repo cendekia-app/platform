@@ -175,3 +175,39 @@ func ReportMarks(ctx context.Context, tx db.TenantTx, student value.ID, class *v
  AND (item->>'score' IS NOT NULL OR coalesce(item->>'grade','')<>'')`,
 		[]any{student, class, first, last}, pgx.RowToStructByPos[ReportMark])
 }
+
+// What exam (0040) and learning (0041) see of a rubric (0096).
+type (
+	RubricWork      = domain.Work
+	RubricUse       = domain.RubricUse
+	RubricHeading   = domain.Heading
+	RubricResult    = domain.ChildResult
+	PublishedRubric = domain.PublishedLevels
+	Judged          = domain.Judged
+	Criterion       = domain.Criterion
+	Level           = domain.Level
+	RubricUses      = application.RubricUses
+)
+
+// The work of another module that carries a rubric.
+const (
+	OnAssignment = domain.OnAssignment
+	OnQuestion   = domain.OnQuestion
+)
+
+// What a rubric refuses.
+var (
+	ErrRubricPoints  = domain.ErrRubricPoints
+	ErrRubricScored  = domain.ErrRubricScored
+	ErrRubricRetired = domain.ErrRubricRetired
+)
+
+// MostPoints is what a score out of 100 asks of a rubric.
+const MostPoints = domain.MostPoints
+
+// Rubrics puts rubrics on the work of the calling module, inside its own tenant transaction. The caller has checked who
+// may, and audits what it writes.
+func Rubrics(tx pgx.Tx) RubricUses { return postgres.Uses{Tx: tx} }
+
+// RubricMost is the highest total the criteria give.
+var RubricMost = domain.Most

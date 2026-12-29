@@ -3,10 +3,12 @@ package application
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 )
 
 // AnswerRow is one pupil in a sitting.
@@ -23,6 +25,8 @@ type AnswerSheet struct {
 	SittingLine
 	Paper d.Paper
 	Rows  []AnswerRow
+	// Rubrics are those on the essay questions of this class, by item.
+	Rubrics map[value.ID]grading.RubricUse
 }
 
 // AnswerChange clears what is recorded for an item when both the answer and the points are absent.
@@ -30,6 +34,7 @@ type AnswerChange struct {
 	Item   int // place on the paper, from 1
 	Answer *string
 	Points *int32
+	Levels []int32 // of the rubric on the question; the points follow from them
 }
 
 // PupilChange is what a teacher typed for one pupil.
@@ -45,6 +50,8 @@ type PupilAnswers struct {
 	Absent  bool
 	Save    []d.Response
 	Clear   []value.ID
+	// Levels are the rubric levels to keep per item; nil clears them.
+	Levels map[value.ID][]int32
 }
 
 // lesson finds the caller's own subject in a class, for a day of the semester.
@@ -167,6 +174,17 @@ func (sheet *AnswerSheet) load(ctx context.Context, tx Session, me Person, pupil
 		return err
 	}
 	sheet.Paper, sheet.Started = paper, int32(len(results)) //nolint:gosec // At most the pupils of a class.
+	uses, err := tx.Rubrics().On(ctx, grading.OnQuestion, []value.ID{sheet.ID})
+	if err != nil {
+		return err
+	}
+	sheet.Rubrics = make(map[value.ID]grading.RubricUse, len(uses))
+	for _, u := range uses {
+		// A copy of a question that changed or left the paper since no longer applies.
+		if at := slices.IndexFunc(paper.Items, func(i d.Item) bool { return i.ID == u.Part }); at >= 0 && grading.RubricMost(u.Criteria) == paper.Items[at].Most() {
+			sheet.Rubrics[u.Part] = u
+		}
+	}
 	sheet.Rows = make([]AnswerRow, len(pupils))
 	for i, p := range pupils {
 		r := results[p.ID]
@@ -245,6 +263,9 @@ func (s *Service) DiscardSitting(ctx context.Context, id value.ID, version int32
 		if sheet.Started > 0 {
 			return Change{}, d.ErrHasAnswers
 		}
+		if err := tx.Rubrics().Forget(ctx, grading.OnQuestion, []value.ID{id}); err != nil {
+			return Change{}, err
+		}
 		return Change{Action: "exam.sitting.discard"}, tx.RemoveSitting(ctx, id)
 	})
 	return err
@@ -267,7 +288,7 @@ func (s *Service) SaveAnswers(ctx context.Context, id value.ID, version int32, c
 			if at < 0 || slices.ContainsFunc(changes[:i], func(x PupilChange) bool { return x.Student == c.Student }) {
 				return Change{}, d.ErrNotFound
 			}
-			row, err := accept(sheet.Paper, c)
+			row, err := accept(sheet.Paper, sheet.Rubrics, c)
 			if err != nil {
 				return Change{}, err
 			}
@@ -280,13 +301,13 @@ func (s *Service) SaveAnswers(ctx context.Context, id value.ID, version int32, c
 		if err := tx.SaveResults(ctx, id, rows); err != nil {
 			return Change{}, err
 		}
+		if err := keepLevels(ctx, tx, sheet.Rubrics, rows); err != nil {
+			return Change{}, err
+		}
 		if err := tx.SaveSitting(ctx, &sheet.Sitting); err != nil {
 			return Change{}, err
 		}
-		pupils := make([]Pupil, len(sheet.Rows))
-		for i, r := range sheet.Rows {
-			pupils[i] = r.Pupil
-		}
+		pupils := pupilsOf(sheet.Rows)
 		return Change{Action: "exam.sitting.answer", Fields: map[string]any{"pupils": len(rows), "answers": answers}}, sheet.load(ctx, tx, me, pupils, true)
 	})
 }
@@ -296,8 +317,13 @@ func pointsOnly(p d.Paper, c PupilChange) bool {
 	return !c.Absent && !slices.ContainsFunc(c.Answers, func(a AnswerChange) bool { return d.HasKey(p.Items[a.Item-1].Question.Kind) })
 }
 
-func accept(p d.Paper, c PupilChange) (PupilAnswers, error) {
-	out := PupilAnswers{Student: c.Student, Absent: c.Absent}
+func accept(p d.Paper, rubrics map[value.ID]grading.RubricUse, c PupilChange) (PupilAnswers, error) {
+	out := PupilAnswers{Student: c.Student, Absent: c.Absent, Levels: map[value.ID][]int32{}}
+	if c.Absent {
+		for item := range rubrics {
+			out.Levels[item] = nil
+		}
+	}
 	seen := map[int]bool{}
 	for _, a := range c.Answers {
 		if a.Item < 1 || a.Item > len(p.Items) || seen[a.Item] {
@@ -305,32 +331,130 @@ func accept(p d.Paper, c PupilChange) (PupilAnswers, error) {
 		}
 		seen[a.Item] = true
 		item := p.Items[a.Item-1]
+		if err := judge(rubrics, item.ID, &a, &out); err != nil {
+			return out, err
+		}
 		if a.Answer == nil && a.Points == nil {
 			out.Clear = append(out.Clear, item.ID)
 			continue
 		}
-		r := d.Response{Item: item.ID}
-		if d.HasKey(item.Question.Kind) {
-			if a.Answer == nil || a.Points != nil {
-				return out, &d.FieldError{Field: "body.items", Message: "Isi jawaban, bukan skor, untuk soal yang punya kunci"}
-			}
-			answer, err := item.Question.ReadAnswer(*a.Answer)
-			if err != nil {
-				return out, err
-			}
-			r.Answer, r.Points = answer, item.Earn(answer)
-		} else {
-			if a.Points == nil || a.Answer != nil {
-				return out, &d.FieldError{Field: "body.items", Message: "Isi skor untuk soal isian dan uraian"}
-			}
-			if *a.Points < 0 || *a.Points > item.Most() {
-				return out, &d.FieldError{Field: "body.items", Message: "Skor melebihi skor soal"}
-			}
-			r.Points = *a.Points
+		r, err := response(item, a)
+		if err != nil {
+			return out, err
 		}
 		out.Save = append(out.Save, r)
 	}
 	return out, nil
+}
+
+// judge turns chosen levels into the points of the change and notes which levels to keep.
+func judge(rubrics map[value.ID]grading.RubricUse, item value.ID, a *AnswerChange, out *PupilAnswers) error {
+	if a.Answer != nil {
+		if a.Levels != nil {
+			return &d.FieldError{Field: "body.items", Message: "Soal ini tidak memakai rubrik"}
+		}
+		return nil
+	}
+	var rubric *grading.RubricUse
+	if use, ok := rubrics[item]; ok {
+		rubric = &use
+	}
+	points, levels, err := rubric.Judge(out.Student, a.Levels, a.Points)
+	if err != nil {
+		return err
+	}
+	a.Points = points
+	if rubric != nil {
+		out.Levels[item] = levels
+	}
+	return nil
+}
+
+// response marks an answer that has a key, or takes the points typed for one that has none.
+func response(item d.Item, a AnswerChange) (d.Response, error) {
+	r := d.Response{Item: item.ID}
+	if d.HasKey(item.Question.Kind) {
+		if a.Answer == nil || a.Points != nil {
+			return r, &d.FieldError{Field: "body.items", Message: "Isi jawaban, bukan skor, untuk soal yang punya kunci"}
+		}
+		answer, err := item.Question.ReadAnswer(*a.Answer)
+		if err != nil {
+			return r, err
+		}
+		r.Answer, r.Points = answer, item.Earn(answer)
+		return r, nil
+	}
+	if a.Points == nil || a.Answer != nil {
+		return r, &d.FieldError{Field: "body.items", Message: "Isi skor untuk soal isian dan uraian"}
+	}
+	if *a.Points < 0 || *a.Points > item.Most() {
+		return r, &d.FieldError{Field: "body.items", Message: "Skor melebihi skor soal"}
+	}
+	r.Points = *a.Points
+	return r, nil
+}
+
+// keepLevels writes the levels of the pupils that were saved, question by question.
+func keepLevels(ctx context.Context, tx Session, rubrics map[value.ID]grading.RubricUse, rows []PupilAnswers) error {
+	for item, use := range rubrics {
+		keep := map[value.ID][]int32{}
+		for _, row := range rows {
+			if levels, ok := row.Levels[item]; ok {
+				keep[row.Student] = levels
+			}
+		}
+		if err := tx.Rubrics().Keep(ctx, use.Work, keep); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetRubric puts a rubric on an essay question for this class before its first points, or takes it off with a zero
+// rubric.
+func (s *Service) SetRubric(ctx context.Context, id value.ID, version int32, number int, rubric value.ID) (AnswerSheet, error) {
+	me, err := s.School.Caller(ctx, ReadResults)
+	if err != nil {
+		return AnswerSheet{}, err
+	}
+	return s.write(ctx, id, version, func(tx Session, sheet *AnswerSheet) (Change, error) {
+		if sheet.Paper.Status != d.Final {
+			return Change{}, d.ErrState
+		}
+		if number < 1 || number > len(sheet.Paper.Items) {
+			return Change{}, d.ErrNotFound
+		}
+		item := sheet.Paper.Items[number-1]
+		if item.Question.Kind != d.Essay {
+			return Change{}, &d.FieldError{Field: "path.number", Message: "Rubrik hanya untuk soal uraian"}
+		}
+		// Only points a teacher recorded count: a blank answer on screen earns 0 by itself.
+		given, err := tx.Results(ctx, id)
+		if err != nil {
+			return Change{}, err
+		}
+		scored := false
+		for _, r := range given {
+			_, ok := r.Responses[item.ID]
+			scored = scored || ok
+		}
+		work := grading.RubricWork{Kind: grading.OnQuestion, ID: id, Part: item.ID}
+		if err := tx.Rubrics().Put(ctx, work, rubric, item.Most(), "Soal "+strconv.Itoa(number), scored); err != nil {
+			return Change{}, err
+		}
+		if err := tx.SaveSitting(ctx, &sheet.Sitting); err != nil {
+			return Change{}, err
+		}
+		return Change{Action: "exam.sitting.rubric", Fields: map[string]any{"attached": rubric != (value.ID{})}}, sheet.load(ctx, tx, me, pupilsOf(sheet.Rows), true)
+	})
+}
+
+func pupilsOf(rows []AnswerRow) []Pupil {
+	out := make([]Pupil, len(rows))
+	for i, r := range rows {
+		out[i] = r.Pupil
+	}
+	return out
 }
 
 // Send puts the marks of a complete class in the grade book. Repeating it updates the same assessment.
@@ -371,6 +495,12 @@ func (s *Service) Send(ctx context.Context, id value.ID, version int32, m Marks)
 		sheet.SentVersion, sheet.SentAt = &next, &me.At
 		if sheet.Screen != nil {
 			if err := tx.SaveMarks(ctx, id, m.Scores); err != nil {
+				return Change{}, err
+			}
+		}
+		// The essay levels reach a family with the marks, not before.
+		if len(sheet.Rubrics) > 0 {
+			if err := tx.Rubrics().Publish(ctx, grading.OnQuestion, id, grading.RubricHeading{Title: sheet.Paper.Title}); err != nil {
 				return Change{}, err
 			}
 		}

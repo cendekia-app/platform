@@ -42,6 +42,9 @@ type GradebookAssessment struct {
 	Topic  string   `json:"topic" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"What it assessed, in words that fit a description."`
 	Kind   string   `json:"kind" enum:"topic,semester" maxLength:"8"`
 	Weight int32    `json:"weight" minimum:"1" maximum:"100"`
+	// Sourced columns are filled from an assignment or an exam, so a rubric goes there instead.
+	Sourced bool               `json:"sourced" doc:"Filled from an assignment or an exam."`
+	Rubric  []domain.Criterion `json:"rubric,omitempty" maxItems:"10" doc:"The criteria this column is scored with."`
 }
 
 type PupilScore struct {
@@ -49,6 +52,7 @@ type PupilScore struct {
 	Score        *int32   `json:"score,omitempty" minimum:"0" maximum:"100"`
 	Remedial     *int32   `json:"remedial,omitempty" minimum:"0" maximum:"100" doc:"Score after remedial work. The higher of the two counts."`
 	Excused      bool     `json:"excused" doc:"The pupil does not take this assessment."`
+	Levels       []int32  `json:"levels,omitempty" maxItems:"10" minimum:"0" maximum:"5" doc:"The level chosen per criterion of the column's rubric, from 0."`
 }
 
 type GradebookPupil struct {
@@ -98,6 +102,7 @@ type ScoreEntry struct {
 	Score        *int32   `json:"score,omitempty" minimum:"0" maximum:"100" doc:"Absent without excused clears the score."`
 	Remedial     *int32   `json:"remedial,omitempty" minimum:"0" maximum:"100"`
 	Excused      bool     `json:"excused,omitempty"`
+	Levels       []int32  `json:"levels,omitempty" maxItems:"10" minimum:"0" maximum:"5" doc:"On a column with a rubric: the level per criterion, from 0. The score follows from them."`
 }
 
 type DescriptionEntry struct {
@@ -214,7 +219,7 @@ func bookBody(s application.Sheet, names map[value.ID]string) Gradebook {
 	out := Gradebook{GradebookLine: line(s.BookLine, s.Term.ID, names), ReportStatus: s.Report.Status, CanReturn: s.CanReturn, Method: s.Book.Plan.Method, Passing: s.Book.Plan.Passing,
 		Plan: make([]GradebookAssessment, len(s.Book.Plan.Assessments)), Items: make([]GradebookPupil, len(s.Rows))}
 	for i, a := range s.Book.Plan.Assessments {
-		out.Plan[i] = GradebookAssessment{ID: a.ID, Title: a.Title, Topic: a.Topic, Kind: a.Kind, Weight: a.Weight}
+		out.Plan[i] = GradebookAssessment{ID: a.ID, Title: a.Title, Topic: a.Topic, Kind: a.Kind, Weight: a.Weight, Sourced: a.Source != nil, Rubric: s.Rubrics[a.ID].Criteria}
 	}
 	for _, g := range s.Teaching.Grades {
 		out.Grades = append(out.Grades, GradeStep{Grade: g.Name, From: g.From})
@@ -223,7 +228,7 @@ func bookBody(s application.Sheet, names map[value.ID]string) Gradebook {
 		scores := []PupilScore{}
 		for _, a := range s.Book.Plan.Assessments {
 			if m, ok := r.Marks[a.ID]; ok {
-				scores = append(scores, PupilScore{AssessmentID: a.ID, Score: m.Score, Remedial: m.Remedial, Excused: m.Excused})
+				scores = append(scores, PupilScore{AssessmentID: a.ID, Score: m.Score, Remedial: m.Remedial, Excused: m.Excused, Levels: s.Rubrics[a.ID].Levels[r.Pupil.ID]})
 			}
 		}
 		out.Items[i] = GradebookPupil{StudentID: r.Pupil.ID, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Scores: scores, FinalScore: r.Final,

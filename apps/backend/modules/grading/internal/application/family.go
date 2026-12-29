@@ -36,3 +36,19 @@ func (f *Family) Cards(ctx context.Context) ([]d.Card, error) {
 	}
 	return out, f.School.Seen(ctx, "listChildReportCards", []value.ID{child})
 }
+
+// Rubrics lists the levels of the child's grade book columns, published with the report cards.
+func (f *Family) Rubrics(ctx context.Context) ([]d.ChildResult, error) {
+	child, err := f.School.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []d.ChildResult
+	if err := f.Store.Within(ctx, false, func(tx Session) (err error) {
+		out, err = tx.Uses().Child(ctx, d.OnAssessment, nil)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return out, f.School.Seen(ctx, "listChildRubricResults", []value.ID{child})
+}

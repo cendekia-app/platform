@@ -51,6 +51,12 @@ components:
         recorded:
           description: Work was recorded at least once, so the assignment can no longer be discarded.
           type: boolean
+        rubric:
+          description: The criteria the work is scored with.
+          items:
+            $ref: "#/components/schemas/Criterion"
+          maxItems: 10
+          type: array
         scored:
           description: Without it the teacher only records who handed it in.
           type: boolean
@@ -306,6 +312,15 @@ components:
         done:
           description: Nothing is left to record.
           type: boolean
+        levels:
+          description: "With a rubric: the level per criterion, from 0. The score follows from them."
+          items:
+            format: int32
+            maximum: 5
+            minimum: 0
+            type: integer
+          maxItems: 10
+          type: array
         name:
           maxLength: 150
           pattern: ^[^\x00-\x1f]*$
@@ -345,6 +360,15 @@ components:
         - nis
         - done
         - studentId
+      type: object
+    AssignmentRubric:
+      additionalProperties: false
+      properties:
+        rubricId:
+          description: Absent takes the rubric off.
+          format: uuid
+          maxLength: 36
+          type: string
       type: object
     AssignmentSendForm:
       additionalProperties: false
@@ -463,6 +487,12 @@ components:
         open:
           description: The pupil may hand in on screen, or hand in again.
           type: boolean
+        rubric:
+          description: The level reached per criterion, for a score given with a rubric.
+          items:
+            $ref: "#/components/schemas/Judged"
+          maxItems: 10
+          type: array
         score:
           format: int32
           maximum: 100
@@ -522,6 +552,25 @@ components:
       required:
         - items
       type: object
+    Criterion:
+      additionalProperties: false
+      description: One criterion of a rubric with its levels.
+      properties:
+        levels:
+          items:
+            $ref: "#/components/schemas/Level"
+          maxItems: 6
+          minItems: 2
+          type: array
+        name:
+          maxLength: 80
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+        - levels
+      type: object
     HandInForm:
       additionalProperties: false
       properties:
@@ -548,6 +597,39 @@ components:
       required:
         - text
         - at
+      type: object
+    Judged:
+      additionalProperties: false
+      properties:
+        criterion:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        description:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        level:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        most:
+          description: The highest points of this criterion.
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        points:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+      required:
+        - criterion
+        - level
+        - description
+        - points
+        - most
       type: object
     LessonMaterial:
       additionalProperties: false
@@ -839,6 +921,29 @@ components:
       required:
         - meetings
       type: object
+    Level:
+      additionalProperties: false
+      description: One level of a criterion and the points it earns.
+      properties:
+        description:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        name:
+          maxLength: 40
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        points:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+      required:
+        - name
+        - description
+        - points
+      type: object
     PlannedMeeting:
       additionalProperties: false
       properties:
@@ -932,6 +1037,15 @@ components:
     PupilWork:
       additionalProperties: false
       properties:
+        levels:
+          description: "With a rubric: the level per criterion, from 0. The score follows from them."
+          items:
+            format: int32
+            maximum: 5
+            minimum: 0
+            type: integer
+          maxItems: 10
+          type: array
         note:
           description: For the pupil and the guardians.
           maxLength: 500
@@ -1594,6 +1708,139 @@ paths:
       security:
         - clerk: []
       summary: Take an assignment back
+      tags:
+        - learning
+      x-permission: learning.assignment.update
+      x-scope: unit
+  /assignments/{assignmentId}/rubric:
+    put:
+      description: "Before the first score; its highest total is 100. Problems: learning-off, learning-no-staff-record, learning-unavailable, version-conflict, learning-unscored, rubric-points, rubric-scored, rubric-retired."
+      operationId: setAssignmentRubric
+      parameters:
+        - description: Assignment ID.
+          in: path
+          name: assignmentId
+          required: true
+          schema:
+            description: Assignment ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentRubric"
+        description: The rubric.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Score an assignment with a rubric
       tags:
         - learning
       x-permission: learning.assignment.update

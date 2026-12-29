@@ -14,6 +14,10 @@ func (h Handler) familyContracts(c app.Contracts) {
 		OperationID: "listChildReportCards", Method: "GET", Path: "/family/report-cards", Summary: "Read the report cards of one's own child",
 		Description: "The latest issued revision of each semester, newest first; never a draft. The read is audited. Problems: child-not-found" + always + ".",
 	}, h.childCards)
+	app.Handle[struct{}, result[ChildRubricResults]](c, app.ChildScope, "grading.report_card.read", huma.Operation{
+		OperationID: "listChildRubricResults", Method: "GET", Path: "/family/rubric-results", Summary: "Read the rubric levels of one's own child",
+		Description: "Grade book columns scored with a rubric, as published with the report cards. The read is audited. Problems: child-not-found" + always + ".",
+	}, h.childRubrics)
 }
 
 func (h Handler) childCards(ctx context.Context, _ *struct{}) (*result[ReportCards], error) {

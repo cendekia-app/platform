@@ -9,6 +9,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 )
 
 // How a pupil finds an exam. The database decides by its own clock.
@@ -37,6 +38,8 @@ type PupilExam struct {
 	Subject            string
 	Guard              string
 	Held               bool
+	// Rubrics are the levels reached per essay question, once the marks were sent.
+	Rubrics []grading.PublishedRubric
 }
 
 // Happened is what a device noticed, Ago seconds before it could tell. Sent again, it adds how long it lasted.
@@ -100,6 +103,8 @@ type PupilSession interface {
 	// Finish reports false when the exam is over or goes on elsewhere.
 	Finish(ctx context.Context, sitting, device value.ID) (bool, error)
 	Record(ctx context.Context, c Change) error
+	// Rubrics reads what was published about the child.
+	Rubrics() grading.RubricUses
 }
 
 type PupilStore interface {
@@ -128,8 +133,10 @@ func (r *Room) exams(ctx context.Context) ([]PupilExam, error) {
 	}
 	var out []PupilExam
 	if err := r.Store.WithinFamily(ctx, func(tx PupilSession) (e error) {
-		out, e = tx.Exams(ctx)
-		return e
+		if out, e = tx.Exams(ctx); e != nil {
+			return e
+		}
+		return judged(ctx, tx, out)
 	}); err != nil || len(out) == 0 {
 		return nil, err
 	}
@@ -142,6 +149,21 @@ func (r *Room) exams(ctx context.Context) ([]PupilExam, error) {
 		out[i].Subject = names[x.Teaching]
 	}
 	return out, err
+}
+
+// judged adds the rubric levels to the exams whose mark the pupil sees.
+func judged(ctx context.Context, tx PupilSession, rows []PupilExam) error {
+	works := make([]value.ID, len(rows))
+	for i, x := range rows {
+		works[i] = x.ID
+	}
+	published, err := tx.Rubrics().Child(ctx, grading.OnQuestion, works)
+	for _, p := range published {
+		if i := slices.IndexFunc(rows, func(x PupilExam) bool { return x.ID == p.Work && x.Mark != nil }); i >= 0 {
+			rows[i].Rubrics = append(rows[i].Rubrics, p.Result)
+		}
+	}
+	return err
 }
 
 // find reads one exam of the pupil, or ErrNotFound.

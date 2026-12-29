@@ -23,6 +23,21 @@ FROM grading.assessment WHERE unit_id = tenancy.current_unit() ORDER BY gradeboo
 FROM grading.score WHERE unit_id = tenancy.current_unit() ORDER BY assessment_id, student_id`,
 		},
 		{
+			Name: "rubrik", Title: "Rubrik penilaian", Tables: []string{"grading.rubric"},
+			SQL: `SELECT id AS "ID rubrik", author_id AS "ID pegawai", title AS "Judul", criteria::text AS "Kriteria", retired AS "Dipensiunkan"
+FROM grading.rubric WHERE unit_id = tenancy.current_unit() ORDER BY title, id`,
+		},
+		{
+			Name: "rubrik-dipakai", Title: "Rubrik pada pekerjaan", Tables: []string{"grading.rubric_use"},
+			SQL: `SELECT kind AS "Jenis pekerjaan", work_id AS "ID pekerjaan", part_id AS "ID soal", label AS "Label", criteria::text AS "Kriteria"
+FROM grading.rubric_use WHERE unit_id = tenancy.current_unit() ORDER BY kind, work_id, part_id`,
+		},
+		{
+			Name: "tingkat-rubrik", Title: "Tingkat rubrik siswa", Tables: []string{"grading.rubric_mark"},
+			SQL: `SELECT kind AS "Jenis pekerjaan", work_id AS "ID pekerjaan", part_id AS "ID soal", student_id AS "ID siswa", levels::text AS "Tingkat", published::text AS "Yang diterbitkan"
+FROM grading.rubric_mark WHERE unit_id = tenancy.current_unit() ORDER BY kind, work_id, part_id, student_id`,
+		},
+		{
 			Name: "capaian", Title: "Deskripsi capaian", Tables: []string{"grading.result"},
 			SQL: `SELECT gradebook_id AS "ID buku nilai", student_id AS "ID siswa", description AS "Capaian"
 FROM grading.result WHERE unit_id = tenancy.current_unit() ORDER BY gradebook_id, student_id`,
