@@ -32,7 +32,7 @@ type provider struct {
 	url, ticket                string
 	revokes                    int
 	down                       bool
-	banned                     string
+	banned, address            string
 	lookups, sessions, factors int
 }
 
@@ -84,6 +84,9 @@ func (p *provider) PrimaryVerifiedEmail(context.Context, string) (string, error)
 		p.checkUnlocked()
 	}
 	p.lookups++
+	if p.address != "" {
+		return p.address, nil
+	}
 	return "staff@example.test", nil
 }
 
@@ -234,6 +237,11 @@ func TestRelinkNeedsTheRightEveryTime(t *testing.T) {
 		t.Fatalf("link used after the right was lost: %v", err)
 	}
 	m.move = nil
+	p.address = strings.ToUpper(email)
+	if _, _, err = r.Resend(ctx, link.ID, "again"); !errors.Is(err, application.ErrNotResendable) {
+		t.Fatalf("resend to the address already in use: %v", err)
+	}
+	p.address = ""
 	resent, _, err := r.Resend(ctx, link.ID, "again")
 	if err != nil || resent.PreviousEmail != "staff@example.test" {
 		t.Fatalf("a resent link must tell the address in use: %q %v", resent.PreviousEmail, err)
@@ -249,19 +257,21 @@ func TestRelinkNeedsTheRightEveryTime(t *testing.T) {
 		t.Fatalf("link used after its sender was deactivated: %v", err)
 	}
 	sender("active")
-	family := value.NewID()
-	if _, err = m.owner.Exec(ctx, "INSERT INTO auth.guardian_account(id,unit_id,foundation_id,guardian_id,account_id,linked_at) VALUES($1,$2,(SELECT foundation_id FROM auth.account WHERE id=$4),$3,$4,now())", family, i.UnitID, value.NewID(), a.ID); err != nil {
-		t.Fatal(err)
-	}
-	other := "other@example.test"
-	if _, _, _, err = r.Reset(ctx, a.ID, "parent", &other); !errors.Is(err, access.ErrRoleNotGrantable) {
-		t.Fatalf("a parent's sign-in moved without the PIN: %v", err)
-	}
-	if _, _, _, err = r.Accept(t.Context(), "use", link.TokenHash, "new", email); !errors.Is(err, access.ErrInvitationInvalid) {
-		t.Fatalf("link used on a parent's account: %v", err)
-	}
-	if _, err = m.owner.Exec(ctx, "UPDATE auth.guardian_account SET status='revoked',revoked_at=now() WHERE id=$1", family); err != nil {
-		t.Fatal(err)
+	for _, unit := range []value.ID{value.NewID(), i.UnitID} { // a child at another school counts as much
+		family := value.NewID()
+		if _, err = m.owner.Exec(ctx, "INSERT INTO auth.guardian_account(id,unit_id,foundation_id,guardian_id,account_id,linked_at) VALUES($1,$2,(SELECT foundation_id FROM auth.account WHERE id=$4),$3,$4,now())", family, unit, value.NewID(), a.ID); err != nil {
+			t.Fatal(err)
+		}
+		other := "other@example.test"
+		if _, _, _, err = r.Reset(ctx, a.ID, "parent", &other); !errors.Is(err, access.ErrRoleNotGrantable) {
+			t.Fatalf("a parent's sign-in moved without the PIN: %v", err)
+		}
+		if _, _, _, err = r.Accept(t.Context(), "use", link.TokenHash, "new", email); !errors.Is(err, access.ErrInvitationInvalid) {
+			t.Fatalf("link used on a parent's account: %v", err)
+		}
+		if _, err = m.owner.Exec(ctx, "UPDATE auth.guardian_account SET status='revoked',revoked_at=now() WHERE id=$1", family); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if updated, _, _, err := r.Accept(t.Context(), "use", link.TokenHash, "new", email); err != nil || updated.ID != a.ID {
 		t.Fatalf("link used with the right: %v", err)
