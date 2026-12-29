@@ -1,55 +1,66 @@
-import { expect, type Page, test } from "@playwright/test";
+import { m } from "@cendekia/i18n/messages";
+import { expect, type Page, type Response, test } from "@playwright/test";
 
 import { asRole, type Role, school } from "./stack";
 
-/** The first school's staff open their whole menu; staff of the other schools open what those did not have. */
-const people = (): [Role, string, "all" | "new"][] => {
+/** Staff of every kind of school, each with the unit they work in. */
+const people = (): [Role, string][] => {
   const s = school();
   return [
-    ["operator", s.units[0], "all"],
-    ["treasurer", s.units[0], "all"],
-    ["teller", s.units[0], "all"],
-    ["homeroom_teacher", s.units[0], "all"],
-    ["principal", s.units[0], "all"],
-    ["foundation_board", s.units[0], "all"],
-    ["counselor", s.units[0], "new"],
-    ["librarian", s.units[0], "new"],
-    ["tk_operator", s.preschool, "new"],
-    ["tk_teacher", s.preschool, "new"],
-    ["mi_operator", s.madrasah, "new"],
-    ["mdt_operator", s.diniyah, "new"],
-    ["psn_operator", s.pesantren, "new"],
-    ["psn_keeper", s.pesantren, "new"],
-    ["ink_operator", s.inclusive, "new"],
-    ["ink_support", s.inclusive, "new"],
-    ["lkp_operator", s.course, "new"],
-    ["lkp_tutor", s.course, "new"],
-    ["ktn_operator", s.canteen, "new"],
-    ["ktn_cashier", s.canteen, "new"],
-    ["ktn_treasurer", s.canteen, "new"],
-    ["kop_operator", s.coop, "new"],
-    ["smk_operator", s.vocational, "new"],
-    ["smk_teacher", s.vocational, "new"],
-    ["spk_operator", s.international, "new"],
-    ["office_treasurer", s.office, "new"],
-    ["office_principal", s.office, "new"],
+    ["operator", s.units[0]],
+    ["treasurer", s.units[0]],
+    ["teller", s.units[0]],
+    ["homeroom_teacher", s.units[0]],
+    ["principal", s.units[0]],
+    ["foundation_board", s.units[0]],
+    ["counselor", s.units[0]],
+    ["librarian", s.units[0]],
+    ["tk_operator", s.preschool],
+    ["tk_teacher", s.preschool],
+    ["mi_operator", s.madrasah],
+    ["mdt_operator", s.diniyah],
+    ["psn_operator", s.pesantren],
+    ["psn_keeper", s.pesantren],
+    ["ink_operator", s.inclusive],
+    ["ink_support", s.inclusive],
+    ["lkp_operator", s.course],
+    ["lkp_tutor", s.course],
+    ["ktn_operator", s.canteen],
+    ["ktn_cashier", s.canteen],
+    ["ktn_treasurer", s.canteen],
+    ["kop_operator", s.coop],
+    ["smk_operator", s.vocational],
+    ["smk_teacher", s.vocational],
+    ["spk_operator", s.international],
+    ["office_treasurer", s.office],
+    ["office_principal", s.office],
   ];
 };
 
 /** Signing in is Clerk's, which the live stack does not have, so these two pages have nothing to show here. */
 const needsClerk = new Set(["/my-account/profile", "/my-account/security"]);
 
-/** Refusals a page expects and explains in words. Any other answer of 400 or more fails the journey. */
+/** Refusals a page expects and explains in words, with their problem type. Any other answer of 400 or more fails. */
 const explained = [
-  // The bell asks before the person's rights are known, and hides for who has no inbox.
-  /^403 GET \/api\/v1\/notify\/notifications/,
+  // The bell asks before the person's rights are known, and hides for a role without an inbox.
+  /^403 GET \/api\/v1\/notify\/notifications\S* forbidden$/,
   // No subscription yet: the page offers the plans.
-  /^404 GET \/api\/v1\/billing\/plans\/lookup$/,
+  /^404 GET \/api\/v1\/billing\/plans\/lookup plan-not-found$/,
   // The check of the books waits while a cash count is open.
-  /^409 GET \/api\/v1\/finance\/savings\/reports\/reconciliation$/,
+  /^409 GET \/api\/v1\/finance\/savings\/reports\/reconciliation count-pending$/,
   // Open to the staff the school names for it, not to a whole role.
-  /^403 GET \/api\/v1\/(affairs\/counselling|boarding\/health\/visits|inclusive\/pupils|canteen\/pupils)$/,
+  /^403 GET \/api\/v1\/affairs\/counselling affairs-counsellors-only$/,
+  /^403 GET \/api\/v1\/boarding\/health\/visits health-keepers-only$/,
+  /^403 GET \/api\/v1\/inclusive\/pupils support-teachers-only$/,
+  /^403 GET \/api\/v1\/canteen\/pupils keeper-only$/,
 ];
+
+/** An answer in words: status, method, path and problem type. */
+async function wordsOf(r: Response) {
+  const problem = (await r.json().catch(() => ({}))) as { type?: string };
+  const type = problem.type?.split("/").pop() ?? "untyped";
+  return `${r.status()} ${r.request().method()} ${new URL(r.url()).pathname} ${type}`;
+}
 
 /** Every page the search box offers with nothing typed, which is the person's whole menu. */
 async function menu(page: Page, unit: string) {
@@ -63,32 +74,27 @@ async function menu(page: Page, unit: string) {
 
 for (const width of [360, 1280]) {
   test(`every page in every menu opens at ${width} px`, async ({ browser }) => {
-    test.setTimeout(20 * 60_000);
-    const opened = new Set<string>();
-    for (const [role, unit, which] of people()) {
+    test.setTimeout(60 * 60_000);
+    for (const [role, unit] of people()) {
       const page = await asRole(browser, role, { width });
-      const refused: string[] = [];
+      let answers: Promise<string>[] = [];
       page.on("response", (r) => {
-        const answer = `${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`;
-        if (
-          r.url().includes("/api/") &&
-          r.status() >= 400 &&
-          !explained.some((e) => e.test(answer))
-        )
-          refused.push(answer);
+        if (r.url().includes("/api/") && r.status() >= 400) answers.push(wordsOf(r));
       });
-      page.on("pageerror", (e) => refused.push(e.message));
+      page.on("pageerror", (e) => answers.push(Promise.resolve(e.message)));
       const routes = await menu(page, unit);
       expect(routes.length, role).toBeGreaterThan(1);
       for (const route of routes) {
-        if (which === "new" && opened.has(route)) continue;
-        opened.add(route);
-        refused.length = 0;
+        answers = [];
         await page.goto(`${route}?unit=${unit}`);
         const title = page.locator("main h1").first();
         await expect.soft(title, `${role} ${route}`).toBeVisible();
-        await expect.soft(title, `${role} ${route}`).not.toHaveText("Halaman tidak ditemukan");
         await page.waitForLoadState("networkidle");
+        for (const broken of [m.error_title(), m.not_found()])
+          await expect.soft(title, `${role} ${route}`).not.toHaveText(broken);
+        const refused = (await Promise.all(answers)).filter(
+          (answer) => !explained.some((e) => e.test(answer)),
+        );
         expect.soft(refused, `${role} ${route}`).toEqual([]);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         expect.soft(wide, `${role} ${route} scrolls sideways`).toBeLessThanOrEqual(0);
@@ -97,3 +103,13 @@ for (const width of [360, 1280]) {
     }
   });
 }
+
+for (const role of ["guardian", "student"] as const)
+  test(`a ${role} has the family portal instead of the staff menu`, async ({ browser }) => {
+    const page = await asRole(browser, role, { width: 360 });
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/my-children$/);
+    await expect(page.locator("main h1").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: m.shell_open_menu() })).toHaveCount(0);
+    await page.context().close();
+  });

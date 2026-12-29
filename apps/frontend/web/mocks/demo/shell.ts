@@ -113,6 +113,7 @@ const unitActions = [
   "finance.fee_deposit.read",
   "finance.fee_contribution.record",
   "finance.fee_handover.resolve",
+  "org.official.read",
   "notify.delivery.retry",
   "notify.notification.read",
   "notify.notification.update",
@@ -363,6 +364,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "consolidation.governance", enabled: true },
           { key: "billing.help_guides", enabled: true },
           { key: "billing.support_questions", enabled: true },
+          { key: "importer.school_copy", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

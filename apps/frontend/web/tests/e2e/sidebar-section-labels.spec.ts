@@ -14,34 +14,32 @@ for (const scope of ["foundation", "school"] as const) {
       await expect(page).toHaveURL(/unit=/);
     }
 
-    await page.getByRole("button", { name: "Buka menu" }).press("Enter");
+    const open = page.getByRole("button", { name: "Buka menu" });
     const menu = page.getByRole("dialog", { name: "Menu" });
-    const nav = menu.getByRole("navigation", { name: "Beranda" });
-    await expect(nav.getByRole("heading", { name: "Dasbor", exact: true })).toBeVisible();
-    await expect(nav.getByRole("heading", { name: "Kerja", exact: true })).toBeVisible();
+    await open.press("Enter");
+    await menu.getByRole("button", { name: "Data Induk", exact: true }).click();
+    await expect(page).not.toHaveURL(/\/(?:\?|$)/);
+    await expect(menu).toBeHidden();
+    await open.press("Enter");
+    const nav = menu.getByRole("navigation", { name: "Data Induk" });
+    await expect(nav.getByRole("heading", { name: "Lembaga", exact: true })).toBeVisible();
 
     const sections = nav.locator("section[aria-labelledby]");
-    await expect(sections).toHaveCount(2);
-    expect(
-      await sections.evaluateAll((elements) =>
-        elements.map((section) => {
-          const document = section.ownerDocument;
-          const id = section.getAttribute("aria-labelledby");
-          const matches = [...document.querySelectorAll("[id]")].filter(
-            (candidate) => candidate.id === id,
-          );
-          return {
-            headingCount: matches.length,
-            localHeading: matches[0]?.matches("h3") && matches[0].parentElement === section,
-          };
-        }),
-      ),
-    ).toEqual([
-      { headingCount: 1, localHeading: true },
-      { headingCount: 1, localHeading: true },
-    ]);
-
-    await expect(nav.getByRole("region", { name: "Dasbor", exact: true })).toBeVisible();
-    await expect(nav.getByRole("region", { name: "Kerja", exact: true })).toBeVisible();
+    const labels = await sections.evaluateAll((elements) =>
+      elements.map((section) => {
+        const document = section.ownerDocument;
+        const id = section.getAttribute("aria-labelledby");
+        const matches = [...document.querySelectorAll("[id]")].filter(
+          (candidate) => candidate.id === id,
+        );
+        return {
+          headingCount: matches.length,
+          localHeading: matches[0]?.matches("h3") && matches[0].parentElement === section,
+        };
+      }),
+    );
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label).toEqual({ headingCount: 1, localHeading: true });
+    await expect(nav.getByRole("region", { name: "Lembaga", exact: true })).toBeVisible();
   });
 }

@@ -39,17 +39,8 @@ async function openWarmInbox(configureClient?: (client: QueryClient) => void) {
 }
 
 describe("shell notifications", () => {
-  it.each([
-    ["a role without an inbox", { roles: ["teacher" as const], readOnly: false, permissions: [] }],
-    [
-      "someone who only reads the unit, such as the foundation board",
-      {
-        roles: ["foundation_board" as const],
-        readOnly: true,
-        permissions: [{ key: "notify.notification.read", relation: "own" as const }],
-      },
-    ],
-  ])("shows no bell to %s, and no failure either", async (_, access) => {
+  it("shows no bell to a role without an inbox, and no failure either", async () => {
+    const access = { roles: ["teacher" as const], readOnly: false, permissions: [] };
     const store = createDemoStore(scenario.tenants[0]!);
     const unit = store.read().units.find((u) => u.key === "smp")!.id;
     const repos = createDemoRepositories(store);

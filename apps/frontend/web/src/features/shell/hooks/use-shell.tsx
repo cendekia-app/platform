@@ -194,9 +194,8 @@ type InboxContext = {
   retry: () => void;
 };
 
-/** Staff who work in the unit have an inbox there. Who only reads it, as the foundation board does, has none. */
-const reachesInbox = ({ readOnly, permissions }: Access) =>
-  !readOnly && permissions.some(({ key }) => key === "notify.notification.read");
+const reachesInbox = ({ permissions }: Access) =>
+  permissions.some(({ key }) => key === "notify.notification.read");
 
 function useInbox({
   unit,

@@ -23,22 +23,14 @@ for (const [locale, label, previous] of [
     await expect(services).toBeVisible();
     await expect(rail.getByRole("button", { name: previous, exact: true })).toHaveCount(0);
     await services.press("Enter");
-    await expect(page).toHaveURL(/\/subscription\/overview(?:\?|$)/);
+    await expect(page).toHaveURL(/\/relationship\/export(?:\?|$)/);
 
     if (isMobile) await menu.click();
     await expect(services).toHaveAttribute("aria-current", "true");
     await expect(page.getByRole("heading", { level: 2, name: label, exact: true })).toBeVisible();
     const panel = page.getByRole("navigation", { name: label, exact: true });
     await expect(
-      panel.getByRole("region", { name: m.nav_subscription({}, options), exact: true }),
-    ).toBeVisible();
-    const partnership = panel.getByRole("region", {
-      name: m.nav_partnership({}, options),
-      exact: true,
-    });
-    await partnership
-      .getByRole("link", { name: m.nav_service_status({}, options), exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/relationship\/status(?:\?|$)/);
+      panel.getByRole("link", { name: m.nav_data_export({}, options), exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 }
