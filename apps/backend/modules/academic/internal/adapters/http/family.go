@@ -1,0 +1,37 @@
+package http
+
+import (
+	"context"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+)
+
+type ChildLesson struct {
+	Hour        int32   `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
+	StartsAt    string  `json:"startsAt" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" maxLength:"5"`
+	EndsAt      string  `json:"endsAt" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" maxLength:"5"`
+	SubjectName string  `json:"subjectName" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	GroupName   *string `json:"groupName,omitempty" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$" doc:"The child's own group. Absent for a lesson of the whole class."`
+}
+
+type ChildDay struct {
+	Weekday int32         `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
+	Lessons []ChildLesson `json:"lessons" maxItems:"16"`
+}
+
+type ChildTimetable struct {
+	Days []ChildDay `json:"days" maxItems:"7" doc:"Days with lessons, Monday first."`
+}
+
+func (h Handler) families(c app.Contracts) {
+	app.Handle[struct{}, app.PrivateBody[ChildTimetable]](c, app.ChildScope, "academic.child_week.read", huma.Operation{
+		OperationID: "getChildTimetable", Method: "GET", Path: "/family/timetable", Summary: "Read the week of one's own child",
+		Description: "The lessons of the child's class today, with only the child's own groups. The read is audited. Problems: child-not-found, timetable-off, academic-unavailable.",
+	}, h.childTimetable)
+}
+
+func (h Handler) childTimetable(_ context.Context, _ *struct{}) (*app.PrivateBody[ChildTimetable], error) {
+	return nil, errNoDatabase
+}

@@ -45,22 +45,23 @@ type LessonHoursForm struct {
 }
 
 type LessonPost struct {
-	Weekday    int32    `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
-	Hour       int32    `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
-	TeachingID value.ID `json:"teachingId" format:"uuid" maxLength:"36"`
+	Weekday    int32     `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
+	Hour       int32     `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
+	TeachingID value.ID  `json:"teachingId" format:"uuid" maxLength:"36"`
+	GroupID    *value.ID `json:"groupId,omitempty" format:"uuid" maxLength:"36" doc:"Pupil group the lesson is for. Absent for the whole class."`
 }
 
 type ClassTimetable struct {
 	ClassGroupID   value.ID     `json:"classGroupId" format:"uuid" maxLength:"36"`
 	ClassGroupName string       `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
 	GradeLevelName string       `json:"gradeLevelName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
-	Lessons        []LessonPost `json:"lessons" maxItems:"112"`
+	Lessons        []LessonPost `json:"lessons" maxItems:"500"`
 	Version        int32        `json:"version" minimum:"0" maximum:"2147483647"`
 }
 
 type TimetableForm struct {
 	SchoolYearID value.ID     `json:"schoolYearId" format:"uuid" maxLength:"36"`
-	Lessons      []LessonPost `json:"lessons" maxItems:"112" doc:"Every lesson of the class's week."`
+	Lessons      []LessonPost `json:"lessons" maxItems:"500" doc:"Every lesson of the class's week."`
 }
 
 type TaughtSubject struct {
@@ -68,10 +69,23 @@ type TaughtSubject struct {
 	ClassGroupID value.ID `json:"classGroupId" format:"uuid" maxLength:"36"`
 }
 
+// LessonGroup is a pupil group as a timetable names it, without its pupils.
+type LessonGroup struct {
+	ID           value.ID `json:"id" format:"uuid" maxLength:"36"`
+	ClassGroupID value.ID `json:"classGroupId" format:"uuid" maxLength:"36"`
+	DivisionID   value.ID `json:"divisionId" format:"uuid" maxLength:"36" doc:"Groups of one division can share an hour."`
+	Division     string   `json:"division" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
+	Name         string   `json:"name" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
+	TeachingID   value.ID `json:"teachingId" format:"uuid" maxLength:"36"`
+	StaffID      value.ID `json:"staffId" format:"uuid" maxLength:"36"`
+	StaffName    *string  `json:"staffName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the staff record is gone."`
+}
+
 type Timetable struct {
 	Hours    LessonHours      `json:"hours"`
 	Classes  []ClassTimetable `json:"classes" maxItems:"500"`
 	Teaching []TaughtSubject  `json:"teaching" maxItems:"5000" doc:"The subjects and teachers that the lessons name."`
+	Groups   []LessonGroup    `json:"groups" maxItems:"5000" doc:"The pupil groups of the year's classes."`
 	StaffID  *value.ID        `json:"staffId,omitempty" format:"uuid" maxLength:"36" doc:"The caller's own staff record."`
 }
 
@@ -104,9 +118,12 @@ func (h Handler) timetables(c app.Contracts) {
 	}, h.saveHours)
 	app.Handle[saveTimetableInput, result[ClassTimetable]](c, "unit", "academic.timetable.update", huma.Operation{
 		OperationID: "saveClassTimetable", Method: "PUT", Path: "/classes/{classGroupId}/timetable", Summary: "Save the timetable of a class", RequestBody: body("Every lesson of the week."),
-		Description: "Refuses a teacher who would be in two classes at once." + planned + ", teacher-clash, lesson-hour-missing, teaching-invalid, version-conflict.", Errors: []int{409, 412, 428},
+		Description: "Refuses a teacher who would be in two classes at once." + planned + ", teacher-clash, lesson-hour-missing, lesson-group-mixed, teaching-invalid, version-conflict.", Errors: []int{409, 412, 428},
 	}, h.saveTimetable)
 	h.journals(c)
+	h.groups(c)
+	h.loads(c)
+	h.families(c)
 }
 
 var weekdays = [...]string{"", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"}
@@ -190,7 +207,7 @@ func (h Handler) getTimetable(ctx context.Context, in *yearInput) (*result[Timet
 	if err != nil {
 		return nil, problem(err)
 	}
-	out := Timetable{Hours: hoursBody(t.Week, t.Version), Classes: make([]ClassTimetable, len(t.Classes))}
+	out := Timetable{Hours: hoursBody(t.Week, t.Version), Classes: make([]ClassTimetable, len(t.Classes)), Groups: []LessonGroup{}}
 	for i, c := range t.Classes {
 		out.Classes[i] = classBody(c)
 	}

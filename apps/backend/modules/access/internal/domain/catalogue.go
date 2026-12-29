@@ -151,7 +151,7 @@ var family = []string{
 	"boarding.dormitory.read", "boarding.leave.read", "boarding.leave.create", "boarding.leave.cancel", "boarding.health_record.read",
 	"inclusive.plan.read", "inclusive.plan.approve", "course.progress.read", "vocational.progress.read",
 	"admission.onward.read", "admission.onward.create", "admission.onward.respond",
-	"learning.child_work.read",
+	"learning.child_work.read", "academic.child_week.read",
 	"canteen.pocket.read", "canteen.limit.update", "coop.shop.read", "coop.order.create",
 	"transport.ride.read",
 }
@@ -162,7 +162,7 @@ var family = []string{
 var self = []string{
 	"attendance.guardian_day.read", "grading.report_card.read", "communication.announcement.read", "tahfizh.progress.read", "boarding.dormitory.read",
 	"course.progress.read", "vocational.progress.read", "vocational.journal.update",
-	"learning.child_work.read", "learning.child_work.submit", "exam.student_exam.read", "exam.student_exam.take",
+	"academic.child_week.read", "learning.child_work.read", "learning.child_work.submit", "exam.student_exam.read", "exam.student_exam.take",
 }
 
 // Family returns the role that holds permission in a family request: the student's when own, else the guardian's.

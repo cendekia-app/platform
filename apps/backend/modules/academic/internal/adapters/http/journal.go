@@ -30,6 +30,8 @@ type JournalLesson struct {
 	ClassGroupID   value.ID      `json:"classGroupId" format:"uuid" maxLength:"36"`
 	ClassGroupName string        `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
 	SubjectName    string        `json:"subjectName" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	GroupID        *value.ID     `json:"groupId,omitempty" format:"uuid" maxLength:"36" doc:"Absent for a lesson of the whole class."`
+	GroupName      *string       `json:"groupName,omitempty" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
 	StaffID        value.ID      `json:"staffId" format:"uuid" maxLength:"36" doc:"Who wrote the journal, else who is planned."`
 	StaffName      *string       `json:"staffName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the staff record is gone."`
 	Planned        bool          `json:"planned" doc:"Whether the timetable has this lesson."`
@@ -56,6 +58,7 @@ type (
 		Teaching value.ID   `path:"teachingId" format:"uuid" maxLength:"36" doc:"Teaching ID."`
 		Day      value.Date `path:"day" format:"date" maxLength:"10" doc:"The day of the lesson."`
 		Hour     int32      `path:"firstHour" minimum:"1" maximum:"16" doc:"Number of the first lesson hour."`
+		Group    value.ID   `query:"groupId" format:"uuid" maxLength:"36" doc:"Pupil group of the lesson. Absent for the whole class."`
 		StartMatch
 		Body JournalForm
 	}
