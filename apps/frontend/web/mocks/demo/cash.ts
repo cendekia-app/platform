@@ -161,12 +161,21 @@ function closingHandlers(store: DemoStore, settings: Repositories["settings"]) {
 function custodyHandlers(store: DemoStore) {
   return [
     http.get(base + "/custody-accounts", ({ request }) => {
+      // The bank accounts belong to fees, which answers after this.
+      if (new URL(request.url).searchParams.get("kind") === "bank") return undefined;
       const { unitId, staff, safe, drawer } = current(store, request);
       if (!staff || !unitId) return refusal();
       const common = { createdAt: new Date().toISOString(), version: 1, status: "active" };
       return HttpResponse.json({
         items: [
-          { ...common, id: unitId, kind: "safe", label: "Brankas", balance: safe },
+          {
+            ...common,
+            id: unitId,
+            kind: "safe",
+            label: "Brankas",
+            balance: safe,
+            canPayWithdrawal: true,
+          },
           {
             ...common,
             id: staff.id,

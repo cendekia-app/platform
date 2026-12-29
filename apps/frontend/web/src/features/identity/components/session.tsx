@@ -57,7 +57,8 @@ function Exit() {
   );
 }
 
-export function Entry({ signIn = "/sign-in" }: { signIn?: string }) {
+/** `demo` is where the demo picks an account; without it the page leads to the sign-in. */
+export function Entry({ demo }: { demo?: string }) {
   const path = window.location.pathname;
   return (
     <Frame
@@ -72,8 +73,8 @@ export function Entry({ signIn = "/sign-in" }: { signIn?: string }) {
       }
     >
       <p>{m.entry_operator()}</p>
-      <a className="text-primary underline" href={signIn}>
-        {m.entry_signin()}
+      <a className="text-primary underline" href={demo ?? "/sign-in"}>
+        {demo ? m.entry_demo() : m.entry_signin()}
       </a>
     </Frame>
   );

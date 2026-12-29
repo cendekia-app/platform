@@ -3,9 +3,11 @@ import { setLocale, type Locale } from "@cendekia/i18n/runtime";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { cashHandlers } from "../../mocks/demo/cash";
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario } from "../../mocks/demo/scenario";
 import { createDemoStore } from "../../mocks/demo/store";
+import { server } from "../../mocks/server";
 import { renderApp } from "../render-app";
 
 describe("localized page names", () => {
@@ -42,7 +44,9 @@ describe("localized page names", () => {
     await setLocale(test.locale, { reload: false });
     const store = createDemoStore(scenario.tenants[0]!);
     const unit = store.read().units.find((u) => u.key === "sd")!.id;
-    const { router } = renderApp(`/?unit=${unit}`, createDemoRepositories(store));
+    const repositories = createDemoRepositories(store);
+    server.use(...cashHandlers(store, repositories.settings)); // the generated answer holds thousands of random rows
+    const { router } = renderApp(`/?unit=${unit}`, repositories);
 
     fireEvent.click(await screen.findByRole("button", { name: m.shell_search() }));
     // The first open lazy-loads CommandSearch. Wait for its import before querying the dialog.

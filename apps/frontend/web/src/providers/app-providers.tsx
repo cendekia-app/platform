@@ -93,7 +93,7 @@ function Front({ children }: { children: ReactNode }) {
         <DemoEntry />
       </Suspense>
     );
-  if (entries.has(path)) return <Entry signIn={env.VITE_API_MOCK ? "/demo" : "/sign-in"} />;
+  if (entries.has(path)) return <Entry demo={DemoEntry ? "/demo" : undefined} />;
   return children;
 }
 
