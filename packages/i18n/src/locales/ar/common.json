@@ -182,6 +182,7 @@
   "notify_error": "تعذر تحميل الرسائل. حاول مجددًا.",
   "notify_invitation": "دعوة",
   "notify_sign_in_reset": "إعادة ضبط الوصول",
+  "notify_sign_in_moved": "تغيير عنوان الدخول",
   "notify_verification_pending": "التحقق من التسليم",
   "notify_approval_requested": "طلب موافقة",
   "notify_finance_status": "حالة المدخرات",

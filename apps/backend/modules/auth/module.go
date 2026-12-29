@@ -243,6 +243,11 @@ func (e invitationEffects) Enqueue(ctx context.Context, tx pgx.Tx, i domain.Invi
 	if e.mail == nil {
 		return application.ErrUnavailable
 	}
+	if i.PreviousEmail != "" {
+		if err := e.mail(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: i.PreviousEmail, Moved: true}); err != nil {
+			return err
+		}
+	}
 	return e.mail(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: i.Email, RoleLabel: roleLabel(i.Roles), ExpiresAt: i.ExpiresAt, Link: link, Reset: i.Purpose == "relink"})
 }
 

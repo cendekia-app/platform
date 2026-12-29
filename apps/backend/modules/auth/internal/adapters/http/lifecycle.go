@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
 )
@@ -163,6 +164,9 @@ func (h invitationHandlers) resetAccountSignIn(ctx context.Context, in *resetAcc
 		return nil, errNotImplemented
 	}
 	a, link, replay, err := h.uc.Lifecycle.Reset(ctx, in.AccountID, in.IdempotencyKey, in.Body.NewEmail)
+	if errors.Is(err, access.ErrRoleNotGrantable) {
+		return nil, problem(422, "role-not-grantable", "Anda tidak bisa mengganti email untuk orang ini. Minta kepala sekolah atau tim Cendekia.")
+	}
 	if err != nil {
 		return nil, lifecycleProblem(err)
 	}

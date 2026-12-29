@@ -62,6 +62,7 @@ components:
           enum:
             - invitation
             - sign_in_reset
+            - sign_in_moved
             - verification_pending
             - approval_requested
             - finance_status
@@ -135,6 +136,7 @@ components:
           enum:
             - invitation
             - sign_in_reset
+            - sign_in_moved
             - verification_pending
             - approval_requested
             - finance_status
@@ -343,6 +345,7 @@ paths:
             enum:
               - invitation
               - sign_in_reset
+              - sign_in_moved
               - verification_pending
               - approval_requested
               - finance_status

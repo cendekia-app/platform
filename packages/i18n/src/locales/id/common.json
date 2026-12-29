@@ -222,6 +222,7 @@
   "notify_error": "Pengiriman tidak dapat dimuat. Coba lagi.",
   "notify_invitation": "Undangan",
   "notify_sign_in_reset": "Atur ulang akses",
+  "notify_sign_in_moved": "Penggantian alamat masuk",
   "notify_verification_pending": "Verifikasi serah terima",
   "notify_approval_requested": "Permintaan persetujuan",
   "notify_finance_status": "Status tabungan",

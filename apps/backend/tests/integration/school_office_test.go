@@ -252,7 +252,7 @@ func TestGraduation(t *testing.T) {
 	}
 	w.refused(w.call(w.step(w.operator, one+"/return", 5, `{"reason":"Nilai IPA tertukar"}`)), 403, "forbidden")
 	w.must(w.call(w.step(w.head, one+"/return", 5, `{"reason":"Nilai IPA tertukar"}`)), 200)
-	corrected := strings.Replace(strings.Replace(complete, "7000", "7500", 1), `"graduated":false`, `"graduated":true`, 1)
+	corrected := strings.Replace(strings.Replace(complete, `"hundredths":7000`, `"hundredths":7500`, 1), `"graduated":false`, `"graduated":true`, 1)
 	w.must(w.call(w.put(w.operator, one, 6, corrected)), 200)
 	again := w.must(w.call(w.step(w.head, one+"/issue", 7, "")), 200)
 	if a1 = of(again, "a1"); again["number"] != "001/II/2027" || again["revision"] != float64(2) || a1["letterNumber"] != "002/II/2027" || a1["diplomaNumber"] != "DN-1" || of(again, "desk")["letterNumber"] != "004/II/2027" {

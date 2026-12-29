@@ -189,6 +189,7 @@ components:
         [
           invitation,
           sign_in_reset,
+          sign_in_moved,
           verification_pending,
           approval_requested,
           finance_status,
@@ -368,6 +369,7 @@ components:
 | ---------------------- | ------------- | --------------------------------------------- | -------------------------------------------------------------- |
 | `invitation`           | email         | Undangan bergabung di Cendekia – {unitName}   | `unitName`, `roleLabel`, `expiresOn`; secret `link`            |
 | `sign_in_reset`        | email, in-app | Akses masuk Cendekia Anda diatur ulang        | `unitName`, `expiresOn`; secret `link`                         |
+| `sign_in_moved`        | email         | Alamat masuk Cendekia Anda akan diganti       | `unitName`                                                     |
 | `verification_pending` | email, in-app | {count} serah terima menunggu verifikasi      | `unitName`, `count`                                            |
 | `approval_requested`   | email, in-app | {count} permintaan menunggu persetujuan Anda  | `unitName`, `count`, `requestKind` (enum, Indonesian label)    |
 | `finance_status`       | in-app        | Status transaksi tabungan                     | `unitName`, `statusLabel`, `link`                              |
@@ -403,7 +405,7 @@ type Template string // the keys above
 
 type Recipient struct {
 	StaffID people.StaffID // set for staff; inbox item plus email to the staff record's address
-	Address string         // set only for invitation, sign_in_reset and incident_notice
+	Address string         // set only for invitation, sign_in_reset, sign_in_moved and incident_notice
 }
 
 type Message struct {
@@ -830,6 +832,8 @@ invitations can be delivered only in development (the fake logs a delivery ID, n
 - [NON-BLOCKING] Release v0.4.0, for 0025. The mobile push transport and shared receipts contracts are built with spec 0025.
 
 ## Changes
+
+- 29 December 2026: added `sign_in_moved`, sent to the address a sign-in leaves (0003 FR-021).
 
 - 2026-12-05: First draft from EP-17 and 0002/R4 (delivery part).
 
