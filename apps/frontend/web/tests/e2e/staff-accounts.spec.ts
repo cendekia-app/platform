@@ -12,6 +12,7 @@ for (const width of [360, 1280]) {
     await expect(page).toHaveURL(/unit=/);
     const url = new URL(page.url());
     url.pathname = "/access/users";
+    url.searchParams.set("persona", "principal");
     url.searchParams.set("lens", "kelola");
     await page.goto(url.href);
     const invite = page.getByRole("button", { name: "Undang pegawai" });

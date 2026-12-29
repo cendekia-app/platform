@@ -92,7 +92,7 @@ describe("app shell", () => {
       within(rail)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual([m.nav_home(), titleCase(m.nav_savings()), titleCase(m.nav_settings())]);
+    ).toEqual([m.nav_home(), titleCase(m.nav_settings())]);
     expect(screen.queryByRole("button", { name: m.shell_see_modules() })).not.toBeInTheDocument();
   });
 
@@ -118,7 +118,7 @@ describe("app shell", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: m.shell_account_settings() }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/my-account/profile"));
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.nav_profile() }),
+      await screen.findByRole("heading", { level: 1, name: m.shell_account() }),
     ).toBeInTheDocument();
   });
 

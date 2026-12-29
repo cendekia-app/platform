@@ -63,13 +63,9 @@ export function OpenAccount({
       void client.invalidateQueries({ queryKey: ["savings-accounts", "live"] });
       onOpen({
         id,
-        nis: student.id,
         name: student.name,
         classCode: "—",
         balance: 0,
-        spent: 0,
-        last: "—",
-        canteenLimit: 0,
       });
     },
   });

@@ -13,6 +13,7 @@ import type { Repositories } from "~/api/repositories";
 import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
+import { clerkKey } from "~/lib/env";
 import { clearExamDrafts } from "~/lib/exam-drafts";
 import { invitedTo, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { signUpPath } from "~/lib/sign-up-path";
@@ -452,14 +453,22 @@ export function Session({
   );
 }
 
-export function AccountDetails({ security = false }: { security?: boolean }) {
+export function AccountDetails({ security = false, name }: { security?: boolean; name: string }) {
+  return (
+    <Frame title={security ? m.nav_security() : m.shell_account()}>
+      {clerkKey ? <ManagedAccount /> : <p className="break-words">{name}</p>}
+    </Frame>
+  );
+}
+
+function ManagedAccount() {
   const { user } = useUser();
   const clerk = useClerk();
   return (
-    <Frame title={security ? m.nav_security() : m.shell_account()}>
+    <>
       <p className="break-words">{user?.fullName ?? user?.primaryEmailAddress?.emailAddress}</p>
       <Button onClick={() => clerk.openUserProfile()}>{m.shell_account_settings()}</Button>
       <Exit />
-    </Frame>
+    </>
   );
 }

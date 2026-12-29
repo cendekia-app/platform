@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("the users page lists roles highest first and refuses to revoke the last operator", async ({
   page,
 }) => {
-  await page.goto("/access/users");
+  await page.goto("/access/users?persona=principal&lens=kelola");
   await expect(page.getByRole("heading", { name: "Pengguna dan peran", level: 1 })).toBeVisible();
   await expect(page.getByText("Peran, dari yang tertinggi")).toBeVisible();
 

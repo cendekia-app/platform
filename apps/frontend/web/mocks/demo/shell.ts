@@ -17,12 +17,13 @@ import type { DemoStore } from "./store";
  * rules, 10 Dec 2026). Family and pupil views stay the families' own.
  */
 const person = "Hana Prameswari";
-type DemoPersona = "homeroom_teacher" | "superadmin" | "guardian" | "student";
+type DemoPersona = "principal" | "homeroom_teacher" | "superadmin" | "guardian" | "student";
 
 export function activeDemoPersona(): DemoPersona {
   if (typeof window === "undefined") return "superadmin";
   const raw = new URLSearchParams(window.location.search).get("persona");
-  if (raw === "homeroom_teacher" || raw === "guardian" || raw === "student") return raw;
+  if (raw === "principal" || raw === "homeroom_teacher" || raw === "guardian" || raw === "student")
+    return raw;
   return "superadmin";
 }
 
@@ -54,6 +55,10 @@ const foundationOnly = new Set([
 
 /** What the superadmin may do inside one unit beyond the actions of its pages. */
 const unitActions = [
+  "finance.handover.count",
+  "finance.handover.resolve",
+  "finance.handover.correct",
+  "finance.day_close.lock",
   "document.upload.create",
   "setting.numbering.update",
   "setting.custom_field.create",
@@ -150,20 +155,46 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
   if (persona === "guardian" || persona === "student") {
     return { roles: ["guardian"], readOnly: true, permissions: [] };
   }
+  if (persona === "principal") {
+    return {
+      roles: [persona],
+      readOnly: false,
+      permissions: [
+        "access.membership.read",
+        "access.membership.update",
+        "access.support_grant.read",
+        "access.support_grant.create",
+        "auth.account.read",
+        "auth.invitation.read",
+        "auth.invitation.create",
+        "auth.account.reset",
+        "auth.account.reactivate",
+        "auth.account.deactivate",
+        "auth.invitation.resend",
+        "auth.invitation.revoke",
+        "people.staff.list",
+        "org.unit.read",
+      ].map((key) => ({ key, relation: "all" })),
+    };
+  }
   const opens = (id: string) =>
     unitId === null ? foundationTier.has(id) : !foundationOnly.has(id);
   const features = sections.filter((s) => opens(s.id)).flatMap((s) => s.features);
   // Pages check reads (custody, tasks) as well as writes and their named actions, so grant all three.
   return {
-    roles: ["superadmin"],
+    roles: [persona],
     readOnly: false,
     permissions: [
       ...new Set(
         features.flatMap((f) =>
-          [
-            `${f.permission}.read`,
-            f.permission === "finance.report" ? "finance.report.export" : `${f.permission}.create`,
-          ].concat(f.actions ?? []),
+          f.permission === "finance.weekly_report"
+            ? ["finance.weekly_report.read"]
+            : [
+                `${f.permission}.read`,
+                f.permission === "finance.report"
+                  ? "finance.report.export"
+                  : `${f.permission}.create`,
+              ].concat(f.actions ?? []),
         ),
       ),
       ...(unitId ? unitActions : ["admission.central.read"]),
@@ -314,7 +345,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           new URLSearchParams(window.location.search).get("persona") === persona
             ? "demo-" + persona
             : undefined,
-        acrossUnits: persona === "superadmin",
+        acrossUnits: persona === "superadmin" || persona === "principal",
         person: personForPersona(persona),
         trial,
       };

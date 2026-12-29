@@ -21,7 +21,6 @@ import {
   periodApi,
   type PeriodRepository,
 } from "~/features/master-data";
-import type { AccountRepository } from "~/features/my-account";
 import { purposePaymentApi, type PurposePaymentRepository } from "~/features/purpose-payments";
 import { purposeApi, type PurposeRepository } from "~/features/purposes";
 import { ledgerApi, type LedgerRepository } from "~/features/reports";
@@ -41,7 +40,7 @@ import {
 } from "~/features/shell";
 import { tellerApi, type TellerDepositRepository } from "~/features/teller";
 import { withdrawalApi, type WithdrawalRepository } from "~/features/withdrawals";
-import { env } from "~/lib/env";
+import { clerkKey } from "~/lib/env";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
@@ -54,7 +53,6 @@ export type Repositories = {
   periods?: PeriodRepository;
   staff?: StaffRepository;
   supportAccess: SupportAccessRepository;
-  account?: AccountRepository;
   classBalances?: SavingsAccountsRepository;
   depositHistory?: DepositHistoryRepository;
   classSavings: ClassSavingsRepository | null;
@@ -62,6 +60,7 @@ export type Repositories = {
   purposes: PurposeRepository;
   purposePayments: PurposePaymentRepository;
   approvals: ApprovalRepository;
+  staffAccounts?: boolean;
   identity: typeof identityApi;
   shell: ShellRepository;
   /** Absent in the demo, which searches pages only. */
@@ -86,8 +85,9 @@ export const apiRepositories: Repositories = {
   classBalances: liveSavingsAccountsApi,
   depositHistory: depositHistoryApi,
   classSavings: null,
+  staffAccounts: !!clerkKey,
   identity: identityApi,
-  shell: env.VITE_CLERK_PUBLISHABLE_KEY && !env.VITE_API_MOCK ? authenticatedShell : shellApi,
+  shell: clerkKey ? authenticatedShell : shellApi,
   people: peopleFinderApi,
   savings: savingsApi,
   tellerDeposits: tellerApi,

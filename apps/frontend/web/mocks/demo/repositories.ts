@@ -3,7 +3,6 @@ import { reportApi } from "~/features/importer/hooks/report-api";
 import { isPortalPath, portalHome } from "~/lib/portal-paths";
 
 import { createDemoAccess } from "./access";
-import { createDemoAccount } from "./account";
 import { demoBilling } from "./billing";
 import { classSavingsOf } from "./class-savings";
 import { demoPeriods } from "./periods";
@@ -62,11 +61,11 @@ export function createDemoRepositories(
     search: apiRepositories.search,
     gate: apiRepositories.gate,
     tellerDeposits: apiRepositories.tellerDeposits,
+    staffAccounts: true,
     identity: { ...apiRepositories.identity, ...createDemoStaffAccounts(now, newId) },
     staff: apiRepositories.staff!,
     shell: createDemoShell(store),
     billing: demoBilling(),
-    account: createDemoAccount(now),
     classSavings: {
       snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
     },
