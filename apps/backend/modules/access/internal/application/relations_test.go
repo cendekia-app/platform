@@ -543,3 +543,32 @@ func TestCurrentStaffTellsAFailureFromAMissingRecord(t *testing.T) {
 		t.Errorf("failed lookup = %v, want the failure", err)
 	}
 }
+
+// Money rules ask who the caller is now, so a role that was taken away is gone on the next question, cache or not.
+func TestCurrentRoles(t *testing.T) {
+	s := newSchool(t, testClock)
+	at := func(subject string, unit value.ID) context.Context {
+		return tenancy.With(tenancy.WithSubject(t.Context(), subject), tenancy.Scope{Subject: subject, Unit: unit, Write: true})
+	}
+	ctx := at("teacher-a", s.unit)
+	s.memberships.access["teacher-a"] = member(false, domain.HomeroomTeacher, domain.Teller)
+	if got, err := s.relations.CurrentRoles(ctx); err != nil || !slices.Equal(got, []domain.Role{domain.HomeroomTeacher, domain.Teller}) {
+		t.Fatalf("roles %v: %v", got, err)
+	}
+	s.memberships.access["teacher-a"] = member(false, domain.HomeroomTeacher)
+	if got, err := s.relations.CurrentRoles(ctx); err != nil || !slices.Equal(got, []domain.Role{domain.HomeroomTeacher}) {
+		t.Fatalf("after losing a role %v: %v", got, err)
+	}
+	s.memberships.access["reader"] = member(true, domain.FoundationBoard)
+	for name, ctx := range map[string]context.Context{
+		"a member who only reads": at("reader", s.unit),
+		"a stranger":              at("stranger", s.unit),
+		"no unit":                 at("teacher-a", value.ID{}),
+		"another subject":         tenancy.WithSubject(ctx, "stranger"),
+		"nobody":                  t.Context(),
+	} {
+		if got, err := s.relations.CurrentRoles(ctx); !errors.Is(err, authz.ErrForbidden) || got != nil {
+			t.Errorf("%s holds %v: %v", name, got, err)
+		}
+	}
+}

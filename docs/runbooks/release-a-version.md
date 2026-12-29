@@ -20,6 +20,19 @@ on school days, when classes deposit and tellers close.
 - Every issue in the milestone is closed or moved, with no open `critical` incident.
 - Migrations only add, or remove what no running version uses, so the previous version still works on the new schema.
   If not, split the release: a rollback would fail.
+- The version is fast enough for a full school. On a computer that runs nothing else, with Docker started and 4 GB of
+  memory free, from `apps/backend`:
+
+  ```sh
+  CDK_LIVE=test go test -tags e2e ./tests/live -run 'TestLiveSchoolDay$' -parallel=20 -count=1 -v -timeout 20m
+  CDK_SIZE=1 go test -tags integration ./tests/integration -run 'TestAuditTrailAtSize$' -count=1 -v -timeout 30m
+  ```
+
+  The first plays a morning of 1,000 pupils and opens the reports of a foundation with 20 schools. The second searches
+  and exports a million audit entries. Each fails when a figure passes its budget in specs
+  [0030](../specs/0030-scale-and-help-centre.md) and [0009](../specs/0009-audit-and-privacy.md). Copy the figures and the `machine:` line into the release
+  issue. After a failure, close other programs and run it once more; a second failure blocks the release.
+
 - Production only: the latest backup succeeded and is under 24 hours old. **There is no backup job yet, so there is no
   production release yet.**
 

@@ -183,19 +183,23 @@ func (s AccountReads) Page(ctx context.Context, q AccountFilter, limit int32, cu
 }
 
 func (s AccountReads) classLabels(ctx context.Context, rows []AccountView) error {
-	day := value.Today(s.Clock)
+	var unlabelled []value.ID
+	for _, a := range rows {
+		if a.Class == (value.ID{}) {
+			unlabelled = append(unlabelled, a.StudentID)
+		}
+	}
+	if len(unlabelled) == 0 {
+		return nil
+	}
+	groups, err := s.Roster.ClassGroupsOf(ctx, unlabelled, value.Today(s.Clock))
+	if err != nil {
+		return err
+	}
 	for i, a := range rows {
-		if a.Class != (value.ID{}) {
-			continue
+		if group, ok := groups[a.StudentID]; ok {
+			rows[i].Class = group
 		}
-		group, err := s.Roster.ClassGroupOf(ctx, a.StudentID, day)
-		if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		rows[i].Class = group
 	}
 	return nil
 }

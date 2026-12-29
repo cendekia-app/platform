@@ -35,11 +35,9 @@ func openSavings(t *testing.T, d *testpg.Database, s packed, treasurer value.ID)
 	}
 }
 
-func collections(t *testing.T, d *testpg.Database, s packed, out school, day value.Date, classes [40]value.ID) {
+func collections(t *testing.T, s packed, out school, classes [40]value.ID) [40]map[string]any {
 	t.Helper()
-	treasurer := out.accounts["treasurer"]
-	openSavings(t, d, s, treasurer)
-	var lists, deposits, replays, prints, balances, submits, counts [40]time.Duration
+	var lists, deposits, replays, prints, balances, submits [40]time.Duration
 	var slips [40]map[string]any
 	start := time.Now()
 	t.Run("desks", func(t *testing.T) {
@@ -93,25 +91,33 @@ func collections(t *testing.T, d *testpg.Database, s packed, out school, day val
 		}
 	})
 	if t.Failed() {
-		return
+		return slips
 	}
 	t.Logf("class collection wall time %s", time.Since(start))
-	latencies(t, "accounts", lists[:])
-	latencies(t, "deposit", deposits[:])
-	latencies(t, "deposit replay", replays[:])
-	latencies(t, "print PDF", prints[:])
-	latencies(t, "custody", balances[:])
-	latencies(t, "handover", submits[:])
-	start = time.Now()
+	latencies(t, "accounts", lists[:], ordinaryRead)
+	latencies(t, "deposit", deposits[:], moneyWrite)
+	latencies(t, "deposit replay", replays[:], moneyWrite)
+	latencies(t, "print PDF", prints[:], noBudget)
+	latencies(t, "custody", balances[:], ordinaryRead)
+	latencies(t, "handover", submits[:], moneyWrite)
+	return slips
+}
+
+// closeCollections counts what the classes handed over and closes the day.
+func closeCollections(t *testing.T, d *testpg.Database, s packed, out school, day value.Date, slips [40]map[string]any, fees int) {
+	t.Helper()
+	treasurer := out.accounts["treasurer"]
+	var counts [40]time.Duration
+	start := time.Now()
 	for i, h := range slips {
 		before := time.Now()
 		s.post(treasurer, s.unit, fmt.Sprintf("/finance/savings/handovers/%s/count", h["id"]), `{"countedAmount":125000}`, "If-Match", fmt.Sprintf(`"%v"`, h["version"]))
 		counts[i] = time.Since(before)
 	}
 	t.Logf("treasurer wall time %s", time.Since(start))
-	latencies(t, "count", counts[:])
+	latencies(t, "count", counts[:], moneyWrite)
 	start = time.Now()
-	closeDay := s.post(treasurer, s.unit, "/finance/savings/day-closes", fmt.Sprintf(`{"businessDate":%q,"denominations":[{"value":5000,"form":"note","quantity":1000}]}`, day))
+	closeDay := s.post(treasurer, s.unit, "/finance/savings/day-closes", fmt.Sprintf(`{"businessDate":%q,"denominations":[{"value":5000,"form":"note","quantity":1000}],"streams":[{"stream":"fees","countedAmount":%d}]}`, day, fees))
 	// The treasurer records the blind count before seeing a difference.
 	locked := s.post(treasurer, s.unit, fmt.Sprintf("/finance/savings/day-closes/%s/lock", closeDay["id"]), `{"note":"Setoran dari 40 kelas sudah dihitung."}`, "If-Match", fmt.Sprintf(`"%v"`, closeDay["version"]))
 	t.Logf("create and lock close wall time %s", time.Since(start))

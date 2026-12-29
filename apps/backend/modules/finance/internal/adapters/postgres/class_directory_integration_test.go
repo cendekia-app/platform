@@ -33,6 +33,7 @@ type school struct {
 }
 
 func (s *school) CurrentStaff(context.Context) (value.ID, error) { return s.staff, nil }
+func (s *school) CurrentRoles(context.Context) ([]string, error) { return nil, nil }
 func (s *school) MembersWithRole(context.Context, string) ([]value.ID, error) {
 	return nil, nil
 }
@@ -170,6 +171,7 @@ func TestTellerPathRefusesHomeroomBeforeLookup(t *testing.T) {
 type treasurer struct{ staff value.ID }
 
 func (r treasurer) CurrentStaff(context.Context) (value.ID, error) { return r.staff, nil }
+func (r treasurer) CurrentRoles(context.Context) ([]string, error) { return []string{"treasurer"}, nil }
 func (r treasurer) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
 	if role == "treasurer" {
 		return []value.ID{r.staff}, nil

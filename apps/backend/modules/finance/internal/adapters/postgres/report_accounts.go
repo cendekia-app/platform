@@ -65,6 +65,50 @@ func (r *SavingsRepository) ReportAccounts(ctx context.Context, p application.Re
 	return out, err
 }
 
+// One snapshot, and the same accounts and days as reportAccountsSQL. OFFSET 0 keeps the lookup per account: joined
+// freely, the planner reads the postings of every unit.
+const reportTotalsSQL = `
+WITH listed AS (
+ SELECT a.ledger_account_id AS id FROM savings_account a
+ WHERE a.unit_id=(SELECT (tenancy.readable_units())[1]) AND a.opened_on<=$2 AND (a.closed_on IS NULL OR a.closed_on>=$1)
+), moved AS (
+ SELECT j.source,-sum(p.amount)::bigint AS change
+ FROM listed CROSS JOIN LATERAL (
+  SELECT p.unit_id,p.journal_id,p.amount FROM ledger_posting p WHERE p.account_id=listed.id AND p.posted_on BETWEEN $1 AND $2 OFFSET 0
+ ) p JOIN ledger_journal j ON (j.unit_id,j.id)=(p.unit_id,p.journal_id)
+ GROUP BY j.source
+)
+SELECT (SELECT count(*) FROM listed),
+ (SELECT -coalesce(sum(p.amount),0)::bigint FROM listed CROSS JOIN LATERAL (
+  SELECT p.amount FROM ledger_posting p WHERE p.account_id=listed.id AND p.posted_on<$1 OFFSET 0
+ ) p),
+ moved.source,moved.change
+FROM (SELECT) one LEFT JOIN moved ON true`
+
+func (r *SavingsRepository) ReportTotals(ctx context.Context, p application.ReportPeriod) (application.ReportAmounts, int32, error) {
+	var totals application.ReportAmounts
+	var count int32
+	err := r.read(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, reportTotalsSQL, p.From, p.To)
+		if err != nil {
+			return fmt.Errorf("report totals: %w", err)
+		}
+		var opening value.Rupiah
+		var source *string
+		var change *value.Rupiah
+		if _, err := pgx.ForEachRow(rows, []any{&count, &opening, &source, &change}, func() error {
+			if source == nil || change == nil {
+				return nil
+			}
+			return totals.AddMovements(ledger.Source(*source), *change)
+		}); err != nil {
+			return fmt.Errorf("read report totals: %w", err)
+		}
+		return totals.Add(application.ReportAmounts{Opening: opening, Closing: opening})
+	})
+	return totals, count, err
+}
+
 func (r *SavingsRepository) DormantAccounts(ctx context.Context, today value.Date, days int32) ([]application.DormantRow, error) {
 	var out []application.DormantRow
 	err := r.read(ctx, func(tx pgx.Tx) error {
@@ -101,15 +145,13 @@ func (r *SavingsRepository) ReportClose(ctx context.Context, on value.Date, coun
  WHERE unit_id=(SELECT (tenancy.readable_units())[1]) AND status='locked' AND business_date<=$1
  ORDER BY business_date DESC LIMIT 1)
  SELECT c.id,c.business_date,c.expected_amount,c.counted_amount,l.id,l.kind,coalesce(l.holder_kind,''),coalesce(b.label,''),
- coalesce(sum(p.amount),0)::bigint,
+ coalesce((SELECT sum(p.amount) FROM ledger_posting p WHERE (p.unit_id,p.account_id)=(l.unit_id,l.id) AND p.posted_on<=c.business_date),0)::bigint,
  (l.kind='custody_cash' AND l.holder_kind='staff' AND EXISTS (
   SELECT 1 FROM handover h
   WHERE h.unit_id=l.unit_id AND h.custody_account_id=l.id AND `+handoverMustCount("$2", "$3")+`
  ))
  FROM locked c LEFT JOIN ledger_account l ON l.unit_id=c.unit_id
  LEFT JOIN bank_account b ON (b.unit_id,b.ledger_account_id)=(l.unit_id,l.id)
- LEFT JOIN ledger_posting p ON (p.unit_id,p.account_id)=(l.unit_id,l.id) AND p.posted_on<=c.business_date
- GROUP BY c.id,c.business_date,c.expected_amount,c.counted_amount,l.id,l.kind,l.holder_kind,b.label
  ORDER BY b.label,l.id`, on, optionalID(counter), today).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var id *value.ID

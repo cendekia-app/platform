@@ -202,17 +202,11 @@ func (s sources) Names(ctx context.Context, ids []value.ID) ([]application.Group
 // Calendar returns the school days in force on day; the caller checks that the principal has confirmed them.
 func (s sources) Calendar(ctx context.Context, day value.Date) (domain.Calendar, error) {
 	var c domain.Calendar
-	for _, p := range []struct {
-		key string
-		dst any
-	}{
-		{"attendance.calendar_confirmed", &c.Confirmed}, {"attendance.school_week", &c.Week}, {"attendance.holidays", &c.Holidays}, {"attendance.correction_school_days", &c.Window},
-	} {
-		if err := s.Settings.Policy(ctx, p.key, day, p.dst); err != nil {
-			return c, err
-		}
-	}
-	return c, nil
+	err := s.Settings.Policies(ctx, day, map[string]any{
+		"attendance.calendar_confirmed": &c.Confirmed, "attendance.school_week": &c.Week,
+		"attendance.holidays": &c.Holidays, "attendance.correction_school_days": &c.Window,
+	})
+	return c, err
 }
 
 // TakesLeave reports whether guardians send leave notices to this unit.

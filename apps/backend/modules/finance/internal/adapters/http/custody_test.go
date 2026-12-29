@@ -22,6 +22,7 @@ type custodyRoles struct {
 }
 
 func (r custodyRoles) CurrentStaff(context.Context) (value.ID, error) { return r.staff, nil }
+func (r custodyRoles) CurrentRoles(context.Context) ([]string, error) { return []string{r.role}, nil }
 func (r custodyRoles) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
 	if role == r.role {
 		return []value.ID{r.staff}, nil
@@ -73,6 +74,14 @@ type multiRoles struct {
 }
 
 func (r multiRoles) CurrentStaff(context.Context) (value.ID, error) { return r.staff, nil }
+func (r multiRoles) CurrentRoles(context.Context) (held []string, _ error) {
+	for role, has := range r.roles {
+		if has {
+			held = append(held, role)
+		}
+	}
+	return held, nil
+}
 func (r multiRoles) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
 	if r.roles[role] {
 		return []value.ID{r.staff}, nil

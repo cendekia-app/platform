@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math"
+	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -59,26 +60,48 @@ func (h *Savings) foundation(ctx context.Context, in *listFoundationReportInput)
 func foundationScope(scope tenancy.Scope, ok bool, id string) bool {
 	return ok && !scope.Write && scope.Unit == (value.ID{}) && scope.Foundation != (value.ID{}) && id == scope.Foundation.String()
 }
+
+// Two schools are read at once, so one report leaves half of the module's default 4 connections to the tellers.
+const unitsAtOnce = 2
+
 func (h *Savings) coverage(ctx context.Context, scope tenancy.Scope, period application.ReportPeriod, on value.Date, units []org.UnitInfo) (FoundationReportPage, error) {
 	out := FoundationReportPage{FoundationID: scope.Foundation, Period: Period{From: period.From, To: period.To}, AsOfDate: on, Coverage: "unavailable", Omissions: "scope_limited", Items: []UnitReportRow{}}
+	for _, u := range units {
+		if u.FoundationID == scope.Foundation && slices.Contains(scope.Units, u.ID) {
+			out.Items = append(out.Items, UnitReportRow{UnitID: u.ID, UnitName: u.Name, Coverage: "unavailable", CloseStatus: "unavailable", ResponsibleRole: "treasurer"})
+		}
+	}
+	amounts := make([]application.ReportAmounts, len(out.Items))
+	reading, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	var lanes sync.WaitGroup
+	for lane := range unitsAtOnce {
+		lanes.Go(func() {
+			for i := lane; i < len(out.Items); i += unitsAtOnce {
+				one := scope
+				one.Unit, one.Units = out.Items[i].UnitID, nil
+				var err error
+				if amounts[i], err = h.coverUnit(tenancy.With(reading, one), &out.Items[i], period, on); err != nil {
+					stop(err)
+					return
+				}
+			}
+		})
+	}
+	lanes.Wait()
+	if err := context.Cause(reading); err != nil {
+		return out, fmt.Errorf("read the units: %w", err)
+	}
 	var total application.ReportAmounts
 	partial := false
-	for _, u := range units {
-		if u.FoundationID != scope.Foundation || !slices.Contains(scope.Units, u.ID) {
-			continue
-		}
-		one := scope
-		one.Unit, one.Units = u.ID, nil
-		scoped := tenancy.With(ctx, one)
-		row := UnitReportRow{UnitID: u.ID, UnitName: u.Name, Coverage: "unavailable", CloseStatus: "unavailable", ResponsibleRole: "treasurer"}
-		if err := h.coverUnit(scoped, &row, period, on, &total); err != nil {
+	for i, row := range out.Items {
+		if err := total.Add(amounts[i]); err != nil {
 			return out, err
 		}
 		if row.Totals != nil {
 			out.Coverage = "complete"
 		}
 		partial = partial || row.Coverage != "complete"
-		out.Items = append(out.Items, row)
 	}
 	if out.Coverage != "unavailable" {
 		out.Totals = new(reportTotals(total))
@@ -88,14 +111,16 @@ func (h *Savings) coverage(ctx context.Context, scope tenancy.Scope, period appl
 	}
 	return out, nil
 }
-func (h *Savings) coverUnit(scoped context.Context, row *UnitReportRow, period application.ReportPeriod, on value.Date, total *application.ReportAmounts) error {
+
+func (h *Savings) coverUnit(scoped context.Context, row *UnitReportRow, period application.ReportPeriod, on value.Date) (application.ReportAmounts, error) {
+	var amounts application.ReportAmounts
 	r := h.Reports
 	c, err := r.Store.ReportClose(scoped, on, value.ID{})
 	switch {
 	case errors.Is(err, application.ErrNoClosedDay):
 		row.CoverageReason = new("no_locked_day")
 	case err != nil:
-		return err
+		return amounts, err
 	default:
 		row.LockedThrough = &c.Date
 		row.CloseStatus, row.PhysicalDifference, row.ResponsibleRole = closeState(c, on)
@@ -107,21 +132,12 @@ func (h *Savings) coverUnit(scoped context.Context, row *UnitReportRow, period a
 		if c.Date.Before(period.To) {
 			effective.To = c.Date
 		}
-		accounts, err := r.Store.ReportAccounts(scoped, effective, value.ID{}, nil)
-		if err != nil {
-			return err
-		}
-		var amounts application.ReportAmounts
-		for _, a := range accounts {
-			if err := amounts.Add(a.Totals); err != nil {
-				return err
-			}
-		}
-		if err := total.Add(amounts); err != nil {
-			return err
+		var accounts int32
+		if amounts, accounts, err = r.Store.ReportTotals(scoped, effective); err != nil {
+			return amounts, err
 		}
 		row.Totals = new(reportTotals(amounts))
-		row.AccountCount = new(int32(min(len(accounts), math.MaxInt32)))
+		row.AccountCount = &accounts
 		row.IncludedFrom, row.IncludedThrough = &effective.From, &effective.To
 		row.Coverage = "complete"
 		if c.Date.Before(on) || effective.To.Before(period.To) {
@@ -129,7 +145,7 @@ func (h *Savings) coverUnit(scoped context.Context, row *UnitReportRow, period a
 			row.CoverageReason = new("awaiting_close")
 		}
 	}
-	return nil
+	return amounts, nil
 }
 
 func (h *Savings) listFoundationReport(ctx context.Context, in *listFoundationReportInput) (*pdfOutput, error) {
