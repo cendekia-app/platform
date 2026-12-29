@@ -54,6 +54,37 @@ const fill = (name: string, value: string) =>
   fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
 
 describe("StepDialog", () => {
+  it("waits for what a step needs instead of calling it missing", () => {
+    const sheet = (loading: boolean) => (
+      <QueryClientProvider client={client}>
+        <StepDialog
+          title="Tambah biaya"
+          submit="Ajukan"
+          steps={[
+            {
+              key: "year",
+              label: "Tahun",
+              loading,
+              missing: () => (loading ? "Pilih" : undefined),
+              fields: () => null,
+            },
+          ]}
+          review={() => []}
+          send={async () => "ok"}
+          onSaved={() => undefined}
+          onClose={() => undefined}
+        />
+      </QueryClientProvider>
+    );
+    const client = new QueryClient();
+    const { rerender } = render(sheet(true));
+    press("Lanjut");
+    expect(screen.queryByText("Pilih")).toBeNull();
+    rerender(sheet(false));
+    press("Lanjut");
+    expect(screen.getByRole("button", { name: "Ajukan" })).toBeInTheDocument();
+  });
+
   it("stays on a step until its own fields are right", () => {
     open();
     press("Lanjut");

@@ -135,6 +135,25 @@ describe("WithdrawalsPage", () => {
     expect(await screen.findByText(m.withdrawal_same_requester_note())).toBeVisible();
   });
 
+  it("hands the device over only once the guardians are known", async () => {
+    let arrive:
+      | ((guardians: { id: string; name: string; authorityKnown: true }[]) => void)
+      | undefined;
+    setup({ guardians: () => new Promise((resolve) => (arrive = resolve)) });
+    fireEvent.click(await screen.findByRole("button", { name: /Aisyah Putri/ }));
+    fireEvent.click(screen.getByRole("button", { name: m.withdrawal_pin_action() }));
+    const hand = screen.getByRole("button", { name: m.withdrawal_pin_hand_device() });
+    expect(hand).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: m.withdrawal_pin_decline() })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await act(async () => arrive?.([{ id: "g-a", name: "Wali A", authorityKnown: true }]));
+    await waitFor(() => expect(hand).not.toHaveAttribute("aria-disabled"));
+    fireEvent.click(hand);
+    expect(screen.getByText(m.withdrawal_pin_entry_title())).toBeVisible();
+  });
+
   it("keeps the handed-off guardian fixed even if guardians refetch with a second guardian", async () => {
     const demo = demoWithdrawals();
     const guardians = vi

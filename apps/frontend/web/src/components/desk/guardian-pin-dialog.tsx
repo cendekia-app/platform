@@ -376,6 +376,7 @@ function Footer({
         <Button
           variant="danger"
           className="pointer-coarse:min-h-11"
+          loading={flow.guardians.isPending}
           onClick={() => flow.hand(false)}
         >
           {m.withdrawal_pin_decline()}
@@ -384,6 +385,7 @@ function Footer({
       <Button
         variant="primary"
         className="sm:ml-auto pointer-coarse:min-h-11"
+        loading={flow.guardians.isPending}
         onClick={() => flow.hand(true)}
       >
         <DeviceMobileIcon aria-hidden />
