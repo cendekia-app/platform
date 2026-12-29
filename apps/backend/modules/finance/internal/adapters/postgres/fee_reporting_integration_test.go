@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -189,5 +190,132 @@ func TestFeeOverdueForTheSchoolAndTheGuardian(t *testing.T) {
 		if late := i.ID == december; i.ReminderDue != late || late && i.OverdueDays != 2 || !late && i.Status != "paid" {
 			t.Errorf("%s: %s, %d days late, reminder %v", i.Occurrence, i.Status, i.OverdueDays, i.ReminderDue)
 		}
+	}
+}
+
+// Once the day is closed, bills and payments carry the next school day's date. The reports a treasurer opens that evening, or
+// during the weekend that follows, hold them and name that day (0019 AC-016).
+func TestFeeReportsAfterTheDayClosed(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	principal := a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}
+	f.repo.Desk = office{teller: f.maker.Staff, principal: principal.Staff}
+	f.repo.Week = func(context.Context, value.Date) ([]int32, error) { return []int32{1, 2, 3, 4, 5}, nil }
+	day := func(n int) *feeFixture {
+		on := f.on(n)
+		on.repo.Week = f.repo.Week
+		return on
+	}
+	december := f.bill(t).InvoiceIDs[0]
+	scope, _ := tenancy.From(f.ctx)
+	lock := func(on string) {
+		t.Helper()
+		if _, e := f.owner.Exec(t.Context(), `INSERT INTO finance.ledger_period(unit_id,locked_through) VALUES($1,$2::date) ON CONFLICT(unit_id) DO UPDATE SET locked_through=EXCLUDED.locked_through`, scope.Unit, on); e != nil {
+			t.Fatal(e)
+		}
+	}
+	pay := func(on *feeFixture, received string, invoice value.ID, n value.Rupiah) {
+		t.Helper()
+		in := cashPayment(invoice, n)
+		in.ReceivedOn = received
+		on.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, nil)
+	}
+	c := f.checker
+	c.Read = true
+	aging := func(on *feeFixture, asOf string) (out a.FeeAging) {
+		t.Helper()
+		on.call(t, c, "getFeeAging", value.ID{}, 0, a.FeeAgingQuery{AsOf: asOf}, &out, nil)
+		return out
+	}
+	month := func(on *feeFixture, m string) (out a.FeeMonthlySummary) {
+		t.Helper()
+		on.call(t, c, "getFeeMonthlySummary", value.ID{}, 0, a.FeeMonthlySummaryQuery{Month: m}, &out, nil)
+		return out
+	}
+	friday := day(11)
+	lock("2026-12-11")
+	if got := aging(friday, ""); got.AsOf != "2026-12-11" || got.Total != 150_003 {
+		t.Fatalf("nothing is recorded after the closed day: as of %s, %d", got.AsOf, got.Total)
+	}
+	november := friday.novemberBill(t, f.student)
+	for _, now := range []*feeFixture{friday, day(12), day(13), day(14)} {
+		got, sum := aging(now, ""), month(now, "2026-12")
+		if got.AsOf != "2026-12-14" || got.Total != 300_006 || got.CurrentBills.InvoiceCount != 2 {
+			t.Fatalf("arrears as of %s: %d in %d bills", got.AsOf, got.Total, got.CurrentBills.InvoiceCount)
+		}
+		if sum.ThroughOn != "2026-12-14" || sum.NewBillsNet != 300_006 || sum.ClosingReceivable != 300_006 || sum.Reconciliation != "matched" {
+			t.Fatalf("month through %s: %+v", sum.ThroughOn, sum)
+		}
+	}
+	if left := month(friday, "2026-12").UnclosedSchoolDays; slices.Contains(left, "2026-12-14") {
+		t.Fatalf("a day that has not come is called open: %v", left)
+	}
+	// The closed day itself still reads as it was closed, and nobody reads further than the books go.
+	if got := aging(friday, "2026-12-11"); got.Total != 150_003 {
+		t.Fatalf("the closed day changed to %d", got.Total)
+	}
+	friday.call(t, c, "getFeeAging", value.ID{}, 0, a.FeeAgingQuery{AsOf: "2026-12-15"}, nil, a.FeeInvalid)
+
+	// Cash another desk took for the next day stays hidden until somebody else counts it, through every way in.
+	pay(friday, "2026-12-11", november, 50_000)
+	for _, now := range []*feeFixture{friday, day(12)} {
+		for _, asOf := range []string{"", "2026-12-14"} {
+			now.call(t, c, "getFeeAging", value.ID{}, 0, a.FeeAgingQuery{AsOf: asOf}, nil, countPending)
+		}
+		now.call(t, c, "getFeeMonthlySummary", value.ID{}, 0, a.FeeMonthlySummaryQuery{Month: "2026-12"}, nil, countPending)
+		for _, monthly := range []bool{false, true} {
+			source := a.FeeExport{Monthly: monthly, Fees: &a.FeeAccess{Store: now.repo, Access: reportReader{staff: c.Staff}, Entitlement: &reminderEntitlement{}}}
+			err := source.Rows(tenancy.WithSubject(f.ctx, c.Subject.String()), map[string]string{"month": "2026-12"}, func([]any) error { t.Fatal("export wrote a row"); return nil })
+			if !errors.Is(err, countPending) {
+				t.Fatal(err)
+			}
+		}
+	}
+	if got := aging(friday, "2026-12-11"); got.Total != 150_003 {
+		t.Fatalf("the closed day shows %d while cash waits for its count", got.Total)
+	}
+	var h a.FeeHandover
+	friday.call(t, f.maker, "submitFeeHandover", value.ID{}, 0, a.FeeHandoverCreate{Stream: "fees"}, &h, nil)
+	friday.call(t, f.checker, "countFeeHandover", h.ID, 1, a.FeeHandoverCount{CountedAmount: 50_000}, nil, nil)
+	if got := aging(friday, ""); got.Total != 250_006 {
+		t.Fatalf("after the count %d is unpaid", got.Total)
+	}
+	rows := 0
+	source := a.FeeExport{Fees: &a.FeeAccess{Store: friday.repo, Access: reportReader{staff: c.Staff}, Entitlement: &reminderEntitlement{}}}
+	if err := source.Rows(tenancy.WithSubject(f.ctx, c.Subject.String()), nil, func(row []any) error {
+		rows++
+		if row[0] != "2026-12-14" {
+			t.Errorf("the export names %v", row[0])
+		}
+		return nil
+	}); err != nil || rows != 15 {
+		t.Fatalf("exported %d rows: %v", rows, err)
+	}
+
+	// A bill due on the day it is closed is not late that evening, though the books already reach the next day.
+	tuesday := day(15)
+	lock("2026-12-15")
+	pay(tuesday, "2026-12-15", december, 1_000)
+	tuesday.call(t, f.maker, "submitFeeHandover", value.ID{}, 0, a.FeeHandoverCreate{Stream: "fees"}, &h, nil)
+	tuesday.call(t, f.checker, "countFeeHandover", h.ID, 1, a.FeeHandoverCount{CountedAmount: 1_000}, nil, nil)
+	for now, late := range map[int]int32{15: 0, 16: 2} {
+		got := aging(day(now), "")
+		if got.AsOf != "2026-12-16" || got.Total != 249_006 || got.Buckets[1].InvoiceCount != late {
+			t.Fatalf("on the %dth, as of %s: %d unpaid, %d bills late", now, got.AsOf, got.Total, got.Buckets[1].InvoiceCount)
+		}
+	}
+
+	// Closed on the last day of a month, the next month is already open to read.
+	last := day(31)
+	lock("2026-12-31")
+	last.call(t, c, "getFeeMonthlySummary", value.ID{}, 0, a.FeeMonthlySummaryQuery{Month: "2027-01"}, nil, a.FeeInvalid)
+	pay(last, "2026-12-31", december, 2_000)
+	last.call(t, f.maker, "submitFeeHandover", value.ID{}, 0, a.FeeHandoverCreate{Stream: "fees"}, &h, nil)
+	last.call(t, f.checker, "countFeeHandover", h.ID, 1, a.FeeHandoverCount{CountedAmount: 2_000}, nil, nil)
+	if got := month(last, "2026-12"); got.ThroughOn != "2026-12-31" || got.ClosingReceivable != 249_006 {
+		t.Fatalf("December through %s closes at %d", got.ThroughOn, got.ClosingReceivable)
+	}
+	if got := month(last, "2027-01"); got.ThroughOn != "2027-01-01" || got.CollectionsTotal != 2_000 || got.Reconciliation != "matched" {
+		t.Fatalf("January through %s: %+v", got.ThroughOn, got)
 	}
 }

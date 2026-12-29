@@ -13,7 +13,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 
-import { monthly } from "../hooks/fees-api";
+import { aging, monthly } from "../hooks/fees-api";
 import { dayText, monthsBetween, monthText } from "../model/periods";
 import { channels, kinds } from "../model/words";
 import { Reconciliation } from "./reconciliation";
@@ -34,7 +34,17 @@ export function SummaryPanel({ unit }: { unit: string }) {
     queryFn: () => monthly(unit, month),
     gcTime: 0,
   });
-  const months = monthsBetween(`${Number(now.slice(0, 4)) - 1}${now.slice(4)}`, now).toReversed();
+  // Closing the last day of a month moves new bills to the next one, so the list reaches as far as the books do.
+  const through = useQuery({
+    queryKey: ["fees", unit, "aging"],
+    queryFn: () => aging(unit),
+    select: ({ asOf }) => asOf,
+    gcTime: 0,
+  });
+  const months = monthsBetween(
+    `${Number(now.slice(0, 4)) - 1}${now.slice(4)}`,
+    through.data ?? now,
+  ).toReversed();
   return (
     <>
       <Select

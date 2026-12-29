@@ -64,6 +64,9 @@ function usePermission(unit: string, today: string) {
   const current = guardians.data ?? [];
   return { ask, student, choose, classes, group, pupils, selected, guardians, current };
 }
+const nameOf = (people: { id: string; name: string }[], id: string) =>
+  people.find((p) => p.id === id)?.name;
+
 export function Permit({
   unit,
   head,
@@ -137,6 +140,7 @@ export function Permit({
         {
           key: "guardian",
           label: m.evs_check(),
+          loading: guardians.isLoading,
           missing: () => (current.length ? undefined : m.evs_no_guardian()),
           fields: (errors, changed) => (
             <>
@@ -175,10 +179,7 @@ export function Permit({
       ]}
       review={(form) => [
         { label: m.evs_pupil(), value: selected?.studentName },
-        {
-          label: m.evs_guardian(),
-          value: current.find((p) => p.id === formText(form, "guardianId"))?.name,
-        },
+        { label: m.evs_guardian(), value: nameOf(current, formText(form, "guardianId")) },
         { label: m.evs_slip(), value: formText(form, "slip") },
       ]}
     />

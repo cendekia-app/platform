@@ -119,7 +119,8 @@ marks with `event.Poison` is dead-lettered at once; any other error only after `
 an hour of failing, so an outage never dead-letters events. A dead letter keeps the handler, event ID, name, unit and
 error class, never the payload, and is logged at error level. Once an event has a dead letter, the other handlers
 still get it, but the order in which one handler sees its events is no longer guaranteed. A dead letter is replayed by
-hand ([runbook](../runbooks/replay-a-dead-lettered-event.md)).
+hand ([runbook](../runbooks/replay-a-dead-lettered-event.md)). An outbox that cannot be
+read does not hold up the other modules: the pass goes on and reports the error at its end.
 
 ```mermaid
 flowchart LR

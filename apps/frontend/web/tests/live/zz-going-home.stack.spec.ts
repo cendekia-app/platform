@@ -88,9 +88,12 @@ for (const { width, group, guardian: role, mother } of journeys) {
     await office.goto(`/boarding/leave?unit=${unit}`);
     await button(office, "Buat libur bersama").click();
     await dialog(office).getByLabel("Nama libur").fill(holiday);
-    for (const box of await dialog(office).getByRole("checkbox", { checked: true }).all())
-      if (!(await box.locator("xpath=..").innerText()).includes(house)) await box.click();
+    await expect(dialog(office).getByRole("checkbox", { name: house })).toBeVisible();
+    // All boxes, so a position still means the same box after another one is unticked.
+    for (const box of await dialog(office).getByRole("checkbox").all())
+      await box.setChecked((await box.locator("xpath=..").innerText()).includes(house));
     await expect(dialog(office).getByRole("checkbox", { name: house })).toBeChecked();
+    await expect(dialog(office).getByRole("checkbox", { checked: true })).toHaveCount(1);
     await pickDay(office, "Tanggal pulang", day.format(new Date()));
     await pickDay(office, "Tanggal kembali", day.format(Date.now() + 14 * 86_400_000));
     await dialog(office).getByLabel("Pesan untuk wali").fill("Jemput di gerbang timur.");
@@ -103,8 +106,16 @@ for (const { width, group, guardian: role, mother } of journeys) {
     // The guardian says who comes.
     const { page: guardian, link } = await openMail(browser, role, `${role}@example.test`, width);
     await guardian.goto(link);
-    await guardian.getByLabel("PIN 6 angka dari loket sekolah").fill(guardianPin);
-    await guardian.getByRole("button", { name: "Buka data anak" }).click();
+    const pin = guardian.getByLabel("PIN 6 angka dari loket sekolah");
+    const used = guardian.getByText("Minta undangan baru ke sekolah.");
+    await expect(pin.or(used)).toBeVisible({ timeout: 15_000 });
+    if (await used.isVisible()) {
+      // The link works once, and the boarding journey let this guardian in with it.
+      await guardian.goto("/my-children");
+    } else {
+      await pin.fill(guardianPin);
+      await guardian.getByRole("button", { name: "Buka data anak" }).click();
+    }
     const card = guardian.getByRole("region", { name: "Libur bersama" });
     await expect(card).toContainText("Jemput di gerbang timur.", { timeout: 20_000 });
     await expect(card).toContainText("Penjemput belum diisi");

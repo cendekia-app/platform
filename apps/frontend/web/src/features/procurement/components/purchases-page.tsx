@@ -461,7 +461,10 @@ function Register({ unit, can, data }: { data: PurchaseRegister } & Props) {
           row={row}
           can={can}
           staff={data.staffId}
-          open={open}
+          open={(which) => {
+            show(row); // the form acts on the request its person read
+            open(which);
+          }}
           close={() => show(undefined)}
         />
       )}

@@ -261,6 +261,24 @@ func TestRelayDeadLettersPoison(t *testing.T) {
 	}
 }
 
+// TestRelayGoesOnPastABrokenOutbox proves that an outbox the relay cannot read is reported and keeps no other module's
+// events from being delivered in the same pass.
+func TestRelayGoesOnPastABrokenOutbox(t *testing.T) {
+	t.Parallel()
+	r := newRelayEnv(t, 0)
+	id := r.add(t, `{"schema_version":1}`)
+	r.relay.Schemas = []string{"broken", finance.Name, "missing"}
+	n, err := r.relay.RunOnce(t.Context())
+	if n != 1 || !r.published(t, id) {
+		t.Errorf("finished %d events past a broken outbox, want 1", n)
+	}
+	for _, schema := range []string{"broken", "missing"} {
+		if err == nil || !strings.Contains(err.Error(), "relay "+schema) {
+			t.Errorf("the pass does not report %s: %v", schema, err)
+		}
+	}
+}
+
 // TestRelayRetriesTransientErrors proves a transient failure keeps retrying, in order, and is dead-lettered only
 // after MaxAttempts failures, when the next event goes on.
 func TestRelayRetriesTransientErrors(t *testing.T) {

@@ -45,6 +45,7 @@ export function PlaceSheet({
     {
       key: "partner",
       label: m.voc_step_partner(),
+      loading: partners.isPending,
       missing: () => (open.length === 0 ? m.voc_partner_first() : undefined),
       fields: (errors, changed) => (
         <>

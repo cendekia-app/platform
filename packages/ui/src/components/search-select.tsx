@@ -44,6 +44,7 @@ export function SearchSelect({
   "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [own, setOwn] = useState(defaultValue);
   const value = controlled ?? own;
   const trigger = useRef<HTMLButtonElement>(null);
@@ -55,7 +56,14 @@ export function SearchSelect({
     setOpen(false);
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        // The list outlives its closing animation, so opening it again at once would keep the last search.
+        if (next) setSearch("");
+        setOpen(next);
+      }}
+    >
       <div className={cn("relative w-full", className)}>
         <PopoverTrigger asChild>
           <button
@@ -92,7 +100,7 @@ export function SearchSelect({
         className="w-(--radix-popover-trigger-width) min-w-64 overflow-hidden p-0"
       >
         <Command>
-          <CommandInput placeholder={m.toolbar_search()} />
+          <CommandInput placeholder={m.toolbar_search()} value={search} onValueChange={setSearch} />
           <CommandList className="max-h-64">
             <CommandEmpty>{m.search_select_none()}</CommandEmpty>
             <CommandGroup>

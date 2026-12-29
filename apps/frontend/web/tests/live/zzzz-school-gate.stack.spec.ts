@@ -64,9 +64,10 @@ async function calendar(browser: Browser, office: Page, unit: string, width: num
   await principal.context().close();
 }
 
+// Pupils who stay: the payout journey pays out the fourth and fifth of 4A as leavers.
 for (const { width, index, role } of [
   { width: 360, index: 2, role: "gate_guardian" },
-  { width: 1280, index: 3, role: "gate_second_guardian" },
+  { width: 1280, index: 0, role: "gate_second_guardian" },
 ] as const) {
   test("school gate arrival at " + width + " px", async ({ browser }) => {
     test.setTimeout(360000);
@@ -194,7 +195,8 @@ for (const { width, index, role } of [
     await expect(kiosk.getByText(/^Tercatat /)).toBeVisible();
     await expect(kiosk.getByText(/^Tercatat /)).toHaveCount(0);
     await office.reload();
-    await expect(office.getByText("Terhubung", { exact: true })).toBeVisible();
+    const row = office.getByRole("listitem").filter({ hasText: label });
+    await expect(row.getByText("Terhubung", { exact: true })).toBeVisible();
     await shots(office, width, "desk");
     const principal = await asRole(browser, "principal", { width });
     await principal.goto("/attendance/students?unit=" + unit);
@@ -226,7 +228,14 @@ for (const { width, index, role } of [
     await open();
     const consent = office.getByRole("link", { name: "Catat persetujuan" });
     const invite = button(office, "Undang wali");
-    await expect(consent.or(invite)).toBeVisible();
+    const end = button(office, "Akhiri akses");
+    await expect(consent.or(invite).or(end)).toBeVisible();
+    if (await end.isVisible()) {
+      // Another journey let this guardian in; this one starts from the invitation.
+      await end.click();
+      await office.getByRole("dialog").getByRole("button", { name: "Akhiri akses" }).click();
+      await expect(consent.or(invite)).toBeVisible();
+    }
     if (await consent.isVisible()) {
       await consent.click();
       await recordConsent(office, child.name, "Melihat data anak di portal wali");
@@ -247,7 +256,6 @@ for (const { width, index, role } of [
     await guardian.context().close();
 
     await office.goto(desk);
-    const row = office.getByRole("listitem").filter({ hasText: label });
     await row.getByRole("button", { name: "Putuskan akses" }).click();
     await expect(office.getByRole("alertdialog")).toBeVisible();
     await shots(office, width, "revoke");

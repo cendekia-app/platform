@@ -18,6 +18,7 @@ import { CheckIcon, PaperPlaneTiltIcon, XIcon } from "@phosphor-icons/react";
 import { type Ref, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { problemCode } from "~/api/errors";
 import { Facts } from "~/components/display/fact-list";
 import { useCashWrite } from "~/hooks/use-cash-write";
 import { momentText } from "~/lib/day-text";
@@ -176,6 +177,9 @@ function useRefundWrite(unit: string, onSaved: () => void) {
   return { write, stale, refresh };
 }
 
+const refusal = (error: unknown) =>
+  problemCode(error) === "fee-count-pending" ? m.fee_count_wait() : m.fee_online_refund_changed();
+
 export function RefundForm({ unit, payment, request, onClose, onSaved }: Props & Review) {
   const [amount, setAmount] = useState(payment?.available ?? 0);
   const [reason, setReason] = useState<CollectionRefundCreate["reason"]>(
@@ -265,7 +269,7 @@ export function RefundForm({ unit, payment, request, onClose, onSaved }: Props &
           </fieldset>
           {stale ? (
             <p role="alert" className="text-sm text-destructive-ink">
-              {m.fee_online_refund_changed()}
+              {refusal(write.error)}
             </p>
           ) : (
             <PaymentWriteState online={online} write={write} />

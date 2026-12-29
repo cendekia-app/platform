@@ -135,6 +135,7 @@ export function Permit({
         {
           key: "guardian",
           label: m.sec_check(),
+          loading: guardians.isLoading,
           missing: () => (current.length ? undefined : m.sec_no_guardian()),
           fields: (errors, changed) => (
             <>
