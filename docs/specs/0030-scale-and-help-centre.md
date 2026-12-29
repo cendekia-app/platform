@@ -7,12 +7,11 @@ Release: v0.5.0
 Epics: EP-37, EP-23
 Modules: billing (support tickets), access, notify, apps/frontend/web, apps/frontend/admin, apps/frontend/site (status page)
 Depends on: 0002 (support tickets and their hours), 0005 (permissions and support grants), 0006 (flags), 0009 (audit and privacy), 0015 (notices)
-Updated: 2026-12-26
+Updated: 2026-12-29
 
 ## Objective
 
-Somebody at school who is stuck finds the steps for the page they are on, in the words they see on the screen. When that is not
-enough, they ask Cendekia without leaving the app and read the answer there. When the service has a problem, they can see that it
+Somebody at school who is stuck gets to the guide for the page they are on in one press. When that is not enough, they ask Cendekia without leaving the app and read the answer there. When the service has a problem, they can see that it
 is known, even while the app itself is down. All of it keeps working in a school with 1,000 pupils.
 
 ## Evidence and assumptions
@@ -32,11 +31,17 @@ is known, even while the app itself is down. All of it keeps working in a school
 
 What changed from the first draft (2026-12-05): it planned a second ticket system in `notify` beside the one of `billing`, twelve
 operations, an API for guides with cursors and roles, and encryption with replay tables. One team reads one queue, so questions
-from the app join the tickets of 0002. Guides hold nothing secret and nothing of a school, so they ship with the app.
+from the app join the tickets of 0002.
+
+Changed on 2026-12-29: guides are not written into the app. They live only at [docs.cendekia.app](https://docs.cendekia.app), which is
+already public and has a guide for the savings pages, the master data and every role but the subject teacher. One source means
+a guide is corrected once and a colleague can be sent its address. The app links to the guide that fits, so it has no guide texts, no
+list of guides and no search.
 
 ## Non-Goals
 
-- Live chat, files with a question, a phone line, an editor for guides, guides for guardians and pupils (they ask their school).
+- Live chat, files with a question, a phone line, guide texts, a list or a search of guides in the app, guides for guardians and pupils
+  (they ask their school).
 - Cendekia reading a school's data because of a question: that stays a support grant (0005), given by the school.
 - A second person of the school reading somebody else's questions.
 
@@ -44,12 +49,14 @@ from the app join the tickets of 0002. Guides hold nothing secret and nothing of
 
 ### Guides
 
-- FR-001: **Pusat Bantuan** opens from the menu of the signed-in person, on every page. The guides of the page they came from are on
-  top, then all guides by system.
-- FR-002: A guide belongs to a page. A person sees it when their menu holds that page, so role, module and flag decide it once.
-- FR-003: A guide has what to prepare, numbered steps, what the person sees when it worked, and what to do when it did not. Names of
-  buttons and pages come from the same texts as the screens, so they cannot differ.
-- FR-004: Searching finds guides by title, by steps and by the everyday words for the task.
+- FR-001: **Pusat Bantuan** opens from the menu of the signed-in person, on every page of a school. First of all it has one link: the guide of
+  the page they came from.
+- FR-002: A page without its own guide links to the guide of the person's role, and a role without one to the start of the docs site. A link
+  never promises a guide that does not exist.
+- FR-003: The link opens a new tab and says so, because the person may be in the middle of something. Its address and its referrer say nothing
+  about the person, the school, the unit or a record.
+- FR-004: The app keeps one list of the docs pages it links to and one map from its pages to them. The address of the docs site is
+  one constant.
 
 ### Questions
 
@@ -87,17 +94,21 @@ from the app join the tickets of 0002. Guides hold nothing secret and nothing of
 - NFR-001: At normal load, 95 of 100 requests answer within 500 ms for ordinary reads and 1 s for recording money; a unit report within 1.5 s;
   a foundation of 20 units within 3 s.
 - NFR-002: A list of 200 rows takes at most 8 database statements, whatever the number of rows.
-- NFR-003: Guides load when Pusat Bantuan opens and not before. That page stays under 80 KiB compressed beyond the app's frame.
+- NFR-003: Pusat Bantuan loads when it opens and not before, and stays under 80 KiB compressed beyond the app's frame. The app itself
+  requests nothing from the docs site.
 - NFR-004: WCAG 2.2 AA, from 320 px.
 
 ## User Experience
 
-- **Pusat Bantuan** has a search field, the guides of the page the person came from, all guides by system, and beside them the own
-  questions with the button "Tulis pertanyaan". A guide opens on its own address, so a colleague can be sent there.
+- **Pusat Bantuan** has the link to the guide on top, then the person's own questions with the button "Tulis pertanyaan", and the way back to the
+  page they came from.
 - **Tulis pertanyaan** is a centred modal: subject, text, and the page it is about. Under the text: "Jangan tulis nama murid, NISN,
-  nomor HP, atau PIN. Pertanyaan ini tidak memberi Cendekia akses ke data sekolah."
+  nomor HP, atau PIN. Pertanyaan ini tidak memberi Cendekia akses ke data sekolah." Closing it keeps the text. When the answer of the server is
+  lost, the text cannot change until the app has asked what happened to it, so no question is sent twice.
 - **A question** is a conversation, oldest message first, with the field for the next message at the bottom.
-- The console shows a question from the app like any ticket, with the conversation in place of the button "Catat tanggapan".
+  Above it stands who answers next and in which hours.
+- The console shows a question from the app like any ticket, with the conversation and a reply field in place of the button
+  "Catat balasan". Solving it asks for the last message and shows the newest message of the school beside it.
 
 ## Contract
 
@@ -145,9 +156,9 @@ of its data (0050).
 
 ## Acceptance Criteria
 
-- AC-001 (FR-001 to FR-004): from Setoran Kelas a homeroom teacher finds the guide for that page on top; a treasurer's list holds no guide of a
-  page they cannot open; "nabung" finds the guide for class deposits.
-- AC-002 (FR-003): every guide points at a page that exists; its buttons are the app's own texts.
+- AC-001 (FR-001 to FR-003): from Setoran Kelas a homeroom teacher reaches the guide for class deposits; a page without a guide leads to the
+  guide of the role.
+- AC-002 (FR-004): every mapped page exists in the app and every docs path is on the one checked list. No test calls the docs site.
 - AC-003 (FR-010, FR-011): a question becomes a ticket in the console with unit, role and page; its author reads it back.
 - AC-004 (FR-012, FR-013): Cendekia answers, the ticket counts as answered with its waiting time; the author answers on a solved one and it is
   open again.
@@ -156,11 +167,11 @@ of its data (0050).
   row of another account.
 - AC-007 (FR-015, BR-001, BR-003): a phone number is refused; the sixth open question is refused; with the flag off nothing can be sent.
 - AC-008 (FR-020): the built page shows the state in words, holds no script and says when it was last updated.
-- AC-009: a homeroom teacher at 360 px and a treasurer at 1280 px find a guide, ask, and read the answer on the live stack.
+- AC-009: a homeroom teacher at 360 px and a treasurer at 1280 px reach a guide, ask, and read the answer on the live stack.
 
 ## Rollout
 
-Flags `billing.help_guides` and `billing.support_questions`, both off. The second needs people who answer during the hours of 0002. The
+Flags `billing.help_guides` (the links to the docs site) and `billing.support_questions`, both off. Each works without the other. The second needs people who answer during the hours of 0002. The
 status page needs a host apart from the app, which is infrastructure: [runbook](../runbooks/status-page.md).
 
 ## Open Questions

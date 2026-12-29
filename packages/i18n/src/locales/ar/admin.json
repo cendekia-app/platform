@@ -162,5 +162,18 @@
   "policy_status_superseded": "مستبدل",
   "policy_since_default": "لم تغير قط",
   "policy_upcoming": "لاحقا {value} من {date}",
-  "policy_pick_unit": "اختر مدرسة واحدة من أعلى الصفحة لعرض قواعدها."
+  "policy_pick_unit": "اختر مدرسة واحدة من أعلى الصفحة لعرض قواعدها.",
+  "console_question_talk": "المحادثة",
+  "console_question_page": "الصفحة",
+  "console_question_school": "المدرسة",
+  "console_question_reply": "الرد",
+  "console_question_reply_hint": "يقرأ السائل هذا الرد في التطبيق. لا تكتب أرقام NISN أو NIK أو الهواتف أو البريد.",
+  "console_question_send": "إرسال الرد",
+  "console_question_check": "التحقق من الإرسال",
+  "console_question_unsure": "ليس مؤكداً أن الرد أُرسل لأن رد الخادم لم يصل. اضغط التحقق من الإرسال. لن يُرسل مرتين.",
+  "console_question_empty": "اكتب رداً أولاً.",
+  "console_question_last": "الرسالة الأخيرة",
+  "console_question_last_hint": "من 5 إلى 500 حرف. يقرأ السائل هذه الرسالة ثم يُغلق السؤال.",
+  "console_question_newest": "أحدث رسالة من المدرسة",
+  "console_question_newer": "كتب السائل للتو. اقرأ أحدث رسالة ثم أغلق السؤال إن تمت الإجابة."
 }

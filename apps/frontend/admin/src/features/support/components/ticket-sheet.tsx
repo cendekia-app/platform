@@ -1,4 +1,5 @@
 import {
+  getSupportTicket,
   reopenSupportTicket,
   resolveSupportTicket,
   respondSupportTicket,
@@ -13,6 +14,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
 import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ConfirmAction } from "~/components/confirm-action";
@@ -20,16 +22,34 @@ import { DetailSheet, Section } from "~/components/detail-sheet";
 import { FormDialog, text } from "~/components/form-dialog";
 import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField } from "~/components/record-fields";
-import { matchOptions } from "~/lib/console-api";
+import { matchOptions, ok, readOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
 import { reporterRoles, ticketCategories, ticketChannels, ticketStates } from "~/lib/words";
+
+import { QuestionTalk } from "./question-talk";
+import { SolveQuestion } from "./solve-question";
 
 type Step = "edit" | "respond" | "resolve" | "reopen";
 
 const at = (value?: string) => (value ? formatDateTime(new Date(value)) : m.console_not_yet());
 
 /** A ticket from the first message to its solution, with the next step as the main button. */
-export function TicketSheet({ ticket, onClose }: { ticket: SupportTicket; onClose: () => void }) {
+export function TicketSheet({
+  ticket: listed,
+  onClose,
+}: {
+  ticket: SupportTicket;
+  onClose: () => void;
+}) {
+  // Read on its own, so it stays right when the list is filtered by a state it has left.
+  const { data: ticket } = useQuery({
+    queryKey: ["tickets", "one", listed.id],
+    queryFn: () => ok(getSupportTicket(listed.id, readOptions)),
+    initialData: listed,
+    staleTime: 0,
+    refetchInterval: listed.channel === "app" ? 30_000 : false,
+  });
+  const asked = ticket.channel === "app";
   const [step, setStep] = useState<Step>();
   const { nameOf } = useDirectory();
   const close = () => setStep(undefined);
@@ -48,7 +68,7 @@ export function TicketSheet({ ticket, onClose }: { ticket: SupportTicket; onClos
             <Button variant="ghost" onClick={() => setStep("edit")}>
               {m.console_edit()}
             </Button>
-            {ticket.status === "open" && (
+            {ticket.status === "open" && !asked && (
               <Button onClick={() => setStep("respond")}>{m.console_ticket_respond()}</Button>
             )}
             <Button variant="primary" onClick={() => setStep("resolve")}>
@@ -67,6 +87,7 @@ export function TicketSheet({ ticket, onClose }: { ticket: SupportTicket; onClos
           { label: m.console_foundation(), value: nameOf(ticket.foundationId) },
           ...(ticket.unitId ? [{ label: m.console_unit(), value: nameOf(ticket.unitId) }] : []),
           { label: m.console_ticket_channel(), value: ticketChannels[ticket.channel]() },
+          ...(ticket.page ? [{ label: m.console_question_page(), value: ticket.page }] : []),
           { label: m.console_ticket_reporter(), value: reporterRoles[ticket.reporterRole]() },
           { label: m.console_ticket_received(), value: at(ticket.receivedAt) },
           { label: m.console_ticket_responded_at(), value: at(ticket.respondedAt) },
@@ -81,9 +102,15 @@ export function TicketSheet({ ticket, onClose }: { ticket: SupportTicket; onClos
           { label: m.console_ticket_resolved_at(), value: at(ticket.resolvedAt) },
         ]}
       />
+      {asked && <QuestionTalk ticket={ticket} />}
       {step === "edit" && <EditTicket ticket={ticket} onClose={close} />}
       {step === "respond" && <RespondTicket ticket={ticket} onClose={close} />}
-      {step === "resolve" && <ResolveTicket ticket={ticket} onClose={close} />}
+      {step === "resolve" &&
+        (asked ? (
+          <SolveQuestion ticket={ticket} onClose={close} />
+        ) : (
+          <ResolveTicket ticket={ticket} onClose={close} />
+        ))}
       {step === "reopen" && (
         <ConfirmAction
           title={m.console_ticket_reopen_title()}
