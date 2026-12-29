@@ -24,6 +24,7 @@ it("exports every page of the selected school's reconciliation history", async (
     issueCount: 0,
     issues: [],
   };
+  const issue = { kind: "bank", reference: crypto.randomUUID(), wanted: check.bank };
   const earlier = {
     ...check,
     id: crypto.randomUUID(),
@@ -32,7 +33,7 @@ it("exports every page of the selected school's reconciliation history", async (
     status: "review",
     bank: 0,
     issueCount: 1,
-    issues: [{ kind: "bank", reference: crypto.randomUUID(), wanted: check.bank }],
+    issues: [issue],
   };
   const calls: unknown[] = [];
   server.use(
@@ -79,7 +80,7 @@ it("exports every page of the selected school's reconciliation history", async (
       20000,
       0,
       1,
-      expect.stringContaining(earlier.issues[0]!.reference),
+      expect.stringContaining(issue.reference),
     ],
   ]);
 });
