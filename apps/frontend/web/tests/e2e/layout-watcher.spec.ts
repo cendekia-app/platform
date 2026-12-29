@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { watchLayout } from "../live/layout";
+import { failOnDefects, watchLayout } from "../live/layout";
 
 /** A card of 200 px with 16 px of padding. */
 const card = (inside: string) =>
@@ -41,4 +41,10 @@ test("the layout watcher accepts a card that is in order", async ({ page }) => {
   await page.goto("/layout-example");
   await expect.poll(() => found).not.toEqual([]);
   expect(found).toEqual(["edge Rusak"]);
+});
+
+test("a defect fails the journey even when its picture never arrives", () => {
+  test.fail(); // The test passes only when the defect is recorded as a failure.
+  const defect = { kind: "edge", text: "Rusak", at: "card" } as const;
+  void failOnDefects("guru")([defect], "/kelas", () => new Promise(() => {}));
 });
