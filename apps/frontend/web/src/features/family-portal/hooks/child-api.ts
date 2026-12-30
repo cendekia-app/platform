@@ -277,8 +277,8 @@ export const childCoopQuery = (child: string) =>
       }),
   });
 
-export const placeCoopOrder = (child: string, items: ChildOrderItem[]) =>
-  orderForChild({ items }, about(child));
+export const placeCoopOrder = (child: string, items: ChildOrderItem[], idempotencyKey: string) =>
+  orderForChild({ items }, { headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey } });
 export const cancelCoopOrder = (child: string, order: string) =>
   cancelChildOrder(order, about(child));
 

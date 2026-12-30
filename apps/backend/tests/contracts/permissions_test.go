@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -47,6 +49,27 @@ func TestEveryOperationDeclaresAPermission(t *testing.T) {
 	routes, cat := allModules(t)
 	if _, err := handlerWith(routes, authz.Func(func(context.Context, string) error { return nil }), cat); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestContractsStateWhoMayCall reads the documents callers get: each operation tells its permission and its scope there too.
+func TestContractsStateWhoMayCall(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob("../../modules/*/openapi.yaml")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no documents: %v", err)
+	}
+	for _, file := range files {
+		doc, err := os.ReadFile(file) //nolint:gosec // the generated documents of this repository
+		if err != nil {
+			t.Fatal(err)
+		}
+		operations := strings.Count(string(doc), "\n      operationId: ")
+		for _, key := range []string{"x-permission", "x-scope"} {
+			if n := strings.Count(string(doc), "\n      "+key+": "); n != operations {
+				t.Errorf("%s: %d of %d operations state %s", file, n, operations, key)
+			}
+		}
 	}
 }
 

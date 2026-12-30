@@ -73,6 +73,7 @@ func (h *Savings) registerDeposits(api huma.API) {
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusUnprocessableEntity, nethttp.StatusNotImplemented},
 		Metadata:      map[string]any{"permission": "finance.deposit.create"},
+		Extensions:    map[string]any{"x-permission": "finance.deposit.create", "x-scope": "unit"},
 	}, h.deposit)
 }
 
