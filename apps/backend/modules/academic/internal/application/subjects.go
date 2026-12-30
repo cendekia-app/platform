@@ -61,7 +61,10 @@ type Session interface {
 	GroupSession
 }
 
-type Filter struct{ ID, Year, Class, Staff value.ID }
+type Filter struct {
+	ID, Year, Class, Staff value.ID
+	IncludeInactive        bool
+}
 
 type Store interface {
 	Within(ctx context.Context, write bool, fn func(Session) error) error

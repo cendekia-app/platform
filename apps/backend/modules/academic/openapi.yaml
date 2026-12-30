@@ -141,6 +141,8 @@ components:
     CoverBlock:
       additionalProperties: false
       properties:
+        canUndo:
+          type: boolean
         free:
           items:
             $ref: "#/components/schemas/CoverTeacher"
@@ -177,6 +179,7 @@ components:
         - task
         - version
         - free
+        - canUndo
         - written
       type: object
     CoverDay:
@@ -3018,7 +3021,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List lessons and available substitutes
+      summary: Lihat jadwal dan guru pengganti yang tersedia
       tags:
         - academic
       x-permission: academic.timetable.update
@@ -3153,7 +3156,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Arrange cover for a dated lesson
+      summary: Atur pengajar untuk satu pelajaran pada tanggal tertentu
       tags:
         - academic
       x-permission: academic.timetable.update

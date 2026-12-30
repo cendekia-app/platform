@@ -114,24 +114,29 @@ func lay(ctx context.Context, tx Session, out *Journal, year value.ID, first, la
 	return nil
 }
 
+// A dated assignment survives a change of recurring teacher. Written entries keep their author.
+func journalLesson(l d.Given, changes []d.Cover) d.Given {
+	for _, c := range changes {
+		if c.Day == l.On && c.Teaching == l.Teaching && c.Group == l.Group && c.First == l.First && c.Last == l.Last && c.Status != "regular" {
+			if l.Entry == nil {
+				l.Staff = c.Teacher()
+			}
+			if l.Staff == c.Teacher() {
+				l.Task = c.Task
+			}
+			break
+		}
+	}
+	return l
+}
+
 func (out *Journal) applyCover(lessons []d.Given, changes []d.Cover) {
 	for _, l := range lessons {
-		for _, c := range changes {
-			if c.Day == l.On && c.Teaching == l.Teaching && c.Group == l.Group && c.First == l.First && c.Last == l.Last && c.Status != "regular" {
-				if l.Entry == nil {
-					l.Staff = c.Teacher()
-				}
-				if l.Staff == c.Teacher() {
-					l.Task = c.Task
-				}
-				break
-			}
-		}
+		l = journalLesson(l, changes)
 		if l.Staff != (value.ID{}) && (out.All || l.Staff == out.Staff) {
 			out.Lessons = append(out.Lessons, l)
 		}
 	}
-
 }
 
 // WriteEntry writes or corrects what the caller taught. Repeating a request changes nothing.
@@ -151,10 +156,7 @@ func (s *Service) WriteEntry(ctx context.Context, version int32, in d.Entry) (d.
 	}
 	in.Staff = staff
 	err = s.Store.Within(ctx, true, func(tx Session) error {
-		if err := teaches(ctx, tx, staff, in); err != nil {
-			return err
-		}
-		old, err := tx.Entry(ctx, in.Teaching, in.Group, in.On, in.First)
+		old, err := writableEntry(ctx, tx, in)
 		if err != nil {
 			return err
 		}
@@ -162,9 +164,6 @@ func (s *Service) WriteEntry(ctx context.Context, version int32, in d.Entry) (d.
 		in.ID, in.Version = value.NewID(), 1
 		if old != nil {
 			op = "update"
-			if old.Staff != staff {
-				return d.ErrNotFound
-			}
 			if old.Same(in) {
 				in = *old
 				return nil
@@ -184,25 +183,30 @@ func (s *Service) WriteEntry(ctx context.Context, version int32, in d.Entry) (d.
 	return in, err
 }
 
-// Lock in the same order as a cover change. A caller cannot shorten or extend a covered block.
-func teaches(ctx context.Context, tx Session, staff value.ID, in d.Entry) error {
-	rows, err := tx.Teaching(ctx, Filter{ID: in.Teaching})
+// Lock the year before the entry. Only a correction may outlive its teaching.
+func writableEntry(ctx context.Context, tx Session, in d.Entry) (*d.Entry, error) {
+	rows, err := tx.Teaching(ctx, Filter{ID: in.Teaching, IncludeInactive: true})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(rows) == 0 {
-		return d.ErrNotFound
+		return nil, d.ErrNotFound
 	}
 	year := rows[0].SchoolYear
 	if err := tx.HoldYear(ctx, year); err != nil {
-		return err
+		return nil, err
 	}
-	// The author may correct an entry whose block has since left the timetable.
 	old, err := tx.Entry(ctx, in.Teaching, in.Group, in.On, in.First)
-	if err != nil || (old != nil && old.Staff == staff && old.Last == in.Last) {
-		return err
+	if err != nil {
+		return nil, err
 	}
-	return scheduled(ctx, tx, year, staff, in)
+	if old == nil {
+		return nil, scheduled(ctx, tx, year, in.Staff, in)
+	}
+	if old.Staff != in.Staff || old.Last != in.Last {
+		return nil, d.ErrNotFound
+	}
+	return old, nil
 }
 
 // scheduled refuses a block the caller does not hold that day, also a shortened or extended one.
@@ -215,8 +219,12 @@ func scheduled(ctx context.Context, tx Session, year, staff value.ID, in d.Entry
 	if err != nil {
 		return err
 	}
-	for _, c := range d.DayBlocks(d.Blocks(lessons), changes, in.On) {
-		if c.Teaching == in.Teaching && c.Group == in.Group && c.First == in.First && c.Last == in.Last && c.Teacher() == staff {
+	for _, b := range d.Blocks(lessons) {
+		if b.Weekday != d.Weekday(in.On) || b.Teaching != in.Teaching || b.Group != in.Group || b.First != in.First || b.Last != in.Last {
+			continue
+		}
+		lesson := d.Given{On: in.On, Teaching: b.Teaching, Group: b.Group, First: b.First, Last: b.Last, Staff: b.Staff}
+		if journalLesson(lesson, changes).Staff == staff {
 			return nil
 		}
 	}

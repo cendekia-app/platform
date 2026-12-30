@@ -201,6 +201,19 @@ export function tilesOf(timetable: Timetable, cells: Cells, lessons: LessonPost[
 const roomAt = (lessons: LessonPost[], key: string, at: string) =>
   lessons.find((l) => keyOf(l) === key && slot(l.weekday, l.hour) === at)?.room;
 
+export function assignRooms(
+  lessons: LessonPost[],
+  row: ClassTimetable,
+  rooms: Record<string, string>,
+) {
+  return lessons.map((lesson) => {
+    const at = slot(lesson.weekday, lesson.hour);
+    const key = keyOf(lesson);
+    const room = rooms[at + "-" + key] ?? roomAt(row.lessons, key, at) ?? "";
+    return { ...lesson, room };
+  });
+}
+
 /** What a class has in each hour. */
 export function classSheet(timetable: Timetable, row: ClassTimetable): WeekSheet {
   return {

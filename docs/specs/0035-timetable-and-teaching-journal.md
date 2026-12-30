@@ -81,11 +81,13 @@ for one lesson has each group and its teacher in the same timetable, and each fa
 - FR-017: When an operator or principal marks a dated block vacant or assigns it, academic shall offer and accept
   only another teacher available throughout the block. The school can leave a task. No absence reason is collected.
 - FR-018: When assigned, only the replacement shall see the task in their own journal and write for that exact date,
-  subject, group and span. A vacancy has no writer. A written block cannot be reassigned.
+  subject, group and span, even after a later change of recurring teacher. A vacancy has no writer. A written block cannot be reassigned.
 - FR-019: When two scheduled teachers exchange duties, academic shall change both dated blocks together or neither,
   preserving groups, subjects, recurring lessons and teaching load. Until either day has passed or either journal
   exists, an operator or principal may undo the exchange from either lesson. Restore both teachers in one transaction,
-  audit both changes and allow a substitute to be assigned to either lesson.
+  audit both changes and allow a substitute to be assigned to either lesson. While undo is available it is the only
+  change allowed. Afterwards, an unwritten half from today onwards may be marked vacant or assigned a free substitute
+  without changing the finished half.
 - FR-020: When a class timetable names rooms, academic shall refuse repeated use of a trimmed, case-insensitive room
   in any hour of the year's week across all classes and groups, including later hours of a block.
 - FR-021: When pupils or guardians read this week's lessons, academic shall include the room and dated change status
@@ -112,7 +114,7 @@ for one lesson has each group and its teacher in the same timetable, and each fa
 - GET /academic/timetables/{schoolYearId}/cover/{day} (getLessonCover, academic.timetable.update) returns a
   CoverDay with dated blocks, status, task, version and available teachers.
 - PUT on the same path (saveLessonCover, same permission, If-Match) takes CoverForm with block, task and either
-  replacement, vacancy, reset or swap partner. A reset on either half of an exchange restores both. Returns CoverDay. Missing lessons return 404, stale versions 412
+  replacement, vacancy, reset or swap partner. While canUndo is true, a reset on either half restores both. Returns CoverDay. Missing lessons return 404, stale versions 412
   and invalid or conflicting assignments 422. Both operations use the timetable switch. No new event.
 - LessonPost adds optional room, JournalLesson adds task and ChildLesson adds room and change status.
   Store dated exceptions in academic.lesson_cover under forced tenant isolation. Audit writes without task text.
@@ -167,7 +169,7 @@ teachers in one school year wait for each other, so two people saving at once ca
 - AC-003 (FR-005): a teacher reads two own lessons where the principal reads three, and the office is refused.
 - AC-004 (FR-006): repeating a journal changes nothing, an old version is refused, and tomorrow and day 15 are refused.
 - AC-005 (FR-007, BR-001): Thursday is not missing when the timetable began on Friday, and the journal of a removed subject
-  is still read by its author.
+  can still be read and corrected by its author, including a substitute, within FR-006 for the same span.
 - AC-006 (UX-001 to UX-003): from bells to a journal read by the principal, at 360 px and 1280 px on the real API.
 
 - AC-007 (FR-009, FR-010, BR-002): a pupil is refused in two groups of a division, a pupil in none is listed, a teacher
@@ -187,9 +189,11 @@ teachers in one school year wait for each other, so two people saving at once ca
 
 - AC-014 (FR-017, FR-018): a teacher busy in the second hour is absent from choices and refused on save. A free
   substitute sees the task and writes only that group's block. The original teacher loses that block.
+  Change the regular teacher afterwards. Only the dated substitute sees the task and can write that past lesson.
 - AC-015 (FR-019): swap two dates and verify both journals, the following week and unchanged teaching load.
   Undo from one date, verify both original teachers and both audit entries, then assign a substitute. Refuse undo
   from either side once one journal exists or one day has passed. Neither lesson changes on refusal.
+  In either case, allow vacancy or a free substitute on the remaining unwritten date and leave the finished half intact.
 - AC-016 (FR-020): another class or simultaneous group cannot reserve the second hour of a double booking.
 - AC-017 (FR-021): a child and guardian see a change in their group without private text or another group's change.
 - AC-018 (UX-008): another unit sees no exception. Exercise the real screen and a refusal at 360 and 1280 px.

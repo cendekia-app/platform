@@ -63,15 +63,15 @@ test("cover one group for today and refuse a second room booking", async ({ brow
   await office.goto(`/curriculum/groups?${query}`);
   await button(office, "Bagi rombel").click();
   const form = dialog(office);
-  await form.getByRole("textbox", { name: "Nama pembagian" }).fill("Latihan");
-  for (const [i, name] of ["Pagi", "Siang"].entries()) {
+  await form.getByRole("textbox", { name: "Nama pembagian" }).fill("Pengayaan");
+  for (const [i, name] of ["Merah", "Biru"].entries()) {
     await form.getByRole("textbox", { name: "Nama kelompok" }).nth(i).fill(name);
     await choose(office, "Mata pelajaran", "Matematika", i);
     await choose(office, "Guru", i ? "Yuni Wali Kelas" : "Tari Guru Mapel", i);
   }
   const [student, child] = [school().students["4B"]![1]!, school().students["4B"]![2]!] as const;
-  await choose(office, `Kelompok ${student.name}`, "Pagi");
-  await choose(office, `Kelompok ${child.name}`, "Pagi");
+  await choose(office, `Kelompok ${student.name}`, "Merah");
+  await choose(office, `Kelompok ${child.name}`, "Merah");
   await form.getByRole("button", { name: "Simpan pembagian" }).click();
   await expect(form).toHaveCount(0);
   await office.goto(`/curriculum/schedule?${query}`);
@@ -80,11 +80,11 @@ test("cover one group for today and refuse a second room booking", async ({ brow
     weekday: "long",
     timeZone: "Asia/Jakarta",
   }).format(new Date());
-  for (const group of ["Pagi", "Siang"]) {
+  for (const group of ["Merah", "Biru"]) {
     await main(office)
       .getByRole("radio", { name: new RegExp(`Matematika · ${group}`) })
       .press("Space");
-    for (const hour of group === "Pagi" ? [3, 4, 6] : [3, 4, 8])
+    for (const hour of group === "Merah" ? [3, 4, 6] : [3, 4, 8])
       await main(office)
         .getByRole("button", { name: new RegExp(`^${today} jam ke-${hour},`) })
         .click();
@@ -93,15 +93,15 @@ test("cover one group for today and refuse a second room booking", async ({ brow
     main(office).getByRole("textbox", {
       name: new RegExp(`Jam ke-${hour} · Matematika · ${group}`),
     });
-  await room("Pagi", 3).fill("Lab");
-  await room("Pagi", 4).fill("Lab");
-  await room("Siang", 4).fill("Lab");
+  await room("Merah", 3).fill("Lab");
+  await room("Merah", 4).fill("Lab");
+  await room("Biru", 4).fill("Lab");
   await button(office, "Simpan jadwal").click();
   await expect(
     main(office).getByRole("radiogroup").locator("xpath=ancestor::section[1]"),
   ).toHaveJSProperty("scrollLeft", 0);
   await pictures(office, "ruang-ditolak", "Ruangan sudah dipakai pada jam tersebut");
-  await room("Siang", 4).fill("Aula");
+  await room("Biru", 4).fill("Aula");
   await button(office, "Simpan jadwal").click();
   await expect(office.getByText("Jadwal 4B disimpan")).toBeVisible();
   const board = office.waitForResponse(
@@ -118,7 +118,7 @@ test("cover one group for today and refuse a second room booking", async ({ brow
   const path = new URL((await board).url()).pathname;
   const edit = main(office)
     .getByRole("listitem")
-    .filter({ hasText: "4B · Matematika · Pagi" })
+    .filter({ hasText: "4B · Matematika · Merah" })
     .filter({ hasText: "Jam ke-3 sampai 4 · Tari Guru Mapel" })
     .getByRole("button", { name: "Atur pengajar" });
   await edit.click();
@@ -135,14 +135,14 @@ test("cover one group for today and refuse a second room booking", async ({ brow
   await pictures(office, "terisi", "Guru pengganti: Wati Wali Kelas");
   const swap = main(office)
     .getByRole("listitem")
-    .filter({ hasText: "4B · Matematika · Siang" })
+    .filter({ hasText: "4B · Matematika · Biru" })
     .filter({ hasText: "Jam ke-8 · Yuni Wali Kelas" });
   await swap.getByRole("button", { name: "Atur pengajar" }).click();
   await choose(office, "Perubahan", "Tukar jam mengajar");
   await form.getByRole("button", { name: "Simpan perubahan" }).click();
   await expect(form.getByRole("alert")).toHaveText("Pilih pelajaran kedua");
   await pictures(office, "tukar-ditolak", "Perubahan");
-  await choose(office, "Pelajaran kedua", "Jam ke-6 · 4B · Matematika · Pagi · Tari Guru Mapel");
+  await choose(office, "Pelajaran kedua", "Jam ke-6 · 4B · Matematika · Merah · Tari Guru Mapel");
   await form.getByRole("button", { name: "Simpan perubahan" }).click();
   await expect(form).toHaveCount(0);
   await pictures(office, "tukar", "Tukar jam: Tari Guru Mapel");
@@ -155,7 +155,7 @@ test("cover one group for today and refuse a second room booking", async ({ brow
   await pictures(office, "dipulihkan", "Jam ke-6 · Tari Guru Mapel");
   await swap.getByRole("button", { name: "Atur pengajar" }).click();
   await choose(office, "Perubahan", "Tukar jam mengajar");
-  await choose(office, "Pelajaran kedua", "Jam ke-6 · 4B · Matematika · Pagi · Tari Guru Mapel");
+  await choose(office, "Pelajaran kedua", "Jam ke-6 · 4B · Matematika · Merah · Tari Guru Mapel");
   await form.getByRole("button", { name: "Simpan perubahan" }).click();
   await expect(form).toHaveCount(0);
   await expect(main(office).getByText("Tukar jam: Yuni Wali Kelas")).toBeVisible();
@@ -171,17 +171,17 @@ test("cover one group for today and refuse a second room booking", async ({ brow
   ).toBeVisible();
   expect((await journal).status()).toBe(200);
   await expect(
-    main(teacher).getByRole("button", { name: /Isi jurnal 4B, Matematika · Siang/ }),
+    main(teacher).getByRole("button", { name: /Isi jurnal 4B, Matematika · Biru/ }),
   ).toBeVisible();
   await expect(
-    main(teacher).getByRole("button", { name: /Isi jurnal 4B, Matematika · Pagi/ }),
+    main(teacher).getByRole("button", { name: /Isi jurnal 4B, Matematika · Merah/ }),
   ).toHaveCount(0);
   await expect(main(teacher).getByText("Kerjakan latihan pecahan")).toHaveCount(0);
   const substitute = await asRole(browser, "homeroom_teacher", { width: 360 });
   await substitute.goto(`/curriculum/journal?unit=${unit}`);
   await pictures(substitute, "tugas", "Tugas: Kerjakan latihan pecahan");
   await main(substitute)
-    .getByRole("button", { name: /Isi jurnal 4B, Matematika · Pagi/ })
+    .getByRole("button", { name: /Isi jurnal 4B, Matematika · Merah/ })
     .click();
   await expect(dialog(substitute).getByText("Tugas: Kerjakan latihan pecahan")).toBeVisible();
   await pictures(substitute, "lembar", "Materi");
@@ -190,9 +190,9 @@ test("cover one group for today and refuse a second room booking", async ({ brow
   await pictures(substitute, "jurnal", "Pecahan campuran");
   for (const page of [teacher, substitute]) await page.context().close();
   const pupil = await letStudentIn(browser, "second_student", student.name, 360);
-  await pictures(pupil, "siswa", "Matematika · Pagi · Lab · Guru pengganti");
-  await expect(pupil.getByText("Matematika · Pagi · Guru ditukar")).toBeVisible();
-  await expect(pupil.getByText(/Matematika · Siang|Kerjakan latihan pecahan/)).toHaveCount(0);
+  await pictures(pupil, "siswa", "Matematika · Merah · Lab · Guru pengganti");
+  await expect(pupil.getByText("Matematika · Merah · Guru ditukar")).toBeVisible();
+  await expect(pupil.getByText(/Matematika · Biru|Kerjakan latihan pecahan/)).toHaveCount(0);
   const other = await pupil.request.get("/api/v1/academic/family/timetable", {
     headers: { "X-Child-ID": child.studentId },
   });
@@ -224,8 +224,8 @@ test("cover one group for today and refuse a second room booking", async ({ brow
   await page.goto(link);
   await page.getByLabel("PIN 6 angka dari loket sekolah").fill(school().guardianPin);
   await page.getByRole("button", { name: "Buka data anak" }).click();
-  await pictures(page, "wali", "Matematika · Pagi · Lab · Guru pengganti");
-  await expect(page.getByText("Matematika · Pagi · Guru ditukar")).toBeVisible();
-  await expect(page.getByText(/Matematika · Siang|Kerjakan latihan pecahan/)).toHaveCount(0);
+  await pictures(page, "wali", "Matematika · Merah · Lab · Guru pengganti");
+  await expect(page.getByText("Matematika · Merah · Guru ditukar")).toBeVisible();
+  await expect(page.getByText(/Matematika · Biru|Kerjakan latihan pecahan/)).toHaveCount(0);
   await page.context().close();
 });

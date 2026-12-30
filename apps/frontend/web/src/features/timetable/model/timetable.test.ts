@@ -6,6 +6,7 @@ import { daySpan, joinWeek, mondayOf, weekParts } from "~/lib/week";
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
 import { byDay, canWriteOn, missing, ownWeek, perTeacher } from "./journal";
 import {
+  assignRooms,
   classSheet,
   teacherSheet,
   cellsOf,
@@ -102,6 +103,29 @@ describe("a class's week", () => {
     expect(placed(one, "1-1", "t1")).toEqual({});
     expect(sameCells(one, cellsOf(lessonsOf(one)))).toBe(true);
     expect(sameCells(one, { "1-1": "t9" })).toBe(false);
+  });
+
+  it("keeps unchanged rooms and respects explicit clearing", () => {
+    const lesson = { weekday: 1, hour: 1, teachingId: "t1" };
+    const saved = row("a", [{ ...lesson, room: "Lab" }]);
+    expect(assignRooms([lesson], saved, {})).toEqual(saved.lessons);
+    expect(assignRooms([lesson], saved, { "1-1-t1": "" })).toEqual([{ ...lesson, room: "" }]);
+    expect(lesson).not.toHaveProperty("room");
+  });
+
+  it("keeps simultaneous groups separate and drops rooms of removed lessons", () => {
+    const a = { weekday: 1, hour: 1, teachingId: "t1", groupId: "a" };
+    const b = { ...a, groupId: "b" };
+    const saved = row("a", [
+      { ...a, room: "Lab" },
+      { ...b, room: "Aula" },
+    ]);
+    expect(assignRooms([b, a], saved, { "1-1-b": "Kelas" })).toEqual([
+      { ...b, room: "Kelas" },
+      { ...a, room: "Lab" },
+    ]);
+    const fresh = { ...a, groupId: "c" };
+    expect(assignRooms([fresh], saved, {})).toEqual([{ ...fresh, room: "" }]);
   });
 
   it("prints the room only in its booked hour for both views", () => {

@@ -22,8 +22,9 @@ type Teacher struct {
 // Choice lists the teachers free for every hour of this block.
 type Choice struct {
 	d.Cover
-	Free    []Teacher
-	Written bool
+	Free        []Teacher
+	Written     bool
+	UndoPartner *d.Cover
 }
 
 // Arrangement is one change, including both dates for an exchange.
@@ -51,6 +52,7 @@ func (s *Service) CoverDay(ctx context.Context, year value.ID, day value.Date, e
 			return nil, err
 		}
 	}
+	today := s.School.Today()
 	var out []Choice
 	err = s.Store.Within(ctx, edit != nil, func(tx Session) error {
 		if edit != nil {
@@ -63,20 +65,55 @@ func (s *Service) CoverDay(ctx context.Context, year value.ID, day value.Date, e
 			return err
 		}
 		blocks := d.Blocks(lessons)
-		out, err = choices(ctx, tx, year, day, blocks, teachers)
+		out, err = dayChoices(ctx, tx, year, day, today, blocks, teachers)
 		if err != nil || edit == nil {
 			return err
 		}
-		if day.Before(s.School.Today()) || day != edit.Day {
+		if day.Before(today) || day != edit.Day {
 			return d.ErrNotFound
 		}
-		if err := arrange(ctx, tx, year, out, blocks, partners, *edit, s.School.Today()); err != nil {
+		if err := arrange(ctx, tx, year, out, blocks, partners, *edit, today); err != nil {
 			return err
 		}
-		out, err = choices(ctx, tx, year, day, blocks, teachers)
+		out, err = dayChoices(ctx, tx, year, day, today, blocks, teachers)
 		return err
 	})
 	return out, err
+}
+
+// The same partner check drives the screen and the write under the year lock.
+func dayChoices(ctx context.Context, tx Session, year value.ID, day, today value.Date, blocks []d.Block, teachers []Teacher) ([]Choice, error) {
+	rows, err := choices(ctx, tx, year, day, blocks, teachers)
+	if err != nil || day.Before(today) || !slices.ContainsFunc(rows, func(r Choice) bool { return r.Status == "swap" && !r.Written }) {
+		return rows, err
+	}
+	changes, err := tx.Covers(ctx, year, today, value.Date{})
+	if err != nil {
+		return nil, err
+	}
+	// Only today's lessons can already have journals among the remaining dates.
+	entries, err := tx.Entries(ctx, year, today, today, value.ID{})
+	if err != nil {
+		return nil, err
+	}
+	for i, r := range rows {
+		if r.Status != "swap" || r.Written {
+			continue
+		}
+		for _, partner := range changes {
+			if partner.Swap == r.Swap && !r.Matches(partner) && !written(partner, entries) {
+				rows[i].UndoPartner = &partner
+				break
+			}
+		}
+	}
+	return rows, nil
+}
+
+func written(c d.Cover, entries []d.Entry) bool {
+	return slices.ContainsFunc(entries, func(e d.Entry) bool {
+		return e.On == c.Day && e.Teaching == c.Teaching && e.Group == c.Group && e.First <= c.Last && e.Last >= c.First
+	})
 }
 
 func choices(ctx context.Context, tx Session, year value.ID, day value.Date, blocks []d.Block, teachers []Teacher) ([]Choice, error) {
@@ -92,9 +129,7 @@ func choices(ctx context.Context, tx Session, year value.ID, day value.Date, blo
 	out := make([]Choice, len(rows))
 	for i, c := range rows {
 		out[i].Cover = c
-		out[i].Written = slices.ContainsFunc(entries, func(e d.Entry) bool {
-			return e.Teaching == c.Teaching && e.Group == c.Group && e.First <= c.Last && e.Last >= c.First
-		})
+		out[i].Written = written(c, entries)
 		for _, t := range teachers {
 			if c.Available(rows, t.ID) {
 				out[i].Free = append(out[i].Free, t)
@@ -124,10 +159,12 @@ func arrange(ctx context.Context, tx Session, year value.ID, rows []Choice, bloc
 	if row.Version != in.Version {
 		return &d.VersionError{Current: row.Version}
 	}
-	if row.Status == "swap" {
-		return undo(ctx, tx, year, blocks, row.Cover, in, today)
+	if row.UndoPartner != nil {
+		return undo(ctx, tx, year, row.Cover, *row.UndoPartner, in)
 	}
 	c := row.Cover
+	// A new assignment on the remaining half ends its link to the finished lesson.
+	c.Swap = value.ID{}
 	c.Status, c.Task, c.Replacement = in.Status, strings.TrimSpace(in.Task), in.Replacement
 	invalid := &d.FieldError{Field: "body.replacement", Message: "Pilih guru yang tersedia pada jam tersebut"}
 	if (in.Partner != nil) != (c.Status == "swap") || (in.Replacement != (value.ID{})) != (c.Status == "substitute") {
@@ -135,6 +172,9 @@ func arrange(ctx context.Context, tx Session, year value.ID, rows []Choice, bloc
 	}
 	switch c.Status {
 	case "regular":
+		if row.Status == "swap" {
+			return &d.FieldError{Field: "body.status", Message: "Pertukaran ini sudah tidak bisa dibatalkan"}
+		}
 		c.Task = ""
 	case "vacant":
 	case "substitute":
@@ -173,28 +213,11 @@ func exchange(ctx context.Context, tx Session, year value.ID, blocks []d.Block, 
 	return recordCover(ctx, tx, year, c)
 }
 
-// undo restores both halves. A half whose day has passed is not found from today on.
-func undo(ctx context.Context, tx Session, year value.ID, blocks []d.Block, c d.Cover, in Arrangement, today value.Date) error {
+func undo(ctx context.Context, tx Session, year value.ID, c, other d.Cover, in Arrangement) error {
 	if in.Status != "regular" || in.Partner != nil || in.Replacement != (value.ID{}) {
 		return &d.FieldError{Field: "body.status", Message: "Batalkan pertukaran terlebih dahulu"}
 	}
-	changes, err := tx.Covers(ctx, year, today, value.Date{})
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(changes, func(o d.Cover) bool { return o.Swap == c.Swap && !o.Matches(c) })
-	if i < 0 {
-		return &d.FieldError{Field: "body.slot", Message: "Hari pelajaran pasangannya sudah lewat"}
-	}
-	rows, err := choices(ctx, tx, year, changes[i].Day, blocks, nil)
-	if err != nil {
-		return err
-	}
-	other, err := selected(rows, changes[i])
-	if err != nil {
-		return err
-	}
-	for _, half := range []d.Cover{c, other.Cover} {
+	for _, half := range []d.Cover{c, other} {
 		half.Status, half.Task, half.Replacement, half.Swap = "regular", "", value.ID{}, value.ID{}
 		if err := recordCover(ctx, tx, year, half); err != nil {
 			return err

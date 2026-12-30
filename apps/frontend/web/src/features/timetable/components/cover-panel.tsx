@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage, FormError } from "~/api/errors";
+import { errorMessage, FormError, isClientError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
@@ -37,9 +37,17 @@ function describe(table: Timetable, s: CoverSlot) {
     .filter(Boolean)
     .join(" · ");
 }
+const coverKey = (unit: string, year: string, day: string) => [
+  "academic",
+  unit,
+  "cover",
+  year,
+  day,
+];
+
 function useCover({ unit, year }: Desk, day: string, enabled = true) {
   return useQuery({
-    queryKey: ["academic", unit, "cover", year, day],
+    queryKey: coverKey(unit, year, day),
     queryFn: () => timetableApi.cover(unit, year, day),
     enabled,
   });
@@ -90,6 +98,21 @@ export function CoverPanel(props: Desk & { day: string; onDay: (day: string) => 
         <Arrange
           {...props}
           row={editing}
+          save={async (body) => {
+            try {
+              return await timetableApi.saveCover(props.unit, props.year, editing.version, body);
+            } catch (error) {
+              if (isClientError(error) && error.status === 412) {
+                edit(undefined);
+                toast.error(errorMessage(error));
+                await client.resetQueries({
+                  queryKey: coverKey(props.unit, props.year, day),
+                  exact: true,
+                });
+              }
+              throw error;
+            }
+          }}
           onClose={() => edit(undefined)}
           onSaved={() => {
             edit(undefined);
@@ -130,7 +153,6 @@ function CoverRow({
   const item = itemsOf(table).get(keyOf(row.slot));
   const group = table.classes.find((c) => c.classGroupId === item?.classGroupId);
   const name = row.free.find((t) => t.id === row.replacement)?.name ?? m.tch_gone();
-  const swapped = row.status === "swap";
   const title = [group?.classGroupName, item?.subjectName, item?.group?.name]
     .filter(Boolean)
     .join(" · ");
@@ -147,21 +169,25 @@ function CoverRow({
         <span className="text-muted-foreground">{m.jrn_written()}</span>
       ) : (
         row.slot.day >= today && (
-          <Button onClick={edit}>{swapped ? m.cv_undo() : m.cv_edit()}</Button>
+          <Button onClick={edit}>{row.canUndo ? m.cv_undo() : m.cv_edit()}</Button>
         )
       )}
     </li>
   );
 }
 
-type Editing = Desk & { row: CoverBlock; onSaved: () => void; onClose: () => void };
+type Editing = Desk & {
+  row: CoverBlock;
+  save: (body: CoverForm) => ReturnType<typeof timetableApi.saveCover>;
+  onSaved: () => void;
+  onClose: () => void;
+};
 
-/** A saved exchange can only be undone; anything else is arranged. */
 function Arrange(props: Editing) {
-  return props.row.status === "swap" ? <UndoDialog {...props} /> : <CoverDialog {...props} />;
+  return props.row.canUndo ? <UndoDialog {...props} /> : <CoverDialog {...props} />;
 }
 
-function UndoDialog({ unit, year, row, timetable, onSaved, onClose }: Editing) {
+function UndoDialog({ save, row, timetable, onSaved, onClose }: Editing) {
   return (
     <FormDialog
       title={m.cv_undo()}
@@ -170,7 +196,7 @@ function UndoDialog({ unit, year, row, timetable, onSaved, onClose }: Editing) {
       onClose={onClose}
       onSaved={onSaved}
       send={() =>
-        timetableApi.saveCover(unit, year, row.version, {
+        save({
           slot: row.slot,
           status: "regular",
           task: "",
@@ -183,9 +209,9 @@ function UndoDialog({ unit, year, row, timetable, onSaved, onClose }: Editing) {
 }
 
 function CoverDialog(props: Editing) {
-  const { unit, year, row, timetable, onSaved, onClose } = props;
+  const { save, row, timetable, onSaved, onClose } = props;
   const [status, setStatus] = useState<CoverForm["status"]>(
-    row.status === "regular" ? "vacant" : row.status,
+    row.status === "regular" || row.status === "swap" ? "vacant" : row.status,
   );
   const [teacher, setTeacher] = useState(row.replacement ?? "");
   const [date, setDate] = useState(row.slot.day);
@@ -202,7 +228,9 @@ function CoverDialog(props: Editing) {
   const modes: CoverForm["status"][] =
     row.status === "regular"
       ? ["vacant", "substitute", "swap"]
-      : ["vacant", "substitute", "regular"];
+      : row.status === "swap"
+        ? ["vacant", "substitute"]
+        : ["vacant", "substitute", "regular"];
   return (
     <FormDialog
       title={m.cv_title()}
@@ -221,7 +249,7 @@ function CoverDialog(props: Editing) {
           if (!selected) throw new FormError(m.cv_pick_partner());
           body.partner = selected.slot;
         }
-        return timetableApi.saveCover(unit, year, row.version, body);
+        return save(body);
       }}
     >
       {(_, changed) => (

@@ -15,6 +15,7 @@ import { dayName } from "~/lib/week";
 
 import { timetableApi } from "../hooks/timetable-api";
 import {
+  assignRooms,
   cellsOf,
   elsewhere,
   hoursPer,
@@ -294,23 +295,6 @@ function HourButton({
       {reason && <span className="block px-2.5 text-xs text-muted-foreground">{reason}</span>}
     </button>
   );
-}
-
-function assignRooms(
-  lessons: ClassTimetable["lessons"],
-  row: ClassTimetable,
-  rooms: Record<string, string>,
-) {
-  return lessons.map((l) => {
-    const id = slot(l.weekday, l.hour) + "-" + keyOf(l);
-    const room =
-      rooms[id] ??
-      row.lessons.find(
-        (old) => old.weekday === l.weekday && old.hour === l.hour && keyOf(old) === keyOf(l),
-      )?.room ??
-      "";
-    return Object.assign(l, { room });
-  });
 }
 
 function Rooms({

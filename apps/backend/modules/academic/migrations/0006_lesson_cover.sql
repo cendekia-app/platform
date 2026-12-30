@@ -1,6 +1,5 @@
 -- +goose Up
 ALTER TABLE lesson ADD COLUMN room text NOT NULL DEFAULT '' CHECK (length(room)<=100 AND room=btrim(room));
-CREATE UNIQUE INDEX lesson_room_slot ON lesson (unit_id,school_year_id,weekday,number,lower(room)) WHERE room <> '';
 GRANT SELECT (room) ON lesson TO cendekia_family;
 
 CREATE TABLE lesson_cover (

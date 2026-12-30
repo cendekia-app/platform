@@ -167,6 +167,20 @@ function lessonsOn(timetable: Timetable, days: readonly string[]) {
 
 const coverKey = (l: Pick<CoverSlot, "teachingId" | "day" | "firstHour" | "groupId">) =>
   [l.teachingId, l.day, l.firstHour, l.groupId].join("/");
+
+function editable(state: State, lesson: CoverSlot) {
+  return lesson.day >= today() && !state.journal.has(coverKey(lesson));
+}
+
+function canUndo(state: State, saved?: CoverForm) {
+  return (
+    !!saved?.partner &&
+    saved.status === "swap" &&
+    editable(state, saved.slot) &&
+    editable(state, saved.partner)
+  );
+}
+
 function demoCover(request: Request, on: string) {
   const { state, timetable } = open(request);
   const lessons = lessonsOn(timetable, [on]);
@@ -182,6 +196,7 @@ function demoCover(request: Request, on: string) {
       version: saved?.version ?? 0,
       task: saved?.task ?? "",
       written: state.journal.has(coverKey(l)),
+      canUndo: canUndo(state, saved),
 
       free: [...teachers].flatMap(([id, name]) =>
         name &&
@@ -336,20 +351,22 @@ export const demoTimetableHandlers = [
     const version = (state.cover.get(key)?.version ?? 0) + 1;
     const previous = state.cover.get(key);
     if (previous?.status === "swap" && previous.partner) {
-      const other = coverKey(previous.partner);
-      if (
-        change.status !== "regular" ||
-        previous.partner.day < today() ||
-        state.journal.has(other) ||
-        state.journal.has(key)
-      )
+      if (canUndo(state, previous)) {
+        if (change.status !== "regular")
+          return refusal("validation-failed", "Batalkan pertukaran terlebih dahulu");
+        const other = coverKey(previous.partner);
+        state.cover.set(other, {
+          slot: previous.partner,
+          status: "regular",
+          task: "",
+          version: (state.cover.get(other)?.version ?? 0) + 1,
+        });
+      } else if (
+        !editable(state, change.slot) ||
+        !["vacant", "substitute"].includes(change.status)
+      ) {
         return refusal("validation-failed", "Pertukaran tidak bisa dibatalkan");
-      state.cover.set(other, {
-        slot: previous.partner,
-        status: "regular",
-        task: "",
-        version: (state.cover.get(other)?.version ?? 0) + 1,
-      });
+      }
     }
     if (change.partner) {
       const partner = change.partner;

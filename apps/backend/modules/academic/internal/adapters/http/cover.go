@@ -30,6 +30,7 @@ type CoverBlock struct {
 	Task        string         `json:"task" maxLength:"300" pattern:"^[^\\x00]*$"`
 	Version     int32          `json:"version" minimum:"0" maximum:"2147483647"`
 	Free        []CoverTeacher `json:"free" maxItems:"10000"`
+	CanUndo     bool           `json:"canUndo"`
 	Written     bool           `json:"written"`
 }
 type CoverDay struct {
@@ -55,11 +56,11 @@ type saveCoverInput struct {
 func (h Handler) cover(c app.Contracts) {
 	const path = "/timetables/{schoolYearId}/cover/{day}"
 	app.Handle[CoverPath, result[CoverDay]](c, "unit", "academic.timetable.update", huma.Operation{
-		OperationID: "getLessonCover", Method: "GET", Path: path, Summary: "List lessons and available substitutes",
+		OperationID: "getLessonCover", Method: "GET", Path: path, Summary: "Lihat jadwal dan guru pengganti yang tersedia",
 		Description: "One day of the school timetable." + planned + ".",
 	}, h.getCover)
 	app.Handle[saveCoverInput, result[CoverDay]](c, "unit", "academic.timetable.update", huma.Operation{
-		OperationID: "saveLessonCover", Method: "PUT", Path: path, Summary: "Arrange cover for a dated lesson", RequestBody: body("The lesson and its replacement or swap partner."),
+		OperationID: "saveLessonCover", Method: "PUT", Path: path, Summary: "Atur pengajar untuk satu pelajaran pada tanggal tertentu", RequestBody: body("The lesson and its replacement or swap partner."),
 		Description: "Check availability for every hour of the block." + planned + ", version-conflict.", Errors: []int{412, 428},
 	}, h.saveCover)
 }
@@ -100,7 +101,7 @@ func (h Handler) coverDay(ctx context.Context, path CoverPath, change *applicati
 	day := CoverDay{Items: make([]CoverBlock, len(rows))}
 	for i, r := range rows {
 		slot := CoverSlot{TeachingID: r.Teaching, GroupID: optional(r.Group), Day: r.Day, FirstHour: r.First, LastHour: r.Last, StaffID: r.Staff}
-		row := CoverBlock{Slot: slot, Status: r.Status, Version: r.Version, Replacement: optional(r.Replacement), Task: r.Task, Written: r.Written, Free: make([]CoverTeacher, len(r.Free))}
+		row := CoverBlock{Slot: slot, Status: r.Status, Version: r.Version, Replacement: optional(r.Replacement), Task: r.Task, Written: r.Written, CanUndo: r.UndoPartner != nil, Free: make([]CoverTeacher, len(r.Free))}
 		for j, t := range r.Free {
 			row.Free[j] = CoverTeacher{ID: t.ID, Name: t.Name}
 		}
