@@ -513,6 +513,7 @@ var matrix = []Grant{
 	{Permission: "library.loan.update", Spec: "0044", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Teachers with the position librarian only"},
 	{Permission: "hr.employee.read", Spec: "0045", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Terms of employment and contracts of staff"},
 	{Permission: "hr.employee.update", Spec: "0045", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Terms of employment and contracts of staff"},
+	{Permission: "hr.credential.read", Spec: "0045", Release: "v0.8.0", Cells: Cells{CellAll, CellOwn, CellOwn, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Others see only their own credentials"},
 	{Permission: "hr.leave.read", Spec: "0045", Release: "v0.8.0", Cells: Cells{CellAll, CellOwn, CellOwn, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Others see only their own leave"},
 	{Permission: "hr.leave.create", Spec: "0045", Release: "v0.8.0", Cells: Cells{CellAll, CellOwn, CellOwn, CellOwn, CellOwn, CellOwn, CellNone, CellNone}, Note: "Only the operator records leave for somebody else"},
 	{Permission: "hr.leave.approve", Spec: "0045", Release: "v0.8.0", Cells: Cells{CellOwn, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Operator: leave of the principal only, as the foundation decided"},

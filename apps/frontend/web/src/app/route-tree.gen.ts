@@ -90,6 +90,7 @@ import { Route as FoundationOrgAuditRouteImport } from "./routes/foundation-org/
 import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as FoundationOrgPoliciesRouteImport } from "./routes/foundation-org/policies";
 import { Route as FoundationOrgProfileRouteImport } from "./routes/foundation-org/profile";
+import { Route as HrisCredentialsRouteImport } from "./routes/hris/credentials";
 import { Route as HrisEmployeesRouteImport } from "./routes/hris/employees";
 import { Route as HrisLeaveRouteImport } from "./routes/hris/leave";
 import { Route as InclusiveAccommodationsRouteImport } from "./routes/inclusive/accommodations";
@@ -580,6 +581,11 @@ const FoundationOrgProfileRoute = FoundationOrgProfileRouteImport.update({
   path: "/foundation-org/profile",
   getParentRoute: () => rootRouteImport,
 } as any);
+const HrisCredentialsRoute = HrisCredentialsRouteImport.update({
+  id: "/hris/credentials",
+  path: "/hris/credentials",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const HrisEmployeesRoute = HrisEmployeesRouteImport.update({
   id: "/hris/employees",
   path: "/hris/employees",
@@ -1048,6 +1054,7 @@ export interface FileRoutesByFullPath {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/credentials": typeof HrisCredentialsRoute;
   "/hris/employees": typeof HrisEmployeesRoute;
   "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
@@ -1207,6 +1214,7 @@ export interface FileRoutesByTo {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/credentials": typeof HrisCredentialsRoute;
   "/hris/employees": typeof HrisEmployeesRoute;
   "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
@@ -1367,6 +1375,7 @@ export interface FileRoutesById {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/credentials": typeof HrisCredentialsRoute;
   "/hris/employees": typeof HrisEmployeesRoute;
   "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
@@ -1528,6 +1537,7 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/credentials"
     | "/hris/employees"
     | "/hris/leave"
     | "/inclusive/accommodations"
@@ -1687,6 +1697,7 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/credentials"
     | "/hris/employees"
     | "/hris/leave"
     | "/inclusive/accommodations"
@@ -1846,6 +1857,7 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/credentials"
     | "/hris/employees"
     | "/hris/leave"
     | "/inclusive/accommodations"
@@ -2006,6 +2018,7 @@ export interface RootRouteChildren {
   FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   FoundationOrgPoliciesRoute: typeof FoundationOrgPoliciesRoute;
   FoundationOrgProfileRoute: typeof FoundationOrgProfileRoute;
+  HrisCredentialsRoute: typeof HrisCredentialsRoute;
   HrisEmployeesRoute: typeof HrisEmployeesRoute;
   HrisLeaveRoute: typeof HrisLeaveRoute;
   InclusiveAccommodationsRoute: typeof InclusiveAccommodationsRoute;
@@ -2653,6 +2666,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FoundationOrgProfileRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/hris/credentials": {
+      id: "/hris/credentials";
+      path: "/hris/credentials";
+      fullPath: "/hris/credentials";
+      preLoaderRoute: typeof HrisCredentialsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/hris/employees": {
       id: "/hris/employees";
       path: "/hris/employees";
@@ -3270,6 +3290,7 @@ const rootRouteChildren: RootRouteChildren = {
   FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   FoundationOrgPoliciesRoute: FoundationOrgPoliciesRoute,
   FoundationOrgProfileRoute: FoundationOrgProfileRoute,
+  HrisCredentialsRoute: HrisCredentialsRoute,
   HrisEmployeesRoute: HrisEmployeesRoute,
   HrisLeaveRoute: HrisLeaveRoute,
   InclusiveAccommodationsRoute: InclusiveAccommodationsRoute,

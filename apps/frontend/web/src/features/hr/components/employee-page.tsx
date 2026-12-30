@@ -16,6 +16,7 @@ import { LoadingPage } from "~/components/page/loading-page";
 
 import { hrApi, keys } from "../hooks/hr-api";
 import { educationLabel, positionsOf, statusLabel } from "../model/employee";
+import { CredentialsCard } from "./credentials-card";
 import { EndPaperSheet } from "./end-paper-sheet";
 import { PaperSheet } from "./paper-sheet";
 import { PaperDetail, PapersCard } from "./papers-card";
@@ -98,6 +99,7 @@ function Opened({
         />
         <Terms one={one} />
       </Block>
+      <CredentialsCard key={unit} unit={unit} staffId={one.staffId} canEdit={canEdit} />
       {asking?.what === "terms" && (
         <TermsSheet {...{ unit, one }} onSaved={saved(m.hr_terms_saved)} onClose={cancel} />
       )}

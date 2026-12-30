@@ -1765,6 +1765,16 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau", "kelas"],
         classScoped: false,
       },
+      {
+        key: "credentials",
+        label: m.hr_my_credentials,
+        icon: IdentificationCardIcon,
+        route: "/hris/credentials",
+        permission: "hr.credential",
+        flag: "hr.staff_office",
+        lenses: ["kelola", "pantau", "kelas"],
+        classScoped: false,
+      },
     ],
   },
   {
