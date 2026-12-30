@@ -15942,6 +15942,8 @@ paths:
       summary: Balance and identity of one savings account
       tags:
         - savings
+      x-permission: finance.account.read
+      x-scope: unit
   /savings/accounts/{accountId}/cards:
     post:
       description: "Issues a new card with a random 26-character code for an active savings account and blocks any previous active card. Problems: invalid-status."
@@ -20294,6 +20296,8 @@ paths:
       summary: Setoran kolektif oleh wali kelas
       tags:
         - savings
+      x-permission: finance.deposit.create
+      x-scope: unit
   /savings/deposits/teller:
     post:
       description: "Create teller deposit. Problems: channel-not-enabled, student-not-registered, card-blocked, account-closed, savings-not-cleared, ledger-busy."
