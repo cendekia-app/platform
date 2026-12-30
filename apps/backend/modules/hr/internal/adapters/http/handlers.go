@@ -16,21 +16,23 @@ const unavailable = "Data kepegawaian belum bisa diperiksa"
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	roster.ErrOff:          app.Refusal(403, "hr-off", "Kepegawaian belum dibuka untuk sekolah ini"),
-	domain.ErrNotYours:     app.Refusal(403, "hr-not-yours", "Anda tidak berwenang untuk cuti ini"),
-	domain.ErrOwnLeave:     app.Refusal(403, "hr-own-leave", "Cuti sendiri atau yang Anda catat harus diputuskan orang lain"),
-	domain.ErrNoStaff:      app.Refusal(409, "hr-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
-	domain.ErrNotFound:     app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	domain.ErrTooLong:      app.Refusal(409, "hr-contract-too-long", "Kontrak kerja paling lama 5 tahun"),
-	domain.ErrPaperOverlap: app.Refusal(409, "hr-contract-overlap", "Tanggalnya bertabrakan dengan kontrak lain"),
-	domain.ErrPaperEnded:   app.Refusal(409, "hr-contract-ended", "Kontrak ini sudah diakhiri"),
-	domain.ErrLeaveOverlap: app.Refusal(409, "hr-leave-overlap", "Sudah ada cuti lain di tanggal ini"),
-	domain.ErrAllowance:    app.Refusal(409, "hr-allowance", "Sisa cuti tahunan tidak cukup"),
-	domain.ErrNoOpenDay:    app.Refusal(409, "hr-no-open-day", "Sekolah libur di semua tanggal ini"),
-	domain.ErrDecided:      app.Refusal(409, "hr-decided", "Status cuti ini sudah berubah"),
-	domain.ErrKeyReused:    app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
-	domain.ErrUnavailable:  app.Refusal(503, "hr-unavailable", unavailable),
-	roster.ErrUnavailable:  app.Refusal(503, "hr-unavailable", unavailable),
+	domain.ErrCircle:         app.Refusal(409, "hr-circle", "Hubungan atasan membentuk lingkaran"),
+	domain.ErrPeriodConflict: app.Refusal(409, "hr-period-conflict", "Tanggal bertabrakan dengan catatan lain"),
+	roster.ErrOff:            app.Refusal(403, "hr-off", "Kepegawaian belum dibuka untuk sekolah ini"),
+	domain.ErrNotYours:       app.Refusal(403, "hr-not-yours", "Anda tidak berwenang untuk cuti ini"),
+	domain.ErrOwnLeave:       app.Refusal(403, "hr-own-leave", "Cuti sendiri atau yang Anda catat harus diputuskan orang lain"),
+	domain.ErrNoStaff:        app.Refusal(409, "hr-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
+	domain.ErrNotFound:       app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	domain.ErrTooLong:        app.Refusal(409, "hr-contract-too-long", "Kontrak kerja paling lama 5 tahun"),
+	domain.ErrPaperOverlap:   app.Refusal(409, "hr-contract-overlap", "Tanggalnya bertabrakan dengan kontrak lain"),
+	domain.ErrPaperEnded:     app.Refusal(409, "hr-contract-ended", "Kontrak ini sudah diakhiri"),
+	domain.ErrLeaveOverlap:   app.Refusal(409, "hr-leave-overlap", "Sudah ada cuti lain di tanggal ini"),
+	domain.ErrAllowance:      app.Refusal(409, "hr-allowance", "Sisa cuti tahunan tidak cukup"),
+	domain.ErrNoOpenDay:      app.Refusal(409, "hr-no-open-day", "Sekolah libur di semua tanggal ini"),
+	domain.ErrDecided:        app.Refusal(409, "hr-decided", "Status cuti ini sudah berubah"),
+	domain.ErrKeyReused:      app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	domain.ErrUnavailable:    app.Refusal(503, "hr-unavailable", unavailable),
+	roster.ErrUnavailable:    app.Refusal(503, "hr-unavailable", unavailable),
 }
 
 func problem(err error) error {
