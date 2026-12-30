@@ -74,7 +74,9 @@ import { Route as CounselingCasesRouteImport } from "./routes/counseling/cases";
 import { Route as CourseCohortsRouteImport } from "./routes/course/cohorts";
 import { Route as CourseProgrammesRouteImport } from "./routes/course/programmes";
 import { Route as CourseSessionsRouteImport } from "./routes/course/sessions";
+import { Route as CurriculumGroupsRouteImport } from "./routes/curriculum/groups";
 import { Route as CurriculumJournalRouteImport } from "./routes/curriculum/journal";
+import { Route as CurriculumLoadRouteImport } from "./routes/curriculum/load";
 import { Route as CurriculumScheduleRouteImport } from "./routes/curriculum/schedule";
 import { Route as DataQualityExportsRouteImport } from "./routes/data-quality/exports";
 import { Route as DataQualityImportRouteImport } from "./routes/data-quality/import";
@@ -496,9 +498,19 @@ const CourseSessionsRoute = CourseSessionsRouteImport.update({
   path: "/course/sessions",
   getParentRoute: () => rootRouteImport,
 } as any);
+const CurriculumGroupsRoute = CurriculumGroupsRouteImport.update({
+  id: "/curriculum/groups",
+  path: "/curriculum/groups",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const CurriculumJournalRoute = CurriculumJournalRouteImport.update({
   id: "/curriculum/journal",
   path: "/curriculum/journal",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CurriculumLoadRoute = CurriculumLoadRouteImport.update({
+  id: "/curriculum/load",
+  path: "/curriculum/load",
   getParentRoute: () => rootRouteImport,
 } as any);
 const CurriculumScheduleRoute = CurriculumScheduleRouteImport.update({
@@ -1026,7 +1038,9 @@ export interface FileRoutesByFullPath {
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
   "/course/sessions": typeof CourseSessionsRoute;
+  "/curriculum/groups": typeof CurriculumGroupsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
+  "/curriculum/load": typeof CurriculumLoadRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
   "/data-quality/import": typeof DataQualityImportRoute;
@@ -1184,7 +1198,9 @@ export interface FileRoutesByTo {
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
   "/course/sessions": typeof CourseSessionsRoute;
+  "/curriculum/groups": typeof CurriculumGroupsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
+  "/curriculum/load": typeof CurriculumLoadRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
   "/data-quality/import": typeof DataQualityImportRoute;
@@ -1343,7 +1359,9 @@ export interface FileRoutesById {
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
   "/course/sessions": typeof CourseSessionsRoute;
+  "/curriculum/groups": typeof CurriculumGroupsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
+  "/curriculum/load": typeof CurriculumLoadRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
   "/data-quality/import": typeof DataQualityImportRoute;
@@ -1503,7 +1521,9 @@ export interface FileRouteTypes {
     | "/course/cohorts"
     | "/course/programmes"
     | "/course/sessions"
+    | "/curriculum/groups"
     | "/curriculum/journal"
+    | "/curriculum/load"
     | "/curriculum/schedule"
     | "/data-quality/exports"
     | "/data-quality/import"
@@ -1661,7 +1681,9 @@ export interface FileRouteTypes {
     | "/course/cohorts"
     | "/course/programmes"
     | "/course/sessions"
+    | "/curriculum/groups"
     | "/curriculum/journal"
+    | "/curriculum/load"
     | "/curriculum/schedule"
     | "/data-quality/exports"
     | "/data-quality/import"
@@ -1819,7 +1841,9 @@ export interface FileRouteTypes {
     | "/course/cohorts"
     | "/course/programmes"
     | "/course/sessions"
+    | "/curriculum/groups"
     | "/curriculum/journal"
+    | "/curriculum/load"
     | "/curriculum/schedule"
     | "/data-quality/exports"
     | "/data-quality/import"
@@ -1978,7 +2002,9 @@ export interface RootRouteChildren {
   CourseCohortsRoute: typeof CourseCohortsRoute;
   CourseProgrammesRoute: typeof CourseProgrammesRoute;
   CourseSessionsRoute: typeof CourseSessionsRoute;
+  CurriculumGroupsRoute: typeof CurriculumGroupsRoute;
   CurriculumJournalRoute: typeof CurriculumJournalRoute;
+  CurriculumLoadRoute: typeof CurriculumLoadRoute;
   CurriculumScheduleRoute: typeof CurriculumScheduleRoute;
   DataQualityExportsRoute: typeof DataQualityExportsRoute;
   DataQualityImportRoute: typeof DataQualityImportRoute;
@@ -2528,11 +2554,25 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof CourseSessionsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/curriculum/groups": {
+      id: "/curriculum/groups";
+      path: "/curriculum/groups";
+      fullPath: "/curriculum/groups";
+      preLoaderRoute: typeof CurriculumGroupsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/curriculum/journal": {
       id: "/curriculum/journal";
       path: "/curriculum/journal";
       fullPath: "/curriculum/journal";
       preLoaderRoute: typeof CurriculumJournalRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/curriculum/load": {
+      id: "/curriculum/load";
+      path: "/curriculum/load";
+      fullPath: "/curriculum/load";
+      preLoaderRoute: typeof CurriculumLoadRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/curriculum/schedule": {
@@ -3234,7 +3274,9 @@ const rootRouteChildren: RootRouteChildren = {
   CourseCohortsRoute: CourseCohortsRoute,
   CourseProgrammesRoute: CourseProgrammesRoute,
   CourseSessionsRoute: CourseSessionsRoute,
+  CurriculumGroupsRoute: CurriculumGroupsRoute,
   CurriculumJournalRoute: CurriculumJournalRoute,
+  CurriculumLoadRoute: CurriculumLoadRoute,
   CurriculumScheduleRoute: CurriculumScheduleRoute,
   DataQualityExportsRoute: DataQualityExportsRoute,
   DataQualityImportRoute: DataQualityImportRoute,

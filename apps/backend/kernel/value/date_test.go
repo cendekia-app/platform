@@ -277,3 +277,11 @@ func TestDateProperties(t *testing.T) {
 		}
 	})
 }
+
+func TestDateLong(t *testing.T) {
+	t.Parallel()
+	d, err := value.ParseDate("2027-08-04")
+	if err != nil || d.Long() != "4 Agustus 2027" || (value.Date{}).Long() != "" {
+		t.Fatalf("%q %q %v", d.Long(), value.Date{}.Long(), err)
+	}
+}

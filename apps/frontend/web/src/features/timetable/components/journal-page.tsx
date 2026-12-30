@@ -20,7 +20,7 @@ import { useJournalWeek } from "~/hooks/use-journal-week";
 import { mondayOf, validDay } from "~/lib/week";
 
 import { byDay, canWriteOn, missing, perTeacher, type TeacherWeek } from "../model/journal";
-import { JournalSheet, lessonHours, outcomeName } from "./journal-sheet";
+import { JournalSheet, lessonHours, outcomeName, subjectOf } from "./journal-sheet";
 
 const parameters = { minggu: parseAsString, guru: parseAsString };
 const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -207,15 +207,15 @@ function Days({
         {lessons.map((lesson) => {
           const { entry } = lesson;
           const open = onWrite && canWriteOn(lesson, week);
-          const name = `${lesson.classGroupName}, ${lesson.subjectName}, ${lessonHours(lesson)}`;
+          const name = `${lesson.classGroupName}, ${subjectOf(lesson)}, ${lessonHours(lesson)}`;
           return (
             <li
-              key={`${lesson.teachingId}-${lesson.firstHour}`}
+              key={`${lesson.teachingId}-${lesson.groupId}-${lesson.firstHour}`}
               className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3"
             >
               <div className="w-40 shrink-0">
                 <p className="font-medium">
-                  {lesson.classGroupName} · {lesson.subjectName}
+                  {lesson.classGroupName} · {subjectOf(lesson)}
                 </p>
                 <p className="text-muted-foreground tabular">{lessonHours(lesson)}</p>
               </div>

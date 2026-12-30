@@ -1,6 +1,7 @@
 import type { Timetable } from "@cendekia/api-client/academic";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Fragment } from "react";
 
 import { PrintJob } from "~/components/documents/paper";
 import { dayName } from "~/lib/week";
@@ -55,15 +56,15 @@ export function SchedulePrint({
                   </th>
                   {days.map((day) => {
                     const hour = lessonsIn(day.hours).find(({ number }) => number === row.number);
-                    const tile = sheet.tiles.get(slot(day.weekday, row.number));
+                    const tiles = sheet.tiles.get(slot(day.weekday, row.number)) ?? [];
                     return (
                       <td key={day.weekday} className={hour ? undefined : "doc-schedule-none"}>
-                        {tile && (
-                          <>
+                        {tiles.map((tile) => (
+                          <Fragment key={`${tile.title} ${tile.sub}`}>
                             <strong>{tile.title}</strong>
                             <small>{tile.sub}</small>
-                          </>
-                        )}
+                          </Fragment>
+                        ))}
                         {hour && ownTime(hour, row) && (
                           <small>
                             {shown(hour.startsAt)}–{shown(hour.endsAt)}

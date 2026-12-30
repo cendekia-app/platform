@@ -15,7 +15,9 @@ const JournalDays = 14
 
 // Entry is what a teacher wrote about a lesson.
 type Entry struct {
-	ID, Teaching, Staff  value.ID
+	ID, Teaching, Staff value.ID
+	// Group is zero for a lesson of the whole class.
+	Group                value.ID
 	On                   value.Date
 	First, Last          int32
 	Outcome, Topic, Note string
@@ -61,6 +63,7 @@ type Given struct {
 	On              value.Date
 	First, Last     int32
 	Class, Teaching value.ID
+	Group, Staff    value.ID
 	Planned         bool
 	Entry           *Entry
 }
@@ -69,14 +72,14 @@ type Given struct {
 // counts, so that a change does not make past days look unwritten.
 func Journal(first, last value.Date, blocks []Block, since map[value.ID]value.Date, entries []Entry, classOf map[value.ID]value.ID) []Given {
 	type key struct {
-		teaching value.ID
-		on       value.Date
-		first    int32
+		teaching, group value.ID
+		on              value.Date
+		first           int32
 	}
 	written := make(map[key]*Entry, len(entries))
 	for i := range entries {
 		e := &entries[i]
-		written[key{e.Teaching, e.On, e.First}] = e
+		written[key{e.Teaching, e.Group, e.On, e.First}] = e
 	}
 	var out []Given
 	for day := first; !day.After(last); day = day.AddDays(1) {
@@ -84,21 +87,21 @@ func Journal(first, last value.Date, blocks []Block, since map[value.ID]value.Da
 			if b.Weekday != Weekday(day) || day.Before(since[b.Class]) {
 				continue
 			}
-			k := key{b.Teaching, day, b.First}
-			g := Given{On: day, First: b.First, Last: b.Last, Class: b.Class, Teaching: b.Teaching, Planned: true, Entry: written[k]}
+			k := key{b.Teaching, b.Group, day, b.First}
+			g := Given{On: day, First: b.First, Last: b.Last, Class: b.Class, Teaching: b.Teaching, Group: b.Group, Staff: b.Staff, Planned: true, Entry: written[k]}
 			// A timetable changed later the same day leaves the hours that were taught as written.
 			if g.Entry != nil {
-				g.Last = g.Entry.Last
+				g.Last, g.Staff = g.Entry.Last, g.Entry.Staff
 			}
 			delete(written, k)
 			out = append(out, g)
 		}
 	}
 	for _, e := range written {
-		out = append(out, Given{On: e.On, First: e.First, Last: e.Last, Class: classOf[e.Teaching], Teaching: e.Teaching, Entry: e})
+		out = append(out, Given{On: e.On, First: e.First, Last: e.Last, Class: classOf[e.Teaching], Teaching: e.Teaching, Group: e.Group, Staff: e.Staff, Entry: e})
 	}
 	slices.SortFunc(out, func(a, b Given) int {
-		return cmp.Or(strings.Compare(a.On.String(), b.On.String()), cmp.Compare(a.First, b.First), bytes.Compare(a.Class[:], b.Class[:]), bytes.Compare(a.Teaching[:], b.Teaching[:]))
+		return cmp.Or(strings.Compare(a.On.String(), b.On.String()), cmp.Compare(a.First, b.First), bytes.Compare(a.Class[:], b.Class[:]), bytes.Compare(a.Teaching[:], b.Teaching[:]), bytes.Compare(a.Group[:], b.Group[:]))
 	})
 	return out
 }

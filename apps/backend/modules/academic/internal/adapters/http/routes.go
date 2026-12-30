@@ -16,10 +16,15 @@ import (
 )
 
 // Handler serves subjects and teaching. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+type Handler struct {
+	service *application.Service
+	family  *application.Family
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, f *application.Family) Handler {
+	return Handler{service: s, family: f}
+}
 
 // StartMatch accepts "0" for a record nobody has written yet.
 type StartMatch struct {
@@ -166,6 +171,27 @@ func fault(status int, kind, title string) *app.ProblemDetails {
 
 var errNoDatabase = fault(501, "not-implemented", "Fitur ini belum tersedia")
 
+// faults are the refusals that carry nothing but their name.
+var faults = []struct {
+	err    error
+	status int
+	kind   string
+	title  string
+}{
+	{domain.ErrTimetableOff, 403, "timetable-off", "Jadwal pelajaran belum dibuka untuk sekolah ini"},
+	{domain.ErrHoursInUse, 409, "lesson-hours-in-use", "Jam yang dihapus masih dipakai di jadwal kelas"},
+	{domain.ErrNoHour, 422, "lesson-hour-missing", "Jam pelajaran ini tidak ada di jam sekolah"},
+	{domain.ErrMixedHour, 422, "lesson-group-mixed", "Satu jam berisi satu kelas penuh atau kelompok dari satu pembagian"},
+	{domain.ErrGroup, 422, "pupil-group-invalid", "Kelompok atau siswa ini bukan bagian dari kelas"},
+	{domain.ErrJournalShut, 422, "journal-closed", "Jurnal ditulis paling lambat 14 hari setelah mengajar"},
+	{domain.ErrOff, 403, "grading-off", "Nilai dan rapor belum dibuka untuk sekolah ini"},
+	{domain.ErrNotFound, 404, "not-found", "Data tidak ditemukan"},
+	{domain.ErrTaken, 409, "subject-taken", "Mata pelajaran ini sudah ada"},
+	{domain.ErrTeaching, 422, "teaching-invalid", "Pilih mata pelajaran dan pengajar dari daftar"},
+	{domain.ErrNoPreset, 422, "subject-preset-missing", "Jenjang ini belum punya daftar mapel nasional"},
+	{domain.ErrUnavailable, 503, "academic-unavailable", "Data mata pelajaran belum bisa diperiksa"},
+}
+
 func problem(err error) error {
 	var version *domain.VersionError
 	var field *domain.FieldError
@@ -173,32 +199,17 @@ func problem(err error) error {
 	switch {
 	case errors.As(err, &clash):
 		return clashProblem(clash.Clashes)
-	case errors.Is(err, domain.ErrTimetableOff):
-		return fault(403, "timetable-off", "Jadwal pelajaran belum dibuka untuk sekolah ini")
-	case errors.Is(err, domain.ErrHoursInUse):
-		return fault(409, "lesson-hours-in-use", "Jam yang dihapus masih dipakai di jadwal kelas")
-	case errors.Is(err, domain.ErrNoHour):
-		return fault(422, "lesson-hour-missing", "Jam pelajaran ini tidak ada di jam sekolah")
-	case errors.Is(err, domain.ErrJournalShut):
-		return fault(422, "journal-closed", "Jurnal ditulis paling lambat 14 hari setelah mengajar")
 	case errors.As(err, &version):
 		return &app.VersionConflict{ProblemDetails: *fault(412, "version-conflict", "Data ini baru saja diubah orang lain"), CurrentVersion: version.Current}
 	case errors.As(err, &field):
 		p := fault(422, "validation-failed", field.Message)
 		p.Errors = []app.ProblemDetail{{Location: field.Field, Message: field.Message}}
 		return p
-	case errors.Is(err, domain.ErrOff):
-		return fault(403, "grading-off", "Nilai dan rapor belum dibuka untuk sekolah ini")
-	case errors.Is(err, domain.ErrNotFound):
-		return fault(404, "not-found", "Data tidak ditemukan")
-	case errors.Is(err, domain.ErrTaken):
-		return fault(409, "subject-taken", "Mata pelajaran ini sudah ada")
-	case errors.Is(err, domain.ErrTeaching):
-		return fault(422, "teaching-invalid", "Pilih mata pelajaran dan pengajar dari daftar")
-	case errors.Is(err, domain.ErrNoPreset):
-		return fault(422, "subject-preset-missing", "Jenjang ini belum punya daftar mapel nasional")
-	case errors.Is(err, domain.ErrUnavailable):
-		return fault(503, "academic-unavailable", "Data mata pelajaran belum bisa diperiksa")
+	}
+	for _, known := range faults {
+		if errors.Is(err, known.err) {
+			return fault(known.status, known.kind, known.title)
+		}
 	}
 	return app.Failure(503, "Data mata pelajaran belum bisa diproses", err)
 }

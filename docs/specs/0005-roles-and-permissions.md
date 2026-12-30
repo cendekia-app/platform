@@ -593,6 +593,10 @@ These grants activate only with the requesting release and its feature and scope
 | `academic.timetable.update` | Release v0.6.0, for 0035 | Y | — | — | — | — | Y | — | — | |
 | `academic.journal.read` | Release v0.6.0, for 0035 | — | — | — | own | own | Y | — | — | Own lessons |
 | `academic.journal.update` | Release v0.6.0, for 0035 | — | — | — | own | own | — | — | — | Own lessons only |
+| `academic.load.read` | Release v0.6.0, for 0035 | Y | — | — | — | — | Y | — | — | |
+| `academic.pupil_group.read` | Release v0.6.0, for 0035 | Y | — | — | — | — | Y | — | — | Names pupils |
+| `academic.pupil_group.update` | Release v0.6.0, for 0035 | Y | — | — | — | — | Y | — | — | |
+| `academic.child_week.read` | Release v0.6.0, for 0035 | — | — | — | — | — | — | — | — | A guardian and a student for their own record (0035) |
 | `grading.gradebook.read` | Release v0.6.0, for 0033 | Y | — | — | own | own | Y | — | — | Own subjects; homeroom also reads the other subjects of its class |
 | `grading.gradebook.update` | Release v0.6.0, for 0033 | — | — | — | own | own | — | — | — | Own subjects only |
 | `grading.gradebook.submit` | Release v0.6.0, for 0033 | — | — | — | own | own | — | — | — | Own subjects only |
@@ -1568,6 +1572,7 @@ Shows: UX-001, UX-002, UX-003
 
 ## Changes
 
+- 30 December 2026: rows for teaching load, pupil groups and the child's week (0035). Added for build under Fariz's delegation; awaiting his review.
 - 2026-12-24: added the role `teacher` (Guru mapel) with its column, and the grants of 0033. In an MTs or SMA most
   teachers lead no class, so without it they could not sign in to enter their scores. Awaiting Fariz's review.
 - 2026-12-05: first draft from roadmap EP-04 (ST-04.1–ST-04.3) and spec 0002 R1–R3, R19; matrix aligned with the

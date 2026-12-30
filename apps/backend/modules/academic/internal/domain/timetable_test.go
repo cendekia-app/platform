@@ -18,10 +18,10 @@ func TestWeekNumbersLessonsAndSkipsBreaks(t *testing.T) {
 	if !week.Has(Slot{1, 2}) || week.Has(Slot{2, 2}) || week.Has(Slot{1, 3}) {
 		t.Error("Has does not follow the lesson numbers")
 	}
-	if err := CheckLessons(week, []Lesson{{Slot: Slot{1, 0}}}); !errors.Is(err, ErrNoHour) {
+	if err := CheckLessons(week, []Lesson{{Slot: Slot{1, 0}}}, nil); !errors.Is(err, ErrNoHour) {
 		t.Errorf("a break taken as a lesson: %v", err)
 	}
-	if err := CheckLessons(week, []Lesson{{Slot: Slot{1, 1}}, {Slot: Slot{1, 1}}}); !errors.Is(err, ErrNoHour) {
+	if err := CheckLessons(week, []Lesson{{Slot: Slot{1, 1}}, {Slot: Slot{1, 1}}}, nil); !errors.Is(err, ErrNoHour) {
 		t.Errorf("an hour taken twice: %v", err)
 	}
 }
@@ -44,7 +44,7 @@ func TestWeekRefuses(t *testing.T) {
 
 func TestBlocksJoinConsecutiveHours(t *testing.T) {
 	a, b, maths, art := value.NewID(), value.NewID(), value.NewID(), value.NewID()
-	got := Blocks([]Lesson{{Slot{1, 2}, a, maths}, {Slot{1, 1}, a, maths}, {Slot{1, 3}, a, art}, {Slot{1, 4}, a, maths}, {Slot{1, 5}, b, maths}, {Slot{2, 5}, b, maths}})
+	got := Blocks([]Lesson{{Slot: Slot{1, 2}, Class: a, Teaching: maths}, {Slot: Slot{1, 1}, Class: a, Teaching: maths}, {Slot: Slot{1, 3}, Class: a, Teaching: art}, {Slot: Slot{1, 4}, Class: a, Teaching: maths}, {Slot: Slot{1, 5}, Class: b, Teaching: maths}, {Slot: Slot{2, 5}, Class: b, Teaching: maths}})
 	if len(got) != 5 || got[0].First != 1 || got[0].Last != 2 || got[2].First != 4 || got[2].Last != 4 {
 		t.Errorf("blocks = %+v", got)
 	}
@@ -53,14 +53,14 @@ func TestBlocksJoinConsecutiveHours(t *testing.T) {
 func TestJournalLaysEntriesOverTheTimetable(t *testing.T) {
 	class, maths, gone := value.NewID(), value.NewID(), value.NewID()
 	monday, _ := value.ParseDate("2027-02-08")
-	blocks := []Block{{1, 1, 2, class, maths}, {3, 1, 1, class, maths}}
+	blocks := []Block{{Weekday: 1, First: 1, Last: 2, Class: class, Teaching: maths}, {Weekday: 3, First: 1, Last: 1, Class: class, Teaching: maths}}
 	entries := []Entry{{Teaching: maths, On: monday, First: 1, Last: 2, Topic: "Pecahan"}, {Teaching: gone, On: monday, First: 5, Last: 5, Topic: "Peta"}}
 	got := Journal(monday, monday.AddDays(6), blocks, nil, entries, map[value.ID]value.ID{gone: class})
 	if len(got) != 3 || got[0].Entry == nil || !got[0].Planned || got[1].Planned || got[1].Class != class || got[2].Entry != nil {
 		t.Errorf("journal = %+v", got)
 	}
 	// Shortening the lesson after it was taught keeps the hours in its journal.
-	short := []Block{{1, 1, 1, class, maths}}
+	short := []Block{{Weekday: 1, First: 1, Last: 1, Class: class, Teaching: maths}}
 	if got = Journal(monday, monday, short, nil, entries[:1], nil); len(got) != 1 || !got[0].Planned || got[0].Last != 2 {
 		t.Errorf("a journal of two hours after a change = %+v", got)
 	}

@@ -202,6 +202,7 @@ const sentences: Words = {
   "academic.teaching.update": m.audit_action_academic_teaching,
   "academic.lesson_hour.update": m.audit_action_academic_hours,
   "academic.timetable.update": m.audit_action_academic_timetable,
+  "academic.pupil_group.update": m.audit_action_academic_groups,
   "academic.journal.create": m.audit_action_academic_journal_create,
   "academic.journal.update": m.audit_action_academic_journal_update,
   "grading.gradebook.plan": m.audit_action_grading_plan,
