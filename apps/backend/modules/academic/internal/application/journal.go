@@ -197,11 +197,21 @@ func teaches(ctx context.Context, tx Session, staff value.ID, in d.Entry) error 
 	if err := tx.HoldYear(ctx, year); err != nil {
 		return err
 	}
-	lessons, err := tx.Lessons(ctx, year)
+	// The author may correct an entry whose block has since left the timetable.
+	old, err := tx.Entry(ctx, in.Teaching, in.Group, in.On, in.First)
+	if err != nil || (old != nil && old.Staff == staff && old.Last == in.Last) {
+		return err
+	}
+	return scheduled(ctx, tx, year, staff, in)
+}
+
+// scheduled refuses a block the caller does not hold that day, also a shortened or extended one.
+func scheduled(ctx context.Context, tx Session, year, staff value.ID, in d.Entry) error {
+	changes, err := tx.Covers(ctx, year, in.On, in.On)
 	if err != nil {
 		return err
 	}
-	changes, err := tx.Covers(ctx, year, in.On, in.On)
+	lessons, err := tx.Lessons(ctx, year)
 	if err != nil {
 		return err
 	}
