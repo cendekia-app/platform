@@ -117,7 +117,7 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 
 - UX-001: When marking a class not sent yet, the system shall start every pupil at `Hadir` except those a guardian wrote about, change a mark with one tap on the pupil, name every letter beside its total, keep late apart from absences, and name who is not present before the class is sent. A correction shall show a pupil without a mark as open and refuse to save until one is chosen.
 - UX-002: While queuing or syncing, the system shall distinguish `Draf di perangkat`, `Menunggu koneksi`, `Terkirim` and `Periksa perubahan`. Conflicts shall show saved and pending selections side by side. The commit time appears after server acknowledgement.
-- UX-003: When previewing a report or export, the system shall show unit, covered dates, scope, as-of day, withheld/missing counts and source version. The workbook for manually entering e-Rapor counts shall be labelled `Salin rekap ke e-Rapor`.
+- UX-003: When previewing a report or export, the system shall show unit, covered dates, scope, as-of day, withheld/missing counts and source version. The workbook for manually entering e-Rapor counts shall be downloaded by a button labelled `Unduh rekap`.
 - UX-004: When an absence notice is delivered, the system shall use neutral Indonesian and an authenticated destination. It shall omit the pupil's name, class, illness and absence category from email, push and lock-screen copy.
 
 ## Business Rules

@@ -1,4 +1,3 @@
-import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Select } from "@cendekia/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
@@ -36,14 +35,9 @@ export function SemesterSelect({
       className="sm:w-72"
       value={value}
       onValueChange={onChange}
-      options={options.map(({ id, number, year, startsOn, endsOn }) => ({
+      options={options.map(({ id, number, year }) => ({
         value: id,
-        label: m.recap_semester_name({
-          number,
-          year,
-          from: formatCalendarMonth(startsOn.slice(0, 7)),
-          to: formatCalendarMonth(endsOn.slice(0, 7)),
-        }),
+        label: m.recap_semester_name({ number, year }),
       }))}
     />
   );
