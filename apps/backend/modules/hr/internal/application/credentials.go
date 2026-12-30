@@ -149,18 +149,9 @@ func (s *Service) SaveCredential(ctx context.Context, c d.Credential, number str
 	if _, err = s.colleague(ctx, me, c.Staff); err != nil {
 		return c, err
 	}
-	var gone error // the superior no longer works here, which only an existing line may keep
-	if c.Kind == d.Superior {
-		if number != "" || c.SuperiorID == (value.ID{}) {
-			return c, &d.FieldError{Field: "superiorId", Message: "Pilih atasan tanpa nomor BPJS"}
-		}
-		if _, err = s.colleague(ctx, me, c.SuperiorID); errors.Is(err, d.ErrNotFound) {
-			gone = err
-		} else if err != nil {
-			return c, err
-		}
-	} else if c.SuperiorID != (value.ID{}) || (c.Kind != "health" && c.Kind != "employment") {
-		return c, &d.FieldError{Field: "kind", Message: "Pilih jenis kepesertaan tanpa atasan"}
+	gone, err := s.superiorLeft(ctx, me, c, number)
+	if err != nil {
+		return c, err
 	}
 	err = s.Store.Files(ctx, true, func(tx Files) error {
 		// All reporting lines in the school must serialize, even for different staff.
@@ -175,8 +166,8 @@ func (s *Service) SaveCredential(ctx context.Context, c d.Credential, number str
 		if err != nil {
 			return err
 		}
-		if gone != nil && !slices.ContainsFunc(rows, c.SameLine) {
-			return gone
+		if gone && !slices.ContainsFunc(rows, c.SameLine) {
+			return d.ErrNotFound
 		}
 		if err := s.prepareCredential(ctx, &c, rows, number); err != nil {
 			return err
@@ -188,6 +179,25 @@ func (s *Service) SaveCredential(ctx context.Context, c d.Credential, number str
 		return tx.Record(ctx, Change{Action: "hr.credential.update", Target: "hr.credential", ID: c.ID, Fields: map[string]any{"kind": c.Kind}})
 	})
 	return c, err
+}
+
+// superiorLeft checks what the record holds and reports whether its superior no longer works here,
+// which only an existing line may keep.
+func (s *Service) superiorLeft(ctx context.Context, me Person, c d.Credential, number string) (bool, error) {
+	if c.Kind != d.Superior {
+		if c.SuperiorID != (value.ID{}) || (c.Kind != "health" && c.Kind != "employment") {
+			return false, &d.FieldError{Field: "kind", Message: "Pilih jenis kepesertaan tanpa atasan"}
+		}
+		return false, nil
+	}
+	if number != "" || c.SuperiorID == (value.ID{}) {
+		return false, &d.FieldError{Field: "superiorId", Message: "Pilih atasan tanpa nomor BPJS"}
+	}
+	_, err := s.colleague(ctx, me, c.SuperiorID)
+	if errors.Is(err, d.ErrNotFound) {
+		return true, nil
+	}
+	return false, err
 }
 
 func (s *Service) prepareCredential(ctx context.Context, c *d.Credential, rows []d.Credential, number string) error {
