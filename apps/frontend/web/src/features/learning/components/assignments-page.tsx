@@ -36,10 +36,11 @@ type Props = {
   canWrite: boolean;
   /** Whether the school lets pupils hand in on screen. */
   screens: boolean;
+  rubrics: boolean;
 };
 
 /** Assignments (spec 0041). Work that is not saved keeps the page where it is until the person decides. */
-export function AssignmentsPage({ unit: scope, canWrite, screens }: Props) {
+export function AssignmentsPage({ unit: scope, canWrite, screens, rubrics }: Props) {
   const [asked, ask] = useQueryStates(parameters, { history: "push" });
   const [unitParameter, setUnitParameter] = useUnitParameter();
   const page = useHeld(
@@ -68,6 +69,7 @@ export function AssignmentsPage({ unit: scope, canWrite, screens }: Props) {
           id={tugas}
           canWrite={canWrite}
           screens={screens}
+          rubrics={rubrics}
           onDirty={page.hold}
           onBack={() => void ask({ tugas: null })}
         />

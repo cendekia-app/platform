@@ -21,6 +21,7 @@ import { ChildPickup } from "./child-pickup";
 import { ChildPocketMoney } from "./child-pocket-money";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildRides } from "./child-rides";
+import { ChildRubrics } from "./child-rubrics";
 import { ChildSavings } from "./child-savings";
 import { ChildTasks } from "./child-tasks";
 import { ChildVocational } from "./child-vocational";
@@ -87,6 +88,7 @@ export function ChildPage({
         <ChildVocational child={child.id} />
         <ChildMemorisation child={child.id} />
         {child.self && <ChildReportCards child={child.id} />}
+        {child.self && <ChildRubrics child={child.id} />}
         <ChildAnnouncements child={child.id} recordOpening={!child.self} />
       </div>
     </div>
@@ -109,7 +111,10 @@ function GuardianBook({
         <ChildMessages child={child.id} />
       </Destination>
       <Destination id="child-reports">
-        <ChildReportCards child={child.id} />
+        <div className="flex flex-col gap-4">
+          <ChildReportCards child={child.id} />
+          <ChildRubrics child={child.id} />
+        </div>
       </Destination>
       <Destination id="child-savings">
         <ChildSavings child={child.id} />

@@ -1,3 +1,4 @@
+import type { Criterion } from "@cendekia/api-client/grading";
 import type {
   Assignment,
   AssignmentLine,
@@ -8,6 +9,7 @@ import type {
 import { m } from "@cendekia/i18n/messages";
 
 import { readPupilTable } from "~/lib/pasted-table";
+import { rubricScore } from "~/lib/rubric";
 import type { ExportTable } from "~/lib/spreadsheet";
 
 export type State = NonNullable<PupilWork["state"]>;
@@ -20,12 +22,13 @@ const names: Record<State, () => string> = {
 export const states = Object.keys(names) as State[];
 export const stateName = (state: State) => names[state]();
 
-/** What the teacher sees for one pupil: the state, and the score and the note as typed. */
-export type Draft = { state?: State; score: string; note?: string };
+/** What the teacher sees for one pupil: the state, the score and the note as typed, and the rubric levels picked. */
+export type Draft = { state?: State; score: string; note?: string; levels?: readonly number[] };
 /** Only pupils whose record differs from what is saved. */
 export type Drafts = Readonly<Record<string, Draft>>;
 
-const saved = ({ state, score, note }: AssignmentPupil): Draft => ({
+const saved = ({ state, score, note, levels }: AssignmentPupil): Draft => ({
+  ...(levels ? { levels } : {}),
   ...(state ? { state } : {}),
   score: score === undefined ? "" : String(score),
   ...(note ? { note } : {}),
@@ -36,15 +39,20 @@ export const shown = (pupil: AssignmentPupil, drafts: Drafts) =>
 function put(drafts: Drafts, pupil: AssignmentPupil, next: Draft): Drafts {
   const now = saved(pupil);
   const { [pupil.studentId]: _, ...others } = drafts;
-  const same = now.state === next.state && now.score === next.score && now.note === next.note;
+  const same =
+    now.state === next.state &&
+    now.score === next.score &&
+    now.note === next.note &&
+    String(now.levels) === String(next.levels);
   return same ? others : { ...others, [pupil.studentId]: next };
 }
 
 /** A pupil without a record has nothing else, and one who is excused has no score. */
 export const setState = (drafts: Drafts, pupil: AssignmentPupil, state: State | undefined) => {
-  const now = shown(pupil, drafts);
-  const score = state === "excused" ? "" : now.score;
-  return put(drafts, pupil, state ? { ...now, state, score } : { score: "" });
+  const { levels, ...now } = shown(pupil, drafts);
+  const kept =
+    state === "excused" ? { score: "" } : { score: now.score, ...(levels && { levels }) };
+  return put(drafts, pupil, state ? { ...now, state, ...kept } : { score: "" });
 };
 
 /** A score means that the work came in, unless the teacher said otherwise. */
@@ -52,6 +60,24 @@ export const setScore = (drafts: Drafts, pupil: AssignmentPupil, score: string) 
   const now = shown(pupil, drafts);
   const state = now.state ?? (score ? "handed_in" : undefined);
   return put(drafts, pupil, { ...now, ...(state ? { state } : {}), score });
+};
+
+/** The levels picked on a rubric give the score. Without levels the score goes. */
+export const setLevels = (
+  drafts: Drafts,
+  pupil: AssignmentPupil,
+  criteria: readonly Criterion[],
+  levels: readonly number[] | undefined,
+) => {
+  const { levels: _, ...now } = shown(pupil, drafts);
+  const state = now.state ?? (levels ? "handed_in" : undefined);
+  const score = levels ? String(rubricScore(criteria, levels)) : "";
+  return put(drafts, pupil, {
+    ...now,
+    ...(state ? { state } : {}),
+    score,
+    ...(levels && { levels }),
+  });
 };
 
 export const setNote = (drafts: Drafts, pupil: AssignmentPupil, text: string) => {
@@ -72,11 +98,12 @@ export const isOpen = ({ state, score }: Draft, scored: boolean) =>
   !state || (scored && score === "" && (state === "handed_in" || state === "late"));
 
 export const toChanges = (drafts: Drafts): AssignmentWork => ({
-  items: Object.entries(drafts).map(([studentId, { state, score, note }]) => {
+  items: Object.entries(drafts).map(([studentId, { state, score, note, levels }]) => {
     const change: AssignmentWork["items"][number] = { studentId };
     if (state) change.state = state;
     if (score !== "") change.score = Number(score);
     if (note) change.note = note;
+    if (levels) change.levels = [...levels];
     return change;
   }),
 });

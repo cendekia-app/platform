@@ -10,6 +10,7 @@ import {
   planLessons,
   saveAssignmentWork,
   sendAssignmentScores,
+  setAssignmentRubric,
   updateAssignment,
   updateLessonPlan,
   type Assignment,
@@ -69,6 +70,10 @@ export const learningApi = {
   discard: (unit: string, one: Ref) => discardAssignment(one.id, atVersion(unit, one.version)),
   saveWork: (unit: string, one: Ref, body: AssignmentWork) =>
     ok<Assignment>(saveAssignmentWork(one.id, body, atVersion(unit, one.version))),
+  setRubric: (unit: string, one: Ref, rubricId: string | undefined) =>
+    ok<Assignment>(
+      setAssignmentRubric(one.id, rubricId ? { rubricId } : {}, atVersion(unit, one.version)),
+    ),
   send: (unit: string, one: Ref, body: AssignmentSendForm) =>
     ok<AssignmentSent>(sendAssignmentScores(one.id, body, atVersion(unit, one.version))),
 };

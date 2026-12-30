@@ -18,6 +18,7 @@ const assessment = (id: string, weight: number) => ({
   kind: "topic" as const,
   title: id,
   topic: id,
+  sourced: false,
 });
 const rules = {
   method: "average" as const,

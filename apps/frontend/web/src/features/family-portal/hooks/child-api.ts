@@ -44,7 +44,7 @@ import {
 } from "@cendekia/api-client/coop";
 import { listChildCourses } from "@cendekia/api-client/course";
 import { getChildSavings } from "@cendekia/api-client/finance";
-import { listChildReportCards } from "@cendekia/api-client/grading";
+import { listChildReportCards, listChildRubricResults } from "@cendekia/api-client/grading";
 import {
   answerChildPlan,
   type ChildPlanAnswer,
@@ -366,6 +366,17 @@ export const childReportCardsQuery = (child: string) =>
       orAbsent(async () => {
         const result = await listChildReportCards(about(child));
         if (result.status !== 200) throw new Error("listChildReportCards");
+        return result.data;
+      }),
+  });
+
+export const childRubricsQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "rubrics"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildRubricResults(about(child));
+        if (result.status !== 200) throw new Error("listChildRubricResults");
         return result.data;
       }),
   });

@@ -10,7 +10,7 @@ import { FinalScore, PupilName, type EntryProps } from "./score-table";
 const final = "final";
 
 /** The same scores on a phone: one assessment at a time, filled in from top to bottom. */
-export function ScoreColumn({ book, scores, editable, pupils, onPupil }: EntryProps) {
+export function ScoreColumn({ book, scores, editable, pupils, onPupil, onScore }: EntryProps) {
   const list = useRef<HTMLUListElement>(null);
   const [picked, pick] = useState<string>();
   const assessment = book.plan.find(({ id }) => id === picked) ?? book.plan[0];
@@ -67,6 +67,7 @@ export function ScoreColumn({ book, scores, editable, pupils, onPupil }: EntryPr
                   cell={`${row}:0`}
                   onType={(text) => scores.type(pupil, assessment.id, text)}
                   onKeyDown={next}
+                  onScore={() => onScore(pupil, assessment)}
                 />
               )}
             </li>
