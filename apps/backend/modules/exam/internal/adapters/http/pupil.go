@@ -13,26 +13,29 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
 )
 
 // StudentExam is what a pupil reads about an exam. The code is never part of it.
 type StudentExam struct {
-	ID           value.ID   `json:"id" format:"uuid" maxLength:"36"`
-	Title        string     `json:"title" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	SubjectName  string     `json:"subjectName" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Minutes      int32      `json:"minutes" minimum:"5" maximum:"300"`
-	Instructions string     `json:"instructions" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
-	Questions    int32      `json:"questions" minimum:"0" maximum:"100"`
-	OpensAt      time.Time  `json:"opensAt" format:"date-time" maxLength:"35"`
-	ClosesAt     time.Time  `json:"closesAt" format:"date-time" maxLength:"35"`
-	State        string     `json:"state" enum:"upcoming,open,running,finished,closed" maxLength:"8" doc:"closed: it closed and the pupil never started on screen."`
-	SecondsLeft  int32      `json:"secondsLeft" minimum:"0" maximum:"10000000" doc:"While running. The device counts down from it, whatever its own clock says."`
-	EndsAt       *time.Time `json:"endsAt,omitempty" format:"date-time" maxLength:"35" doc:"Present after a start."`
-	FinishedAt   *time.Time `json:"finishedAt,omitempty" format:"date-time" maxLength:"35" doc:"When the pupil handed in."`
-	Guard        string     `json:"guard" enum:"none,focus,locked" maxLength:"6" doc:"focus: the exam wants the full screen and locks when the pupil keeps leaving it. locked: it also starts only in Safe Exam Browser."`
-	Held         bool       `json:"held" doc:"Locked until a teacher lets the pupil go on."`
-	Mark         *int32     `json:"mark,omitempty" minimum:"0" maximum:"100" doc:"Once the teacher sent the marks to the grade book."`
+	ID           value.ID                  `json:"id" format:"uuid" maxLength:"36"`
+	Title        string                    `json:"title" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	SubjectName  string                    `json:"subjectName" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Minutes      int32                     `json:"minutes" minimum:"5" maximum:"300"`
+	Instructions string                    `json:"instructions" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Questions    int32                     `json:"questions" minimum:"0" maximum:"100"`
+	OpensAt      time.Time                 `json:"opensAt" format:"date-time" maxLength:"35"`
+	ClosesAt     time.Time                 `json:"closesAt" format:"date-time" maxLength:"35"`
+	State        string                    `json:"state" enum:"upcoming,open,running,finished,closed" maxLength:"8" doc:"closed: it closed and the pupil never started on screen."`
+	SecondsLeft  int32                     `json:"secondsLeft" minimum:"0" maximum:"10000000" doc:"While running. The device counts down from it, whatever its own clock says."`
+	EndsAt       *time.Time                `json:"endsAt,omitempty" format:"date-time" maxLength:"35" doc:"Present after a start."`
+	FinishedAt   *time.Time                `json:"finishedAt,omitempty" format:"date-time" maxLength:"35" doc:"When the pupil handed in."`
+	Guard        string                    `json:"guard" enum:"none,focus,locked" maxLength:"6" doc:"focus: the exam wants the full screen and locks when the pupil keeps leaving it. locked: it also starts only in Safe Exam Browser."`
+	Held         bool                      `json:"held" doc:"Locked until a teacher lets the pupil go on."`
+	Mark         *int32                    `json:"mark,omitempty" minimum:"0" maximum:"100" doc:"Once the teacher sent the marks to the grade book."`
+	Rubrics      []grading.PublishedRubric `json:"rubrics,omitempty" maxItems:"100" doc:"The levels per essay question, with the mark."`
 }
 
 type StudentExams struct {
@@ -213,7 +216,7 @@ func (h Handler) pupilContracts(c app.Contracts) {
 
 func studentExam(x application.PupilExam) StudentExam {
 	out := StudentExam{ID: x.ID, Title: x.Title, SubjectName: x.Subject, Minutes: x.Minutes, Instructions: x.Instructions, Questions: x.Questions, OpensAt: x.Opens, ClosesAt: x.Closes,
-		State: x.State, EndsAt: x.EndsAt, FinishedAt: x.FinishedAt, Mark: x.Mark, Guard: x.Guard, Held: x.Held}
+		State: x.State, EndsAt: x.EndsAt, FinishedAt: x.FinishedAt, Mark: x.Mark, Guard: x.Guard, Held: x.Held, Rubrics: x.Rubrics}
 	if x.State == application.Running {
 		out.SecondsLeft = x.SecondsLeft
 	}

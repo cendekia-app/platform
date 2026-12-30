@@ -12,8 +12,17 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import type { Unsaved } from "~/components/forms/save-bar";
+import { useWhenChanged } from "~/hooks/use-when-changed";
 
-import { invalidCount, markAbsent, toChanges, typeCell, type Drafts } from "../model/answers";
+import {
+  invalidCount,
+  judgeCell,
+  markAbsent,
+  toChanges,
+  typeCell,
+  withoutLevels,
+  type Drafts,
+} from "../model/answers";
 import { examApi, keys } from "./exam-api";
 
 /** What was typed for one class and is still to save. Another device's save never disappears under it. */
@@ -22,6 +31,9 @@ export function useAnswers(unit: string, sitting: ExamSitting) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const key = keys.sitting(unit, sitting.id);
   const items = sitting.paper.items;
+  useWhenChanged(JSON.stringify(items.map(({ rubric }) => rubric)), () =>
+    setDrafts((now) => withoutLevels(now, sitting.items)),
+  );
   const reload = () => void client.invalidateQueries({ queryKey: key });
   const replace = (next: ExamSitting) => {
     client.setQueryData(key, next);
@@ -62,6 +74,8 @@ export function useAnswers(unit: string, sitting: ExamSitting) {
     reload,
     type: (pupil: ExamPupil, item: ExamItem, text: string) =>
       change((now) => typeCell(now, pupil, item, text)),
+    judge: (pupil: ExamPupil, item: ExamItem, levels: number[] | undefined) =>
+      change((now) => judgeCell(now, pupil, item, levels)),
     absent: (pupil: ExamPupil, away: boolean) => change((now) => markAbsent(now, pupil, away)),
     bring: (found: Drafts) => change((now) => ({ ...now, ...found })),
   };

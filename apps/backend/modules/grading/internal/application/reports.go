@@ -368,6 +368,9 @@ func (s *Service) PublishReport(ctx context.Context, class, semester value.ID, v
 		if err := tx.Issue(ctx, issue, by); err != nil {
 			return Change{}, err
 		}
+		if err := publishRubrics(ctx, tx, w.sheet); err != nil {
+			return Change{}, err
+		}
 		w.sheet.Report.Status, w.sheet.Report.Reason = d.Published, ""
 		return Change{Action: "grading.report_card.publish", Fields: map[string]any{"status": d.Published, "pupils": len(cards), "issued": len(issue)}}, tx.SaveReport(ctx, &w.sheet.Report, by)
 	})

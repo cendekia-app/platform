@@ -5,8 +5,11 @@ import { Input } from "@cendekia/ui/components/input";
 import { cn } from "@cendekia/ui/lib/utils";
 import { useRef, type KeyboardEvent } from "react";
 
+import { RubricScoreButton } from "~/components/rubric/rubric-score-button";
+import { leaves } from "~/hooks/use-cell-keys";
+
 import type { Answers } from "../hooks/use-answers";
-import { isAbsent, isFull, readAnswer, shown, type Draft } from "../model/answers";
+import { isAbsent, isFull, levelsOf, readAnswer, shown, type Draft } from "../model/answers";
 import { canType, isWorking } from "../model/progress";
 import { hasKey, perLine } from "../model/question";
 
@@ -33,13 +36,13 @@ export function AnswerTable({ items, pupils, answers, editable }: EntryProps) {
     next?.focus();
     return !!next;
   };
-  function move(event: KeyboardEvent<HTMLInputElement>, row: number, column: number) {
+  function move(event: KeyboardEvent<HTMLElement>, row: number, column: number) {
     const step = steps[event.key];
     if (!step || event.nativeEvent.isComposing) return;
+    // Enter on the button of a rubric opens its levels.
+    if (event.key === "Enter" && !(event.currentTarget instanceof HTMLInputElement)) return;
     const [down, across] = step;
-    const { selectionStart: from, selectionEnd: to, value } = event.currentTarget;
-    const whole = from === 0 && to === value.length;
-    if (across && !whole && !(from === to && from === (across > 0 ? value.length : 0))) return;
+    if (across && !leaves(event.currentTarget, across)) return;
     event.preventDefault();
     // Absent pupils have no cells: go past them.
     if (across) focus(row, column + across);
@@ -101,6 +104,7 @@ export function AnswerTable({ items, pupils, answers, editable }: EntryProps) {
                       <td key={item.number} className="text-center">
                         <AnswerCell
                           {...{ item, pupil, draft }}
+                          onJudge={(levels) => answers.judge(pupil, item, levels)}
                           editable={editable && canType(item, pupil)}
                           cell={`${row}:${column}`}
                           onKeyDown={(event) => move(event, row, column)}
@@ -135,15 +139,17 @@ function AnswerCell({
   editable,
   cell,
   onType,
+  onJudge,
   onKeyDown,
 }: {
   item: ExamItem;
   pupil: ExamPupil;
   draft?: Draft;
+  onJudge: (levels: number[] | undefined) => void;
   editable: boolean;
   cell: string;
   onType: (text: string) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }) {
   const text = shown(item, pupil, draft);
   const { kind, options, key } = item.question;
@@ -151,6 +157,19 @@ function AnswerCell({
   const wrong = keyed && text !== "" && readAnswer(item, text) !== key;
   if (!editable)
     return <span className={cn("tabular", wrong && "text-warning-ink")}>{text || "–"}</span>;
+  if (item.rubric)
+    return (
+      <RubricScoreButton
+        data-cell={cell}
+        className="w-14"
+        title={m.exm_cell({ number: item.number, name: pupil.name })}
+        criteria={item.rubric}
+        chosen={levelsOf(item, pupil, draft)}
+        score={text}
+        onPick={onJudge}
+        onKeyDown={onKeyDown}
+      />
+    );
   return (
     <Input
       data-cell={cell}

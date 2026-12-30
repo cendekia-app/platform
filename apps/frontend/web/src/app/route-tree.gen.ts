@@ -33,6 +33,7 @@ import { Route as AdmissionsOnwardRouteImport } from "./routes/admissions/onward
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
+import { Route as AssessmentRubricsRouteImport } from "./routes/assessment/rubrics";
 import { Route as AttendanceDevicesRouteImport } from "./routes/attendance/devices";
 import { Route as AttendanceFollowUpsRouteImport } from "./routes/attendance/follow-ups";
 import { Route as AttendanceLeaveRouteImport } from "./routes/attendance/leave";
@@ -288,6 +289,11 @@ const AssessmentGradebookRoute = AssessmentGradebookRouteImport.update({
 const AssessmentReportCardsRoute = AssessmentReportCardsRouteImport.update({
   id: "/assessment/report-cards",
   path: "/assessment/report-cards",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AssessmentRubricsRoute = AssessmentRubricsRouteImport.update({
+  id: "/assessment/rubrics",
+  path: "/assessment/rubrics",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AttendanceDevicesRoute = AttendanceDevicesRouteImport.update({
@@ -997,6 +1003,7 @@ export interface FileRoutesByFullPath {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/assessment/rubrics": typeof AssessmentRubricsRoute;
   "/attendance/devices": typeof AttendanceDevicesRoute;
   "/attendance/follow-ups": typeof AttendanceFollowUpsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
@@ -1157,6 +1164,7 @@ export interface FileRoutesByTo {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/assessment/rubrics": typeof AssessmentRubricsRoute;
   "/attendance/devices": typeof AttendanceDevicesRoute;
   "/attendance/follow-ups": typeof AttendanceFollowUpsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
@@ -1318,6 +1326,7 @@ export interface FileRoutesById {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/assessment/rubrics": typeof AssessmentRubricsRoute;
   "/attendance/devices": typeof AttendanceDevicesRoute;
   "/attendance/follow-ups": typeof AttendanceFollowUpsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
@@ -1480,6 +1489,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/assessment/rubrics"
     | "/attendance/devices"
     | "/attendance/follow-ups"
     | "/attendance/leave"
@@ -1640,6 +1650,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/assessment/rubrics"
     | "/attendance/devices"
     | "/attendance/follow-ups"
     | "/attendance/leave"
@@ -1800,6 +1811,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/assessment/rubrics"
     | "/attendance/devices"
     | "/attendance/follow-ups"
     | "/attendance/leave"
@@ -1961,6 +1973,7 @@ export interface RootRouteChildren {
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
+  AssessmentRubricsRoute: typeof AssessmentRubricsRoute;
   AttendanceDevicesRoute: typeof AttendanceDevicesRoute;
   AttendanceFollowUpsRoute: typeof AttendanceFollowUpsRoute;
   AttendanceLeaveRoute: typeof AttendanceLeaveRoute;
@@ -2265,6 +2278,13 @@ declare module "@tanstack/react-router" {
       path: "/assessment/report-cards";
       fullPath: "/assessment/report-cards";
       preLoaderRoute: typeof AssessmentReportCardsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/assessment/rubrics": {
+      id: "/assessment/rubrics";
+      path: "/assessment/rubrics";
+      fullPath: "/assessment/rubrics";
+      preLoaderRoute: typeof AssessmentRubricsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/attendance/devices": {
@@ -3233,6 +3253,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
+  AssessmentRubricsRoute: AssessmentRubricsRoute,
   AttendanceDevicesRoute: AttendanceDevicesRoute,
   AttendanceFollowUpsRoute: AttendanceFollowUpsRoute,
   AttendanceLeaveRoute: AttendanceLeaveRoute,

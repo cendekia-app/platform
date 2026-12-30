@@ -8,6 +8,7 @@ function AssignmentsRoute() {
   const canWrite = useCanWrite(path, "learning.assignment.update");
   const accounts = useIsReleased("access.student_accounts");
   const screens = useIsReleased("learning.online_work") && accounts;
-  return <AssignmentsPage unit={useScopeUnit()} canWrite={canWrite} screens={screens} />;
+  const rubrics = useCanWrite("/assessment/rubrics", "grading.gradebook.update");
+  return <AssignmentsPage {...{ canWrite, screens, rubrics }} unit={useScopeUnit()} />;
 }
 export const Route = createFileRoute("/lms/assignments")({ component: AssignmentsRoute });

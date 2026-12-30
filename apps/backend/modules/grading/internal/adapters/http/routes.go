@@ -103,6 +103,7 @@ func (h Handler) contracts(c app.Contracts) {
 	h.familyContracts(c)
 	h.bookContracts(c)
 	h.reportContracts(c)
+	h.rubricContracts(c)
 }
 
 func (h Handler) bookContracts(c app.Contracts) {

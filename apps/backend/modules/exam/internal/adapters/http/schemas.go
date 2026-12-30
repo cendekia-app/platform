@@ -6,6 +6,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 )
 
 type ExamMedia struct {
@@ -140,10 +141,11 @@ type ExamPaperPage struct {
 }
 
 type ExamItem struct {
-	Number    int32        `json:"number" minimum:"1" maximum:"100"`
-	Points    int32        `json:"points" minimum:"1" maximum:"100"`
-	MaxPoints int32        `json:"maxPoints" minimum:"1" maximum:"1000" doc:"What a pupil can earn, with every line counted."`
-	Question  ExamQuestion `json:"question" doc:"The bank's question while the exam is a draft, the exam's own copy once it is final."`
+	Number    int32               `json:"number" minimum:"1" maximum:"100"`
+	Points    int32               `json:"points" minimum:"1" maximum:"100"`
+	MaxPoints int32               `json:"maxPoints" minimum:"1" maximum:"1000" doc:"What a pupil can earn, with every line counted."`
+	Question  ExamQuestion        `json:"question" doc:"The bank's question while the exam is a draft, the exam's own copy once it is final."`
+	Rubric    []grading.Criterion `json:"rubric,omitempty" maxItems:"10" doc:"In a sitting: the criteria this essay is scored with for this class."`
 }
 
 type ExamPaper struct {
@@ -218,9 +220,10 @@ type ExamExtraTime struct {
 }
 
 type ExamAnswer struct {
-	Number int32  `json:"number" minimum:"1" maximum:"100"`
-	Answer string `json:"answer" maxLength:"10" pattern:"^[A-Z-]*$" doc:"Letters of the paper, - for a question left blank, empty when a teacher marks the kind."`
-	Points int32  `json:"points" minimum:"0" maximum:"1000"`
+	Number int32   `json:"number" minimum:"1" maximum:"100"`
+	Answer string  `json:"answer" maxLength:"10" pattern:"^[A-Z-]*$" doc:"Letters of the paper, - for a question left blank, empty when a teacher marks the kind."`
+	Points int32   `json:"points" minimum:"0" maximum:"1000"`
+	Levels []int32 `json:"levels,omitempty" maxItems:"10" minimum:"0" maximum:"5" doc:"The level chosen per criterion of the question's rubric, from 0."`
 }
 
 type ExamPupil struct {
@@ -245,6 +248,7 @@ type ExamAnswerChange struct {
 	Number int32   `json:"number" minimum:"1" maximum:"100"`
 	Answer *string `json:"answer,omitempty" minLength:"1" maxLength:"20" pattern:"^[A-Za-z, -]*$" doc:"For questions with a key."`
 	Points *int32  `json:"points,omitempty" minimum:"0" maximum:"100" doc:"For short answers and essays."`
+	Levels []int32 `json:"levels,omitempty" maxItems:"10" minimum:"0" maximum:"5" doc:"On an essay with a rubric: the level per criterion, from 0. The points follow from them."`
 }
 
 type ExamPupilChange struct {
@@ -255,6 +259,10 @@ type ExamPupilChange struct {
 
 type ExamAnswerChanges struct {
 	Items []ExamPupilChange `json:"items" minItems:"1" maxItems:"500"`
+}
+
+type ExamItemRubric struct {
+	RubricID *value.ID `json:"rubricId,omitempty" format:"uuid" maxLength:"36" doc:"Absent takes the rubric off."`
 }
 
 type ExamResultForm struct {
@@ -403,11 +411,14 @@ func paperBody(p application.PaperSheet, by names) ExamPaper {
 
 func sittingBody(s application.AnswerSheet) ExamSitting {
 	out := ExamSitting{ExamSittingLine: sittingLine(s.SittingLine), Paper: paperBody(application.PaperSheet{Paper: s.Paper}, nil), Items: make([]ExamPupil, len(s.Rows))}
+	for n, item := range s.Paper.Items {
+		out.Paper.Items[n].Rubric = s.Rubrics[item.ID].Criteria
+	}
 	for i, r := range s.Rows {
 		p := ExamPupil{StudentID: r.Pupil.ID, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Absent: r.Result.Absent, Complete: r.Done, Mark: r.Mark, Answers: []ExamAnswer{}, Texts: []ExamText{}, Seat: seatBody(s.ID, r.Seat)}
 		for n, item := range s.Paper.Items {
 			if x, ok := r.Result.Responses[item.ID]; ok {
-				p.Answers = append(p.Answers, ExamAnswer{Number: int32(n) + 1, Answer: x.Answer, Points: x.Points}) //nolint:gosec // At most 100 items.
+				p.Answers = append(p.Answers, ExamAnswer{Number: int32(n) + 1, Answer: x.Answer, Points: x.Points, Levels: s.Rubrics[item.ID].Levels[r.Pupil.ID]}) //nolint:gosec // At most 100 items.
 			}
 			if r.Seat != nil && r.Seat.Over && !domain.HasKey(item.Question.Kind) && r.Seat.Answers[item.ID] != "" {
 				p.Texts = append(p.Texts, ExamText{Number: int32(n) + 1, Text: r.Seat.Answers[item.ID]}) //nolint:gosec // At most 100 items.

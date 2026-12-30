@@ -83,6 +83,7 @@ export function PupilSheet({
                 key={assessment.id}
                 title={assessment.title}
                 topic={assessment.topic}
+                judged={!!assessment.rubric}
                 name={assessment.id}
                 row={rows[assessment.id] ?? { score: "", remedial: "", excused: false }}
                 passing={book.passing}
@@ -136,6 +137,7 @@ export function PupilSheet({
 function AssessmentRow({
   title,
   topic,
+  judged,
   name,
   row,
   passing,
@@ -144,6 +146,8 @@ function AssessmentRow({
 }: {
   title: string;
   topic: string;
+  /** The score comes from a rubric and is not typed. */
+  judged: boolean;
   name: string;
   row: Row;
   passing: number;
@@ -162,7 +166,11 @@ function AssessmentRow({
       </div>
       {!row.excused && (
         <div className="grid grid-cols-2 gap-4">
-          <Field label={m.grd_score()} error={errors[`${name}-score`]}>
+          <Field
+            label={m.grd_score()}
+            hint={judged ? m.rub_from_rubric() : undefined}
+            error={errors[`${name}-score`]}
+          >
             <Input
               name={`${name}-score`}
               inputMode="numeric"
@@ -170,6 +178,7 @@ function AssessmentRow({
               pattern={whole}
               title={m.grd_score_invalid()}
               className="tabular"
+              readOnly={judged}
               value={row.score}
               onChange={(event) => onChange({ ...row, score: event.target.value })}
             />

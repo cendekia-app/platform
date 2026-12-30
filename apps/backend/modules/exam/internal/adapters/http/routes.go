@@ -97,6 +97,12 @@ type (
 		app.ReadVersion
 		Body ExamAnswerChanges
 	}
+	rubricInput struct {
+		SittingPath
+		Number int `path:"number" minimum:"1" maximum:"100" doc:"Place of the essay on the paper."`
+		app.ReadVersion
+		Body ExamItemRubric
+	}
 	sendInput struct {
 		SittingPath
 		app.ReadVersion
@@ -208,6 +214,10 @@ func (h Handler) sittingContracts(c app.Contracts) {
 		OperationID: "saveExamAnswers", Method: "PATCH", Path: sittedAt + "/answers", Summary: "Record answers and points", RequestBody: body("Only what changed."),
 		Description: "What has a key is marked at once." + always + changed + ", exam-state.", Errors: []int{409, 412, 428},
 	}, h.saveAnswers)
+	app.Handle[rubricInput, app.PrivateBody[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
+		OperationID: "setExamItemRubric", Method: "PUT", Path: sittedAt + "/items/{number}/rubric", Summary: "Nilai soal uraian dengan rubrik", RequestBody: body("The rubric."),
+		Description: "For this class, before the first points; its highest total is the points of the question." + always + changed + ", exam-state, rubric-points, rubric-scored, rubric-retired.", Errors: []int{409, 412, 428},
+	}, h.setRubric)
 	app.Handle[sendInput, app.PrivateBody[ExamResultsSent]](c, "unit", "exam.result.update", huma.Operation{
 		OperationID: "sendExamResults", Method: "POST", Path: sittedAt + "/send", Summary: "Send the marks to the grade book", DefaultStatus: 200, RequestBody: body("How the assessment appears there."),
 		Description: "Sending again updates the scores of the same assessment; what is set for it in the grade book and remedial scores stay." + always + changed + ", exam-incomplete, gradebook-locked, report-locked, gradebook-narrative, gradebook-full.", Errors: []int{409, 412, 428},
