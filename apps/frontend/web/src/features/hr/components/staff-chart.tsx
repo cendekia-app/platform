@@ -1,104 +1,90 @@
-import type { EmployeeSummary } from "@cendekia/api-client/hr";
-import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
-import { DatePicker } from "@cendekia/ui/components/date-picker";
-import { Field } from "@cendekia/ui/components/field";
-import { Block } from "@cendekia/ui/components/page";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 
 import { hrApi } from "../hooks/hr-api";
-import { degreeGap, hierarchy } from "../model/credentials";
+import { hierarchy, type StaffBranch } from "../model/credentials";
 import { positionsOf } from "../model/employee";
 
-export function StaffChart({
-  unit,
-  employees,
-  onOpen,
-}: {
-  unit: string;
-  employees: EmployeeSummary[];
-  onOpen: (id: string) => void;
-}) {
-  const [on, select] = useState(() => formatIsoDate(new Date()));
+type OpenFile = { current: Set<string>; onOpen: (id: string) => void };
+
+export function StaffChart({ unit, on, ...files }: OpenFile & { unit: string; on: string }) {
   const query = useQuery({
     queryKey: ["hr", unit, "chart", on],
     queryFn: () => hrApi.chart(unit, on),
     gcTime: 0,
   });
-  const gaps = employees.filter((person) => degreeGap(person));
   return (
-    <Block className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]">
-      <Card>
-        <CardHeader title={m.hr_chart()} />
-        <CardBody>
-          <Field label={m.hr_chart_on()}>
-            <DatePicker
-              required
-              value={on}
-              onChange={(next) => {
-                if (next) select(next);
-              }}
-            />
-          </Field>
-          <ListState query={query} explain={errorMessage}>
-            {({ items }) =>
-              items.length === 0 ? (
-                <p>{m.hr_no_positions()}</p>
-              ) : (
-                <ul className="divide-y">
-                  {hierarchy(items).map(({ person, depth, superior }) => (
-                    <li key={person.staffId} className="py-3">
-                      <div
-                        className={
-                          [
-                            "",
-                            "ms-3 border-s-2 ps-3",
-                            "ms-6 border-s-2 ps-3",
-                            "ms-9 border-s-2 ps-3",
-                          ][depth] ?? "ms-12 border-s-2 ps-3"
-                        }
-                      >
-                        <strong>{person.name}</strong>
-                        <p className="text-sm">{positionsOf(person)}</p>
-                        <p className="text-sm">
-                          {superior ? m.hr_superior() + " · " + superior : m.hr_no_superior()}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )
-            }
-          </ListState>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardHeader title={m.hr_gaps()} />
-        <CardBody>
-          <p className="text-sm">{m.hr_qualification()}</p>
-          <a
-            className="text-sm underline"
-            href="https://peraturan.go.id/files/permendikbudristek-no-19-tahun-2024.pdf#page=3"
-          >
-            {m.hr_rule()}
-          </a>
-          {gaps.length === 0 && <p className="py-3">{m.hr_no_gaps()}</p>}
-          <ul className="divide-y">
-            {gaps.map((person) => (
-              <li className="py-3" key={person.staffId}>
-                <Button onClick={() => onOpen(person.staffId)}>{person.name}</Button>
-                <p className="text-sm">{degreeGap(person)}</p>
-              </li>
-            ))}
-          </ul>
-        </CardBody>
-      </Card>
-    </Block>
+    <ListState query={query} explain={errorMessage}>
+      {({ items }) => {
+        if (!items.length) return <EmptyState title={m.hr_no_positions()} />;
+        const { teams, unassigned } = hierarchy(items);
+        return (
+          <>
+            {teams.length > 0 && <Branches nodes={teams} {...files} />}
+            {unassigned.length > 0 && (
+              <section
+                aria-labelledby="unassigned-heading"
+                className={teams.length ? "border-t" : undefined}
+              >
+                <div className="px-4 pt-4">
+                  <h2 id="unassigned-heading" className="text-sm font-semibold">
+                    {m.hr_no_superior()}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{m.hr_set_superior()}</p>
+                </div>
+                <Branches nodes={unassigned} {...files} />
+              </section>
+            )}
+          </>
+        );
+      }}
+    </ListState>
+  );
+}
+
+function Branches({
+  nodes,
+  parent,
+  depth = 0,
+  ...files
+}: OpenFile & { nodes: StaffBranch[]; parent?: string; depth?: number }) {
+  return (
+    <ul
+      aria-label={parent ? m.hr_reports_to({ name: parent }) : undefined}
+      className={
+        depth === 0 ? "p-1.5" : depth <= 4 ? "ms-4 border-s ps-2 sm:ms-6 sm:ps-3" : "border-s"
+      }
+    >
+      {nodes.map(({ person, reports }) => {
+        const label = (
+          <>
+            <span className="font-medium">{person.name}</span>
+            <span className="text-muted-foreground">{positionsOf(person)}</span>
+          </>
+        );
+        return (
+          <li key={person.staffId}>
+            {files.current.has(person.staffId) ? (
+              <button
+                type="button"
+                onClick={() => files.onOpen(person.staffId)}
+                className="flex min-h-11 w-full flex-col items-start rounded-lg px-2.5 py-2.5 text-start text-sm hover:bg-subtle focus-visible:shadow-focus"
+              >
+                {label}
+              </button>
+            ) : (
+              <div className="flex flex-col px-2.5 py-2.5 text-sm">{label}</div>
+            )}
+            {reports.length > 0 && (
+              <Branches nodes={reports} parent={person.name} depth={depth + 1} {...files} />
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

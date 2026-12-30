@@ -1,9 +1,10 @@
 import type { EmployeeSummary } from "@cendekia/api-client/hr";
-import { formatDate } from "@cendekia/i18n";
+import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
@@ -17,6 +18,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
 
 import { hrApi, keys } from "../hooks/hr-api";
+import { degreeGap } from "../model/credentials";
 import {
   employeeTable,
   lastDay,
@@ -37,26 +39,29 @@ export function EmployeesPage({ unit, canEdit }: { unit: string | null; canEdit:
   return <Employees key={unit} unit={unit} onOpen={(staff) => void open(staff)} />;
 }
 
-type View = "check" | "all" | "chart";
+type View = "check" | "all" | "chart" | "certification";
 
 function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => void }) {
   const [chosen, choose] = useState<View>();
   const [search, type] = useState("");
+  const [on, selectDate] = useState(() => formatIsoDate(new Date()));
   const query = useQuery({
     queryKey: keys.employees(unit),
     queryFn: () => hrApi.employees(unit),
   });
   const everybody = query.data?.items ?? [];
   const waiting = everybody.filter((one) => toCheck(one) !== undefined);
+  const gaps = everybody.filter((one) => degreeGap(one) !== undefined);
   // The page opens on the work there is.
   const view = chosen ?? (waiting.length > 0 ? "check" : "all");
-  const items = matching(view === "check" ? waiting : everybody, search);
+  const certification = view === "certification";
+  const items = matching(certification ? gaps : view === "check" ? waiting : everybody, search);
   return (
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_staff()}
         actions={
-          view !== "chart" &&
+          (view === "all" || view === "check") &&
           items.length > 0 && (
             <ExportMenu subject={m.hr_employees_subject()} table={() => employeeTable(items)} />
           )
@@ -66,25 +71,53 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
         <Card>
           <Toolbar<View>
             inset
-            {...(view === "chart" ? {} : { search, onSearch: type })}
+            {...(view === "chart"
+              ? {
+                  filters: (
+                    <DatePicker
+                      label={m.hr_chart_on()}
+                      required
+                      value={on}
+                      onChange={(next) => {
+                        if (next) selectDate(next);
+                      }}
+                      className="w-48"
+                    />
+                  ),
+                }
+              : { search, onSearch: type })}
             placeholder={m.hr_search()}
             status={{
               label: m.nav_staff(),
               value: view,
               onChange: choose,
               options: [
-                { value: "chart", label: m.hr_chart() },
                 { value: "check", label: m.hr_to_check(), count: query.data && waiting.length },
                 { value: "all", label: m.hr_all(), count: query.data && everybody.length },
+                { value: "certification", label: m.hr_gaps(), count: query.data && gaps.length },
+                { value: "chart", label: m.hr_chart() },
               ],
             }}
           />
+          {certification && (
+            <p className="border-b px-4 py-3 text-sm text-muted-foreground">
+              {m.hr_qualification()}{" "}
+              <a
+                className="text-foreground underline"
+                href="https://peraturan.go.id/files/permendikbudristek-no-19-tahun-2024.pdf#page=3"
+              >
+                {m.hr_rule()}
+              </a>
+            </p>
+          )}
           <ListState
             query={query}
             explain={errorMessage}
             empty={
               view !== "chart" && query.data && items.length === 0 ? (
-                everybody.length > 0 ? (
+                certification && gaps.length === 0 ? (
+                  <EmptyState title={m.hr_no_gaps()} />
+                ) : everybody.length > 0 ? (
                   <EmptyState title={m.hr_no_match()} />
                 ) : (
                   <EmptyState title={m.hr_empty()} description={m.hr_empty_hint()} />
@@ -94,9 +127,14 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
           >
             {() =>
               view === "chart" ? (
-                <StaffChart unit={unit} employees={everybody} onOpen={onOpen} />
+                <StaffChart
+                  unit={unit}
+                  on={on}
+                  current={new Set(everybody.map((one) => one.staffId))}
+                  onOpen={onOpen}
+                />
               ) : (
-                <People {...{ items, onOpen }} />
+                <People {...{ items, onOpen, certification }} />
               )
             }
           </ListState>
@@ -109,29 +147,41 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
 function People({
   items,
   onOpen,
+  certification,
 }: {
   items: readonly EmployeeSummary[];
   onOpen: (id: string) => void;
+  certification: boolean;
 }) {
   return (
     <DataList
-      columns={[
-        { label: m.hr_name(), main: true },
-        { label: m.hr_status(), width: "w-40", hide: "@2xl" },
-        { label: m.hr_joined_on(), width: "w-40", hide: "@3xl" },
-        { label: m.hr_papers(), width: "w-48", strong: true },
-      ]}
+      columns={
+        certification
+          ? [{ label: m.hr_name(), main: true }]
+          : [
+              { label: m.hr_name(), main: true },
+              { label: m.hr_status(), width: "w-40", hide: "@2xl" },
+              { label: m.hr_joined_on(), width: "w-40", hide: "@3xl" },
+              { label: m.hr_papers(), width: "w-48", strong: true },
+            ]
+      }
       rows={items.map((one) => ({
         key: one.staffId,
         onClick: () => onOpen(one.staffId),
         cells: [
           <span key="name" className="flex min-w-0 flex-col">
             {one.name}
-            <span className="font-normal text-muted-foreground">{positionsOf(one)}</span>
+            <span className="font-normal text-muted-foreground">
+              {certification ? degreeGap(one) : positionsOf(one)}
+            </span>
           </span>,
-          one.employment ? statusLabel[one.employment.status]() : "–",
-          one.employment?.joinedOn ? formatDate(one.employment.joinedOn) : "–",
-          <Paper key="paper" one={one} />,
+          ...(certification
+            ? []
+            : [
+                one.employment ? statusLabel[one.employment.status]() : "–",
+                one.employment?.joinedOn ? formatDate(one.employment.joinedOn) : "–",
+                <Paper key="paper" one={one} />,
+              ]),
         ],
       }))}
     />

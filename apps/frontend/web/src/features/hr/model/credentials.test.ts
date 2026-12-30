@@ -24,14 +24,19 @@ it("keeps an unspecified diploma for review and leaves certified teachers out", 
 });
 it("orders each reporting line from the top", () => {
   const top = { staffId: "b", name: "B", positions: ["principal"] };
-  expect(
-    hierarchy([{ ...teacher, superiorId: "b" }, top]).map((r) => [
-      r.person.staffId,
-      r.depth,
-      r.superior,
-    ]),
-  ).toEqual([
-    ["b", 0, undefined],
-    ["a", 1, "B"],
-  ]);
+  const report = { ...teacher, superiorId: "b" };
+  expect(hierarchy([report, top])).toEqual({
+    teams: [{ person: top, reports: [{ person: report, reports: [] }] }],
+    unassigned: [],
+  });
+});
+it("keeps four levels together and groups people with neither a superior nor reports", () => {
+  const second = { ...teacher, staffId: "b", superiorId: "a" };
+  const third = { ...teacher, staffId: "c", superiorId: "b" };
+  const fourth = { ...teacher, staffId: "d", superiorId: "c" };
+  const alone = { ...teacher, staffId: "e" };
+  const { teams, unassigned } = hierarchy([fourth, third, alone, teacher, second]);
+  expect(teams).toHaveLength(1);
+  expect(teams[0]?.reports[0]?.reports[0]?.reports[0]?.person).toEqual(fourth);
+  expect(unassigned).toEqual([{ person: alone, reports: [] }]);
 });

@@ -24,12 +24,15 @@ const desk = (page: Page, width: number) => {
     },
     shot: async (name: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      if (process.env.CDK_LIVE_SHOTS)
+      if (process.env.CDK_LIVE_SHOTS) {
+        // The selected tab slides into place with a spring.
+        await page.waitForTimeout(350);
         await page.screenshot({
           path: `${process.env.CDK_LIVE_SHOTS}/${width}-${name}.png`,
           animations: "disabled",
           fullPage: true,
         });
+      }
     },
   };
 };
@@ -41,6 +44,8 @@ for (const width of [360, 1280]) {
     const office = desk(operator, width);
     const teacher = "Tari Guru Mapel";
     const head = "Sri Kepala Sekolah";
+    const counselor = "Kemal Guru BK";
+    const librarian = "Lina Pustakawan";
     const start =
       width === 360 ? today : new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
     const file = async (name: string) => {
@@ -79,6 +84,12 @@ for (const width of [360, 1280]) {
         .fill("DEMO" + width + "1234");
       await office.save();
     }
+    await file(counselor);
+    await line(teacher);
+    await office.save();
+    await file(librarian);
+    await line(counselor);
+    await office.save();
     await file(head);
     await line(teacher);
     await office.sheet.getByRole("button", { name: "Simpan", exact: true }).click();
@@ -89,13 +100,37 @@ for (const width of [360, 1280]) {
     const principal = await asRole(browser, "principal", { width });
     const view = desk(principal, width);
     await view.open("employees");
+    await expect(view.main.getByRole("tab", { name: /Perlu dicek/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await view.shot("employees");
     await view.main.getByRole("tab", { name: "Struktur organisasi" }).click();
-    if (start !== today) await pickDate(view.main, "Jabatan pada tanggal", start);
-    await expect(view.main.getByText("Periksa ijazah S1 atau D4").first()).toBeVisible();
-    await expect(view.main.getByText("Atasan · " + head).first()).toBeVisible();
+    if (start !== today) await pickDate(view.main, view.button(/^Jabatan pada tanggal/), start);
+    const team = view.main.getByRole("list", { name: "Bawahan langsung " + head });
+    await expect(team.getByRole("button", { name: new RegExp(teacher) })).toBeVisible();
+    const reports = team.getByRole("list", { name: "Bawahan langsung " + teacher });
+    await expect(reports.getByRole("button", { name: new RegExp(counselor) })).toBeVisible();
+    const last = reports.getByRole("list", { name: "Bawahan langsung " + counselor });
+    await expect(last.getByRole("button", { name: new RegExp(librarian) })).toBeVisible();
+    await expect(view.main.getByRole("heading", { name: "Belum punya atasan" })).toHaveCount(1);
+    await expect(view.main.getByText(/Periksa ijazah/)).toHaveCount(0);
+    await expect(view.main.getByRole("tab", { name: "Struktur organisasi" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await view.button(new RegExp(head)).focus();
     await view.shot("chart");
-    await view.main.getByText("Periksa ijazah S1 atau D4").first().scrollIntoViewIfNeeded();
+    await principal.keyboard.press("Tab");
+    await expect(view.button(new RegExp(teacher))).toBeFocused();
+    await view.main.getByRole("tab", { name: /Sertifikasi \d+/ }).click();
+    const gap = view.button(/Tari Guru Mapel.*Periksa ijazah S1 atau D4/);
+    await expect(gap).toBeVisible();
+    await expect(view.main.getByRole("link", { name: /Permendikbudristek/ })).toBeVisible();
+    await expect(view.main.getByRole("button", { name: /Jabatan pada tanggal/ })).toHaveCount(0);
     await view.shot("teacher-qualifications");
+    await gap.press("Enter");
+    await expect(view.button("Kembali ke pegawai")).toBeVisible();
     await principal.context().close();
 
     const staff = await asRole(browser, "teacher", { width });

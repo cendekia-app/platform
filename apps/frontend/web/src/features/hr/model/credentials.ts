@@ -15,20 +15,19 @@ export function degreeGap({ positions, employment }: EmployeeSummary) {
   return undefined;
 }
 
-export function hierarchy(items: StaffChartRow[]) {
-  const children = new Map<string | undefined, StaffChartRow[]>();
-  for (const row of items) {
-    const group = children.get(row.superiorId) ?? [];
-    group.push(row);
-    children.set(row.superiorId, group);
+export type StaffBranch = { person: StaffChartRow; reports: StaffBranch[] };
+
+export function hierarchy(items: readonly StaffChartRow[]) {
+  const nodes = new Map<string, StaffBranch>();
+  for (const person of items) nodes.set(person.staffId, { person, reports: [] });
+  const roots: StaffBranch[] = [];
+  for (const node of nodes.values()) {
+    const parent = node.person.superiorId && nodes.get(node.person.superiorId);
+    if (parent) parent.reports.push(node);
+    else roots.push(node);
   }
-  const out: { person: StaffChartRow; depth: number; superior?: string }[] = [];
-  function visit(depth: number, parent?: StaffChartRow) {
-    for (const person of children.get(parent?.staffId) ?? []) {
-      out.push({ person, depth, ...(parent ? { superior: parent.name } : {}) });
-      visit(depth + 1, person);
-    }
-  }
-  visit(0);
-  return out;
+  return {
+    teams: roots.filter((node) => node.reports.length > 0),
+    unassigned: roots.filter((node) => node.reports.length === 0),
+  };
 }
