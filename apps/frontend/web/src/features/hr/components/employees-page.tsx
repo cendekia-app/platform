@@ -8,6 +8,7 @@ import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
+import { isDate } from "@cendekia/ui/lib/calendar";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
@@ -47,7 +48,8 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
   const [chosen, choose] = useQueryState("tampilan", parseAsStringLiteral(views));
   const [search, type] = useState("");
   const [today] = useState(() => formatIsoDate(new Date()));
-  const [on, selectDate] = useQueryState("tanggal", parseAsString.withDefault(today));
+  const [wanted, selectDate] = useQueryState("tanggal", parseAsString.withDefault(today));
+  const on = isDate(wanted) ? wanted : today;
   const query = useQuery({
     queryKey: keys.employees(unit),
     queryFn: () => hrApi.employees(unit),

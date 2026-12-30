@@ -84,6 +84,10 @@ func TestClosingTheLineOfASuperiorWhoLeft(t *testing.T) {
 	w.exec(`UPDATE people.staff_assignment SET ends_on=starts_on WHERE staff_id=$1`, left)
 	w.must(w.call(w.put(w.operator, path, 2, line(`"startsOn":"2027-01-04","endsOn":"2027-01-29"`))), 200)
 	w.refused(w.call(w.put(w.operator, path, 1, line(`"startsOn":"2027-02-01"`))), 404, "not-found")
+	held := rows(w.must(w.call(w.operator, "GET", "/hr/credentials?staffId="+w.staff["maths"].String(), ""), 200), "items")
+	if len(held) != 1 || held[0]["endsOn"] != "2027-01-29" {
+		t.Errorf("the closed line reads %v", held)
+	}
 }
 
 func TestStaffCredentialRace(t *testing.T) {
