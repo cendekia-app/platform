@@ -58,6 +58,11 @@ export function LessonsToday({ unit, canWrite }: { unit: string; canWrite: boole
                   {lesson.classGroupName} · {subjectOf(lesson)}
                 </p>
                 <p className="text-muted-foreground tabular">{lessonHours(lesson)}</p>
+                {lesson.task && (
+                  <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
+                    {m.cv_assignment({ task: lesson.task })}
+                  </p>
+                )}
               </div>
               {lesson.entry ? (
                 <span className="text-success-ink">{m.jrn_written()}</span>

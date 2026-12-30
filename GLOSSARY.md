@@ -42,3 +42,4 @@ Terms the code and docs use with one meaning. Product terms are in [PRD.md](PRD.
 | **NUPTK**              | Sixteen-digit national identifier for educators and education staff.                                                                                                                          |
 | **NIP**                | Eighteen-digit civil servant employee number, verified against the BKN record.                                                                                                                |
 | **NKK**                | Sixteen-digit Dukcapil family-card number identifying a household. Outside the Pilot roster.                                                                                                  |
+| **Rubric**             | Rubrik: criteria, each with levels and points, that give a score as the sum of the chosen levels. Work keeps its own copy (spec 0096). Owned by `grading`.                                    |

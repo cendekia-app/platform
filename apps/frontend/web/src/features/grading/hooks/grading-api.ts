@@ -1,4 +1,5 @@
 import {
+  createRubric,
   getClassReport,
   getGradebook,
   listClassCards,
@@ -11,8 +12,10 @@ import {
   saveClassReport,
   saveGradebookPlan,
   saveScores,
+  setAssessmentRubric,
   submitClassReport,
   submitGradebook,
+  updateRubric,
   type ClassReport,
   type ClassReportList,
   type Gradebook,
@@ -20,11 +23,14 @@ import {
   type GradebookPlan,
   type ReportCards,
   type ReportEntry,
+  type Rubric,
+  type RubricForm,
+  type RubricUpdate,
   type ScoreChanges,
 } from "@cendekia/api-client/grading";
 
 import { json, ok } from "~/api/desk-requests";
-import { atVersion } from "~/api/unit-requests";
+import { atVersion, idempotent } from "~/api/unit-requests";
 
 type BookRef = Pick<Gradebook, "teachingId" | "semesterId" | "version">;
 type ClassRef = Pick<ClassReport, "classGroupId" | "semesterId" | "version">;
@@ -76,6 +82,20 @@ export const gradingApi = {
     ok<Gradebook>(saveGradebookPlan(b.teachingId, b.semesterId, body, atVersion(unit, b.version))),
   saveScores: (unit: string, b: BookRef, body: ScoreChanges) =>
     ok<Gradebook>(saveScores(b.teachingId, b.semesterId, body, atVersion(unit, b.version))),
+  setRubric: (unit: string, b: BookRef, assessment: string, rubricId: string | undefined) =>
+    ok<Gradebook>(
+      setAssessmentRubric(
+        b.teachingId,
+        b.semesterId,
+        assessment,
+        rubricId ? { rubricId } : {},
+        atVersion(unit, b.version),
+      ),
+    ),
+  addRubric: (unit: string, key: string, body: RubricForm) =>
+    ok<Rubric>(createRubric(body, idempotent(unit, key))),
+  saveRubric: (unit: string, rubric: Rubric, body: RubricUpdate) =>
+    ok<Rubric>(updateRubric(rubric.id, body, atVersion(unit, rubric.version))),
   handIn: (unit: string, b: BookRef) =>
     ok<Gradebook>(submitGradebook(b.teachingId, b.semesterId, atVersion(unit, b.version))),
   giveBack: (unit: string, b: BookRef, reason: string) =>

@@ -9,7 +9,7 @@ import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { ArrowUpTrayIcon } from "@heroicons/react/20/solid";
-import { PaperPlaneTiltIcon, PencilSimpleIcon } from "@phosphor-icons/react";
+import { PaperPlaneTiltIcon, PencilSimpleIcon, RowsIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
+import { RubricPickDialog } from "~/components/rubric/rubric-pick-dialog";
 import type { Lessons } from "~/hooks/use-lessons";
 import { useMediaQuery } from "~/hooks/use-media-query";
 import { useUnitZone } from "~/hooks/use-unit-zone";
@@ -64,7 +65,7 @@ export function AnswersPage(props: Props) {
   );
 }
 
-type Asking = "import" | "send" | "short" | "discard" | "arrange";
+type Asking = "import" | "send" | "short" | "discard" | "arrange" | "rubric";
 type View = "progress" | "answers" | "texts" | "alike";
 
 type ClassProps = {
@@ -75,13 +76,18 @@ type ClassProps = {
   zone: ReturnType<typeof useUnitZone>;
 };
 
+const essays = ({ paper }: ExamSitting) =>
+  paper.items.filter(({ question }) => question.kind === "essay");
+
 function ClassActions({
   sitting,
   editable,
   dirty,
+  rubrics,
   onAsk,
 }: {
   sitting: ExamSitting;
+  rubrics: boolean;
   editable: boolean;
   dirty: boolean;
   onAsk: (asking: Asking) => void;
@@ -98,6 +104,12 @@ function ClassActions({
             {m.exm_arrange()}
           </Button>
         </>
+      )}
+      {editable && rubrics && !dirty && essays(sitting).length > 0 && (
+        <Button onClick={() => onAsk("rubric")}>
+          <RowsIcon aria-hidden />
+          {m.rub_name()}
+        </Button>
       )}
       {editable && !sitting.screen && (
         <Button onClick={() => onAsk("import")}>
@@ -195,6 +207,27 @@ function ClassDialogs({
             close();
           }}
           onClose={close}
+        />
+      )}
+      {asking === "rubric" && (
+        <RubricPickDialog
+          unit={unit}
+          targets={essays(sitting).map(({ number, maxPoints, rubric }) => ({
+            value: String(number),
+            label: m.exm_number_of({ number }),
+            worth: maxPoints,
+            criteria: rubric,
+          }))}
+          send={(number, rubricId) => examApi.setRubric(unit, sitting, Number(number), rubricId)}
+          onSaved={(next) => {
+            answers.replace(next);
+            close();
+            toast.success(m.rub_attached());
+          }}
+          onClose={() => {
+            close();
+            answers.reload();
+          }}
         />
       )}
       {asking === "arrange" && (
@@ -297,7 +330,7 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
         ].filter(Boolean)}
         actions={
           <>
-            <ClassActions {...{ sitting, editable, dirty }} onAsk={ask} />
+            <ClassActions {...{ sitting, editable, dirty }} rubrics={can.rubrics} onAsk={ask} />
             {send && <span className="contents max-sm:hidden">{send}</span>}
           </>
         }

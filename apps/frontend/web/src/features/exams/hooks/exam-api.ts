@@ -21,6 +21,7 @@ import {
   saveExamAnswers,
   saveExamPaper,
   sendExamResults,
+  setExamItemRubric,
   updateExamQuestion,
   updateExamSitting,
   type ExamAnalysis,
@@ -129,6 +130,15 @@ export const examApi = {
     discardExamSitting(sitting.id, atVersion(unit, sitting.version)),
   saveAnswers: (unit: string, sitting: Ref, body: ExamAnswerChanges) =>
     ok<ExamSitting>(saveExamAnswers(sitting.id, body, atVersion(unit, sitting.version))),
+  setRubric: (unit: string, sitting: Ref, number: number, rubricId: string | undefined) =>
+    ok<ExamSitting>(
+      setExamItemRubric(
+        sitting.id,
+        number,
+        rubricId ? { rubricId } : {},
+        atVersion(unit, sitting.version),
+      ),
+    ),
   send: (unit: string, sitting: Ref, body: ExamResultForm) =>
     ok<ExamResultsSent>(sendExamResults(sitting.id, body, atVersion(unit, sitting.version))),
   analysis: (unit: string, paper: string, sittingId?: string) =>

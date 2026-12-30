@@ -7,14 +7,17 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import type { Unsaved } from "~/components/forms/save-bar";
+import { useWhenChanged } from "~/hooks/use-when-changed";
 
 import {
   allHandedIn,
   isScore,
+  setLevels,
   setNote,
   setScore,
   setState,
   toChanges,
+  withoutLevels,
   type Drafts,
   type State,
 } from "../model/work";
@@ -24,6 +27,9 @@ import { keys, learningApi } from "./learning-api";
 export function useWork(unit: string, assignment: Assignment) {
   const client = useQueryClient();
   const [drafts, setDrafts] = useState<Drafts>({});
+  useWhenChanged(JSON.stringify(assignment.rubric), () =>
+    setDrafts((now) => withoutLevels(now, assignment.items)),
+  );
   const key = keys.assignment(unit, assignment.id);
   const reload = () => void client.invalidateQueries({ queryKey: key });
   const replace = (next: Assignment) => {
@@ -65,6 +71,9 @@ export function useWork(unit: string, assignment: Assignment) {
       change((now) => setState(now, pupil, state)),
     score: (pupil: AssignmentPupil, text: string) => change((now) => setScore(now, pupil, text)),
     note: (pupil: AssignmentPupil, text: string) => change((now) => setNote(now, pupil, text)),
+    judge: (pupil: AssignmentPupil, levels: number[] | undefined) =>
+      change((now) => setLevels(now, pupil, assignment.rubric ?? [], levels)),
+    rubric: assignment.rubric,
     everybody: () => change((now) => allHandedIn(now, assignment.items)),
     bring: (found: Drafts) => change((now) => ({ ...now, ...found })),
   };

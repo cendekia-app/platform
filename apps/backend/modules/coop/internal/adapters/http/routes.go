@@ -88,7 +88,10 @@ type (
 		YearPath
 		Body CoopProfitApproval
 	}
-	placeInput  struct{ Body ChildOrderForm }
+	placeInput struct {
+		app.OnceKey
+		Body ChildOrderForm
+	}
 	cancelInput struct {
 		ID value.ID `path:"orderId" format:"uuid" maxLength:"36" doc:"Order ID."`
 	}
@@ -239,9 +242,9 @@ func (h Handler) familyContracts(c app.Contracts) {
 	app.Handle[struct{}, app.PrivateBody[ChildCoop]](c, "child", application.ReadShop, huma.Operation{
 		OperationID: "getChildCoop", Method: "GET", Path: "/family", Summary: "Read what the cooperative has for a child", Description: "Savings, purchases, orders and what can be ordered. The read is audited." + always + ".",
 	}, h.childCoop)
-	app.Handle[placeInput, app.PrivateBody[ChildOrderPlaced]](c, "child", application.OrderForChild, huma.Operation{
+	app.Handle[placeInput, app.CreatedBody[ChildOrderPlaced]](c, "child", application.OrderForChild, huma.Operation{
 		OperationID: "orderForChild", Method: "POST", Path: "/family/orders", Summary: "Order something for a child", RequestBody: body("How many of each size."),
-		Description: "The prices of now are kept. It is paid when it is collected." + always + ", too-many-orders.", Errors: []int{409},
+		Description: "The prices of now are kept. It is paid when it is collected." + always + ", idempotency-key-reused, too-many-orders.", Errors: []int{409},
 	}, h.place)
 	app.Handle[cancelInput, noContent](c, "child", application.OrderForChild, huma.Operation{
 		OperationID: "cancelChildOrder", Method: "DELETE", Path: "/family/orders/{orderId}", Summary: "Cancel an order", DefaultStatus: 204,

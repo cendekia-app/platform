@@ -101,6 +101,7 @@ type Slot struct{ Weekday, Number int32 }
 
 // Lesson is one lesson hour of a class, or of one pupil group of it.
 type Lesson struct {
+	Room string
 	Slot
 	Class, Teaching value.ID
 	// Group is zero for the whole class.

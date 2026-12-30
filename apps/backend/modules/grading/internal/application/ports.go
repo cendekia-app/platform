@@ -130,6 +130,29 @@ type Session interface {
 	LatestRevision(ctx context.Context, student, semester value.ID) (int32, error)
 	Issue(ctx context.Context, cards []d.Card, by d.Person) error
 	Record(ctx context.Context, c Change) error
+
+	// Rubrics lists the unit's, newest first. Rubric locks the row for a write.
+	Rubrics(ctx context.Context, before value.ID, limit int) ([]d.Rubric, error)
+	Rubric(ctx context.Context, id value.ID) (d.Rubric, error)
+	// AddRubric reports false with the ID of the first rubric when the key was used before for the same, and
+	// ErrKeyReused when it was used for something else.
+	AddRubric(ctx context.Context, r d.Rubric, key string) (value.ID, bool, error)
+	SaveRubric(ctx context.Context, r *d.Rubric) error
+	Uses() RubricUses
+}
+
+// RubricUses is what is kept about rubrics on grade book columns, and what a family reads of any.
+type RubricUses interface {
+	Put(ctx context.Context, work d.Work, rubric value.ID, most int32, scored bool) error
+	On(ctx context.Context, kind string, works []value.ID) ([]d.RubricUse, error)
+	Keep(ctx context.Context, work d.Work, levels map[value.ID][]int32) error
+	Publish(ctx context.Context, kind string, work value.ID, p d.Publication) error
+	// Forget removes the copies on works that no longer exist.
+	Forget(ctx context.Context, kind string, works []value.ID) error
+	// Child lists what was published about the child of a family request, newest work first: these works, or a page of
+	// every work of the kind.
+	Child(ctx context.Context, kind string, works []value.ID) ([]d.ChildResult, error)
+	ChildPage(ctx context.Context, kind string, before value.ID, limit int) ([]d.ChildResult, error)
 }
 
 type Store interface {

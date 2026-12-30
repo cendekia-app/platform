@@ -257,6 +257,9 @@ func gradingFields(fields map[string][]string) {
 	fields["grading.gradebook.receive"] = []string{"scores", "assessments"}
 	fields["grading.gradebook.submit"] = []string{"status", "pupils"}
 	fields["grading.gradebook.return"] = []string{"status"}
+	fields["grading.gradebook.rubric"] = []string{"attached"}
+	fields["grading.rubric.create"] = []string{"criteria", "retired"}
+	fields["grading.rubric.update"] = []string{"criteria", "retired"}
 	fields["grading.report_card.update"] = []string{"pupils"}
 	fields["grading.report_card.submit"] = []string{"status", "pupils"}
 	fields["grading.report_card.publish"] = []string{"status", "pupils", "issued"}
@@ -277,6 +280,7 @@ func examFields(fields map[string][]string) {
 	fields["exam.sitting.extend"] = []string{"minutes"}
 	fields["exam.sitting.answer"] = []string{"pupils", "answers"}
 	fields["exam.sitting.send"] = []string{"pupils"}
+	fields["exam.sitting.rubric"] = []string{"attached"}
 }
 
 // learningFields keeps counts, days and states; texts and scores stay out of the trail.
@@ -288,6 +292,7 @@ func learningFields(fields map[string][]string) {
 	fields["learning.assignment.update"] = []string{"dueOn", "scored", "onScreen"}
 	fields["learning.assignment.record"] = []string{"pupils"}
 	fields["learning.assignment.send"] = []string{"pupils"}
+	fields["learning.assignment.rubric"] = []string{"attached"}
 }
 
 // affairsFields keeps counts, days and outcomes. Names, texts and points stay out, and a counselling note says nothing at all.

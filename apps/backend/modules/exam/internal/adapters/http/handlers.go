@@ -17,32 +17,35 @@ var errNoDatabase = app.Refusal(501, "not-implemented", "Fitur ini belum tersedi
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	roster.ErrOff:           app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
-	grading.ErrOff:          app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
-	domain.ErrNoStaff:       app.Refusal(409, "exam-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
-	domain.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	roster.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	grading.ErrNotFound:     app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	domain.ErrSubject:       app.Refusal(422, "exam-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
-	domain.ErrClass:         app.Refusal(422, "exam-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
-	domain.ErrQuestion:      app.Refusal(422, "exam-question-invalid", "Ada soal yang tidak bisa dipakai di ujian ini"),
-	domain.ErrState:         app.Refusal(409, "exam-state", "Status ujian sudah berubah"),
-	domain.ErrEmpty:         app.Refusal(422, "exam-empty", "Tambahkan soal lebih dulu"),
-	domain.ErrHasAnswers:    app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
-	domain.ErrCode:          app.Refusal(422, "exam-code", "Kode ujian tidak cocok"),
-	domain.ErrClosed:        app.Refusal(409, "exam-closed", "Ujian ini sedang tidak dibuka"),
-	domain.ErrBrowser:       app.Refusal(409, "exam-browser", "Ujian ini hanya bisa dikerjakan di Safe Exam Browser"),
-	domain.ErrHeld:          app.Refusal(409, "exam-held", "Ujian dikunci. Panggil guru untuk melanjutkan"),
-	domain.ErrMoved:         app.Refusal(409, "exam-moved", "Ujian ini dilanjutkan di perangkat lain"),
-	domain.ErrDevice:        app.Refusal(422, "exam-device", "Perangkat ini tidak bisa dikenali. Muat ulang halaman"),
-	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
-	grading.ErrLocked:       app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
-	grading.ErrReportLocked: app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
-	grading.ErrNoScores:     app.Refusal(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
-	grading.ErrBookFull:     app.Refusal(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
-	domain.ErrUnavailable:   app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
-	roster.ErrUnavailable:   app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
-	grading.ErrUnavailable:  app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
+	roster.ErrOff:            app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
+	grading.ErrOff:           app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
+	domain.ErrNoStaff:        app.Refusal(409, "exam-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
+	domain.ErrNotFound:       app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	roster.ErrNotFound:       app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	grading.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	domain.ErrSubject:        app.Refusal(422, "exam-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
+	domain.ErrClass:          app.Refusal(422, "exam-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
+	domain.ErrQuestion:       app.Refusal(422, "exam-question-invalid", "Ada soal yang tidak bisa dipakai di ujian ini"),
+	domain.ErrState:          app.Refusal(409, "exam-state", "Status ujian sudah berubah"),
+	domain.ErrEmpty:          app.Refusal(422, "exam-empty", "Tambahkan soal lebih dulu"),
+	domain.ErrHasAnswers:     app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
+	domain.ErrCode:           app.Refusal(422, "exam-code", "Kode ujian tidak cocok"),
+	domain.ErrClosed:         app.Refusal(409, "exam-closed", "Ujian ini sedang tidak dibuka"),
+	domain.ErrBrowser:        app.Refusal(409, "exam-browser", "Ujian ini hanya bisa dikerjakan di Safe Exam Browser"),
+	domain.ErrHeld:           app.Refusal(409, "exam-held", "Ujian dikunci. Panggil guru untuk melanjutkan"),
+	domain.ErrMoved:          app.Refusal(409, "exam-moved", "Ujian ini dilanjutkan di perangkat lain"),
+	domain.ErrDevice:         app.Refusal(422, "exam-device", "Perangkat ini tidak bisa dikenali. Muat ulang halaman"),
+	domain.ErrKeyReused:      app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	grading.ErrRubricPoints:  app.Refusal(422, "rubric-points", "Skor tertinggi rubrik tidak cocok"),
+	grading.ErrRubricScored:  app.Refusal(409, "rubric-scored", "Sudah ada skor, rubrik tidak bisa diganti"),
+	grading.ErrRubricRetired: app.Refusal(409, "rubric-retired", "Rubrik ini sudah dipensiunkan"),
+	grading.ErrLocked:        app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
+	grading.ErrReportLocked:  app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
+	grading.ErrNoScores:      app.Refusal(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
+	grading.ErrBookFull:      app.Refusal(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
+	domain.ErrUnavailable:    app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
+	roster.ErrUnavailable:    app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
+	grading.ErrUnavailable:   app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
 }
 
 func problem(err error) error {
@@ -368,10 +371,25 @@ func (h Handler) saveAnswers(ctx context.Context, in *answersInput) (*app.Privat
 	for i, p := range in.Body.Items {
 		changes[i] = application.PupilChange{Student: p.StudentID, Absent: p.Absent, Answers: make([]application.AnswerChange, len(p.Answers))}
 		for n, a := range p.Answers {
-			changes[i].Answers[n] = application.AnswerChange{Item: int(a.Number), Answer: a.Answer, Points: a.Points}
+			changes[i].Answers[n] = application.AnswerChange{Item: int(a.Number), Answer: a.Answer, Points: a.Points, Levels: a.Levels}
 		}
 	}
 	s, err := h.service.SaveAnswers(ctx, in.ID, in.Version(), changes)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(sittingBody(s)), nil
+}
+
+func (h Handler) setRubric(ctx context.Context, in *rubricInput) (*app.PrivateBody[ExamSitting], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	var rubric value.ID
+	if in.Body.RubricID != nil {
+		rubric = *in.Body.RubricID
+	}
+	s, err := h.service.SetRubric(ctx, in.ID, in.Version(), in.Number, rubric)
 	if err != nil {
 		return nil, problem(err)
 	}

@@ -6,8 +6,10 @@ import { Input } from "@cendekia/ui/components/input";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
+import { RubricScoreButton } from "~/components/rubric/rubric-score-button";
+
 import type { Answers } from "../hooks/use-answers";
-import { readAnswer, shown } from "../model/answers";
+import { levelsOf, readAnswer, shown } from "../model/answers";
 import { textItems } from "../model/progress";
 import { QuestionBody } from "./question-body";
 
@@ -58,19 +60,31 @@ export function TextsView({
                     {text}
                   </p>
                 </div>
-                <Input
-                  aria-label={m.exm_cell({ number: item.number, name: pupil.name })}
-                  aria-invalid={
-                    (points !== "" && readAnswer(item, points) === undefined) || undefined
-                  }
-                  className="w-20 shrink-0 text-center tabular"
-                  inputMode="numeric"
-                  maxLength={3}
-                  placeholder={m.exm_points_upto({ count: item.maxPoints })}
-                  value={points}
-                  disabled={!editable}
-                  onChange={(event) => answers.type(pupil, item, event.target.value.trim())}
-                />
+                {item.rubric ? (
+                  <RubricScoreButton
+                    className="shrink-0"
+                    title={m.exm_cell({ number: item.number, name: pupil.name })}
+                    criteria={item.rubric}
+                    chosen={levelsOf(item, pupil, answers.drafts[pupil.studentId])}
+                    score={points}
+                    disabled={!editable}
+                    onPick={(levels) => answers.judge(pupil, item, levels)}
+                  />
+                ) : (
+                  <Input
+                    aria-label={m.exm_cell({ number: item.number, name: pupil.name })}
+                    aria-invalid={
+                      (points !== "" && readAnswer(item, points) === undefined) || undefined
+                    }
+                    className="w-20 shrink-0 text-center tabular"
+                    inputMode="numeric"
+                    maxLength={3}
+                    placeholder={m.exm_points_upto({ count: item.maxPoints })}
+                    value={points}
+                    disabled={!editable}
+                    onChange={(event) => answers.type(pupil, item, event.target.value.trim())}
+                  />
+                )}
               </li>
             );
           })}

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"maps"
 	"strings"
 	"time"
 
@@ -109,4 +110,15 @@ func CheckVariants(vs []Variant) error {
 		seen[name] = true
 	}
 	return nil
+}
+
+// SamePicks tells whether two requests ask for the same pieces, in any order.
+func SamePicks(a, b []Pick) bool { return len(a) == len(b) && maps.Equal(pieces(a), pieces(b)) }
+
+func pieces(picks []Pick) map[value.ID]int32 {
+	out := make(map[value.ID]int32, len(picks))
+	for _, p := range picks {
+		out[p.Variant] += p.Quantity
+	}
+	return out
 }

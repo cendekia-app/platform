@@ -100,12 +100,22 @@ func (f family) orders(ctx context.Context) ([]d.Order, error) {
 	return out, err
 }
 
-func (s Store) PlaceOrder(ctx context.Context, p a.Parent, order value.ID, picks []d.Pick, schoolwear bool, c a.Change) error {
+func (s Store) PlaceOrder(ctx context.Context, p a.Parent, order value.ID, picks []d.Pick, schoolwear bool, c a.Change) (replay bool, err error) {
 	variants, quantities := make([]value.ID, len(picks)), make([]int32, len(picks))
 	for i, x := range picks {
 		variants[i], quantities[i] = x.Variant, x.Quantity
 	}
-	return db.InTenantTx(ctx, s.Pool, "place an order", func(tx db.TenantTx) error {
+	err = db.InTenantTx(ctx, s.Pool, "place an order", func(tx db.TenantTx) error {
+		before, err := db.List(ctx, tx, "read an order sent before", `SELECT variant_id,quantity FROM coop.family_ordered($1)`, []any{order}, pgx.RowToStructByPos[d.Pick])
+		if err != nil {
+			return err
+		}
+		if len(before) > 0 {
+			if replay = d.SamePicks(before, picks); !replay {
+				return d.ErrKeyReused
+			}
+			return nil
+		}
 		n, err := one(db.List(ctx, tx, "place order", `SELECT coop.family_order($1,$2,$3,$4,$5,$6)`, []any{order, variants, quantities, schoolwear, p.Account, p.At}, pgx.RowTo[int32]))
 		switch {
 		case broke(err, "order_line_order_id_variant_id_key"):
@@ -119,6 +129,7 @@ func (s Store) PlaceOrder(ctx context.Context, p a.Parent, order value.ID, picks
 		}
 		return session{s, tx}.Record(ctx, c)
 	})
+	return replay, err
 }
 
 func (s Store) CancelOrder(ctx context.Context, p a.Parent, order value.ID, c a.Change) error {

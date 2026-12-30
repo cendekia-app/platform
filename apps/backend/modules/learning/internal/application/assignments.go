@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 	d "github.com/cendekia-app/platform/apps/backend/modules/learning/internal/domain"
 )
 
@@ -34,6 +35,8 @@ type PupilRow struct {
 type AssignmentSheet struct {
 	AssignmentLine
 	Rows []PupilRow
+	// Rubric is what the work is scored with, nil without one.
+	Rubric *grading.RubricUse
 }
 
 // Assignments lists the caller's own, or everybody's for a principal, newest first and without pupils.
@@ -182,6 +185,14 @@ func (sheet *AssignmentSheet) load(ctx context.Context, tx Session, pupils []Pup
 			return err
 		}
 	}
+	uses, err := tx.Rubrics().On(ctx, grading.OnAssignment, []value.ID{sheet.ID})
+	if err != nil {
+		return err
+	}
+	sheet.Rubric = nil
+	if len(uses) == 1 {
+		sheet.Rubric = &uses[0]
+	}
 	sheet.Rows, sheet.HandedIn, sheet.Missing, sheet.Unscored = make([]PupilRow, len(pupils)), 0, 0, 0
 	for i, p := range pupils {
 		w := work[p.ID]
@@ -250,8 +261,15 @@ func (s *Service) write(ctx context.Context, id value.ID, version int32, fn func
 	return sheet, err
 }
 
-func recorded(rows []PupilRow, is func(d.Work) bool) bool {
-	return slices.ContainsFunc(rows, func(r PupilRow) bool { return is(r.Work) })
+// scored reports whether any pupil has a score here, also one who left the class since.
+func scored(ctx context.Context, tx Session, assignment value.ID) (bool, error) {
+	work, err := tx.Work(ctx, assignment)
+	for _, w := range work {
+		if w.Score != nil {
+			return true, err
+		}
+	}
+	return false, err
 }
 
 // SaveAssignment changes the text and the days. An assignment with scores stays one that is scored.
@@ -264,11 +282,22 @@ func (s *Service) SaveAssignment(ctx context.Context, version int32, a d.Assignm
 		if err != nil {
 			return Change{}, err
 		}
-		if sheet.Scored && !next.Scored && recorded(sheet.Rows, func(w d.Work) bool { return w.Score != nil }) {
-			return Change{}, d.ErrHasWork
+		if sheet.Scored && !next.Scored {
+			given, err := scored(ctx, tx, sheet.ID)
+			if err != nil {
+				return Change{}, err
+			}
+			if given {
+				return Change{}, d.ErrHasWork
+			}
 		}
 		if sheet.OnScreen && !next.OnScreen && slices.ContainsFunc(sheet.Rows, func(r PupilRow) bool { return r.Answer != nil }) {
 			return Change{}, d.ErrHasWork
+		}
+		if !next.Scored && sheet.Rubric != nil {
+			if err := tx.Rubrics().Forget(ctx, grading.OnAssignment, []value.ID{sheet.ID}); err != nil {
+				return Change{}, err
+			}
 		}
 		now := &sheet.Assignment
 		now.Title, now.Topic, now.Instructions, now.GivenOn, now.DueOn, now.Scored, now.OnScreen = next.Title, next.Topic, next.Instructions, next.GivenOn, next.DueOn, next.Scored, next.OnScreen
@@ -282,15 +311,47 @@ func (s *Service) DiscardAssignment(ctx context.Context, id value.ID, version in
 		if sheet.Recorded || slices.ContainsFunc(sheet.Rows, func(r PupilRow) bool { return r.Answer != nil }) {
 			return Change{}, d.ErrHasWork
 		}
+		if err := tx.Rubrics().Forget(ctx, grading.OnAssignment, []value.ID{id}); err != nil {
+			return Change{}, err
+		}
 		return Change{Action: "learning.assignment.discard"}, tx.RemoveAssignment(ctx, id)
 	})
 	return err
 }
 
-// SaveWork records who handed in what, and the scores.
-func (s *Service) SaveWork(ctx context.Context, id value.ID, version int32, rows []d.Work) (AssignmentSheet, error) {
+// SetRubric puts a rubric on an assignment before its first score, or takes it off with a zero rubric.
+func (s *Service) SetRubric(ctx context.Context, id value.ID, version int32, rubric value.ID) (AssignmentSheet, error) {
 	return s.write(ctx, id, version, func(tx Session, sheet *AssignmentSheet, _ Term) (Change, error) {
-		for i, w := range rows {
+		if !sheet.Scored {
+			return Change{}, d.ErrUnscored
+		}
+		given, err := scored(ctx, tx, id)
+		if err != nil {
+			return Change{}, err
+		}
+		if err := tx.Rubrics().Put(ctx, grading.RubricWork{Kind: grading.OnAssignment, ID: id}, rubric, grading.MostPoints, given); err != nil {
+			return Change{}, err
+		}
+		return Change{Action: "learning.assignment.rubric", Fields: map[string]any{"attached": rubric != (value.ID{})}}, tx.SaveAssignment(ctx, &sheet.Assignment)
+	})
+}
+
+// SaveWork records who handed in what, and the scores. levels holds the rubric levels picked for the record at the same
+// place; the score then follows from them.
+func (s *Service) SaveWork(ctx context.Context, id value.ID, version int32, rows []d.Work, levels [][]int32) (AssignmentSheet, error) {
+	return s.write(ctx, id, version, func(tx Session, sheet *AssignmentSheet, _ Term) (Change, error) {
+		keep := map[value.ID][]int32{}
+		for i := range rows {
+			var chosen []int32
+			if i < len(levels) {
+				chosen = levels[i]
+			}
+			score, kept, err := sheet.Rubric.Judge(rows[i].Student, chosen, rows[i].Score)
+			if err != nil {
+				return Change{}, err
+			}
+			rows[i].Score, keep[rows[i].Student] = score, kept
+			w := rows[i]
 			here := slices.ContainsFunc(sheet.Rows, func(r PupilRow) bool { return r.Pupil.ID == w.Student })
 			if !here || slices.ContainsFunc(rows[:i], func(x d.Work) bool { return x.Student == w.Student }) {
 				return Change{}, d.ErrNotFound
@@ -302,6 +363,15 @@ func (s *Service) SaveWork(ctx context.Context, id value.ID, version int32, rows
 		}
 		if err := tx.SaveWork(ctx, id, rows); err != nil {
 			return Change{}, err
+		}
+		if sheet.Rubric != nil {
+			if err := tx.Rubrics().Keep(ctx, sheet.Rubric.Work, keep); err != nil {
+				return Change{}, err
+			}
+			// A record is what the family reads at once.
+			if err := tx.Rubrics().Publish(ctx, grading.OnAssignment, id, grading.RubricPublication{Heading: grading.RubricHeading{Title: sheet.Title}}); err != nil {
+				return Change{}, err
+			}
 		}
 		return Change{Action: "learning.assignment.record", Fields: map[string]any{"pupils": len(rows)}}, tx.SaveAssignment(ctx, &sheet.Assignment)
 	})

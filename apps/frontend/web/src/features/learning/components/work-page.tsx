@@ -7,7 +7,7 @@ import { Card } from "@cendekia/ui/components/card";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import { ArrowUpTrayIcon } from "@heroicons/react/20/solid";
-import { PaperPlaneTiltIcon, PencilSimpleIcon } from "@phosphor-icons/react";
+import { PaperPlaneTiltIcon, PencilSimpleIcon, RowsIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
+import { RubricPickDialog } from "~/components/rubric/rubric-pick-dialog";
 
 import { keys, learningApi } from "../hooks/learning-api";
 import { useWork } from "../hooks/use-work";
@@ -33,6 +34,8 @@ type Props = {
   id: string;
   canWrite: boolean;
   screens: boolean;
+  /** The school scores with rubrics and this person may. */
+  rubrics: boolean;
   onDirty: (dirty: boolean) => void;
   onBack: () => void;
 };
@@ -58,19 +61,20 @@ export function WorkPage(props: Props) {
   );
 }
 
-type Asking = "edit" | "import" | "send" | "short" | "discard";
+type Asking = "edit" | "rubric" | "import" | "send" | "short" | "discard";
 
 function Work({
   unit,
   assignment,
   canWrite,
   screens,
+  rubrics,
   onDirty,
   onBack,
 }: Props & { assignment: Assignment }) {
   const work = useWork(unit, assignment);
   const [asking, ask] = useState<Asking>();
-  const { title, topic, instructions, classGroupName, dueOn, items, scored } = assignment;
+  const { title, topic, instructions, classGroupName, dueOn, items } = assignment;
   const editable = canWrite && assignment.mine;
   const dirty = work.work.changes > 0;
   const report = useEffectEvent(onDirty);
@@ -106,14 +110,7 @@ function Work({
         ].filter(Boolean)}
         actions={
           <>
-            {editable && (
-              <Changes
-                discards={!assignment.recorded && !dirty}
-                edits={!dirty}
-                imports={scored}
-                onAsk={ask}
-              />
-            )}
+            {editable && <Changes {...{ assignment, dirty, rubrics }} onAsk={ask} />}
             <ExportMenu
               subject={m.lrn_export({ title, name: classGroupName })}
               table={() => workTable(assignment)}
@@ -148,30 +145,37 @@ const waitsToSend = ({ scored, items, sentAt, sentCurrent }: Assignment) =>
   scored && items.length > 0 && !(sentAt && sentCurrent);
 
 function Changes({
-  discards,
-  edits,
-  imports,
+  assignment: { recorded, scored, rubric },
+  dirty,
+  rubrics,
   onAsk,
 }: {
-  discards: boolean;
-  edits: boolean;
-  imports: boolean;
+  assignment: Assignment;
+  dirty: boolean;
+  rubrics: boolean;
   onAsk: (asking: Asking) => void;
 }) {
   return (
     <>
-      {discards && (
+      {!recorded && !dirty && (
         <Button variant="ghost" onClick={() => onAsk("discard")}>
           {m.lrn_discard()}
         </Button>
       )}
-      {edits && (
+      {!dirty && (
         <Button onClick={() => onAsk("edit")}>
           <PencilSimpleIcon aria-hidden />
           {m.tt_edit()}
         </Button>
       )}
-      {imports && (
+      {rubrics && scored && !dirty && (
+        <Button onClick={() => onAsk("rubric")}>
+          <RowsIcon aria-hidden />
+          {m.rub_name()}
+        </Button>
+      )}
+      {/* Typed scores are refused where a rubric gives them. */}
+      {scored && !rubric && (
         <Button onClick={() => onAsk("import")}>
           <ArrowUpTrayIcon aria-hidden />
           {m.kit_import()}
@@ -216,6 +220,29 @@ function Asked({
           screens={screens}
           send={(_, text) => learningApi.saveAssignment(unit, assignment, text)}
           onSaved={saved}
+          onClose={() => {
+            onClose();
+            work.reload();
+          }}
+        />
+      );
+    case "rubric":
+      return (
+        <RubricPickDialog
+          unit={unit}
+          targets={[
+            {
+              value: assignment.id,
+              label: assignment.title,
+              worth: 100,
+              criteria: assignment.rubric,
+            },
+          ]}
+          send={(_, rubricId) => learningApi.setRubric(unit, assignment, rubricId)}
+          onSaved={(next) => {
+            saved(next);
+            toast.success(m.rub_attached());
+          }}
           onClose={() => {
             onClose();
             work.reload();

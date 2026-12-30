@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -45,6 +46,7 @@ type LessonHoursForm struct {
 }
 
 type LessonPost struct {
+	Room       string    `json:"room,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	Weekday    int32     `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
 	Hour       int32     `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
 	TeachingID value.ID  `json:"teachingId" format:"uuid" maxLength:"36"`
@@ -120,6 +122,7 @@ func (h Handler) timetables(c app.Contracts) {
 		OperationID: "saveClassTimetable", Method: "PUT", Path: "/classes/{classGroupId}/timetable", Summary: "Save the timetable of a class", RequestBody: body("Every lesson of the week."),
 		Description: "Refuses a teacher who would be in two classes at once." + planned + ", teacher-clash, lesson-hour-missing, lesson-group-mixed, teaching-invalid, version-conflict.", Errors: []int{409, 412, 428},
 	}, h.saveTimetable)
+	h.cover(c)
 	h.journals(c)
 	h.groups(c)
 	h.loads(c)
@@ -166,7 +169,7 @@ func hoursBody(w domain.Week, version int32) LessonHours {
 func classBody(c application.ClassLessons) ClassTimetable {
 	out := ClassTimetable{ClassGroupID: c.Class.ID, ClassGroupName: c.Class.Name, GradeLevelName: c.Class.Grade, Version: c.Version, Lessons: make([]LessonPost, len(c.Lessons))}
 	for i, l := range c.Lessons {
-		out.Lessons[i] = LessonPost{Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching, GroupID: optional(l.Group)}
+		out.Lessons[i] = LessonPost{Room: l.Room, Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching, GroupID: optional(l.Group)}
 	}
 	return out
 }
@@ -274,7 +277,7 @@ func (h Handler) saveTimetable(ctx context.Context, in *saveTimetableInput) (*re
 	}
 	lessons := make([]domain.Lesson, len(in.Body.Lessons))
 	for i, l := range in.Body.Lessons {
-		lessons[i] = domain.Lesson{Slot: domain.Slot{Weekday: l.Weekday, Number: l.Hour}, Class: in.ID, Teaching: l.TeachingID}
+		lessons[i] = domain.Lesson{Room: strings.TrimSpace(l.Room), Slot: domain.Slot{Weekday: l.Weekday, Number: l.Hour}, Class: in.ID, Teaching: l.TeachingID}
 		if l.GroupID != nil {
 			lessons[i].Group = *l.GroupID
 		}

@@ -23,8 +23,14 @@ FROM academic.teaching WHERE unit_id = tenancy.current_unit() ORDER BY school_ye
 FROM academic.lesson_hour WHERE unit_id = tenancy.current_unit() ORDER BY school_year_id, weekday, position`,
 		},
 		{
+			Name: "guru-pengganti", Title: "Perubahan pengajar", Tables: []string{"academic.lesson_cover"},
+			SQL: `SELECT id AS "ID perubahan", school_year_id AS "ID tahun ajaran", class_group_id AS "ID kelas", teaching_id AS "ID pengampu", group_id AS "ID kelompok", staff_id AS "ID guru tetap",
+lesson_day AS "Tanggal", first_hour AS "Jam pertama", last_hour AS "Jam terakhir", status AS "Status", replacement_id AS "ID guru pengganti", swap_id AS "ID pertukaran", task AS "Tugas", version AS "Versi", created_at AS "Dibuat pada"
+FROM academic.lesson_cover WHERE unit_id = tenancy.current_unit() ORDER BY lesson_day, first_hour, id`,
+		},
+		{
 			Name: "jadwal", Title: "Jadwal pelajaran", Tables: []string{"academic.lesson"},
-			SQL: `SELECT school_year_id AS "ID tahun ajaran", class_group_id AS "ID kelas", weekday AS "Hari ke", number AS "Jam ke", teaching_id AS "ID pengampu", group_id AS "ID kelompok"
+			SQL: `SELECT school_year_id AS "ID tahun ajaran", class_group_id AS "ID kelas", weekday AS "Hari ke", number AS "Jam ke", teaching_id AS "ID pengampu", group_id AS "ID kelompok", room AS "Ruangan"
 FROM academic.lesson WHERE unit_id = tenancy.current_unit() ORDER BY school_year_id, class_group_id, weekday, number, group_id`,
 		},
 		{

@@ -65,7 +65,7 @@ for (const width of [360, 1280]) {
     await save.click();
     await expect(page.getByText("Jadwal 4A disimpan")).toBeVisible();
     await expect(save).toHaveCount(0);
-    await main.getByRole("tab", { name: "Guru" }).click();
+    await main.getByRole("tab", { name: "Guru", exact: true }).click();
     await shot("jadwal-guru");
 
     // Last week's journals: who still has to write, then one lesson.

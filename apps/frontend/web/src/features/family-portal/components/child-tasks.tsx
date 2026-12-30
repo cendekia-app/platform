@@ -11,6 +11,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { FormDialog } from "~/components/forms/form-sheet";
+import { RubricLevels } from "~/components/rubric/rubric-levels";
 import { formText } from "~/lib/form-text";
 import { deviceZone } from "~/lib/zoned-time";
 
@@ -87,9 +88,11 @@ const Told = ({ name, text }: { name: string; text: string }) => (
   </section>
 );
 
-function TaskText({ task: { instructions, sent, note, topic } }: { task: ChildAssignment }) {
+function TaskText({ task }: { task: ChildAssignment }) {
+  const { instructions, sent, note, topic, rubric } = task;
   return (
     <div className="flex flex-col gap-5 text-sm">
+      {rubric && <RubricLevels criteria={rubric} />}
       {note && <Told name={m.lrn_note()} text={note} />}
       <Told name={m.lrn_instructions()} text={instructions || topic} />
       {sent && <Told name={m.tsk_answer()} text={sent.text} />}

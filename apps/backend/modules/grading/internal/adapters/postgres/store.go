@@ -131,6 +131,10 @@ func (s session) SavePlan(ctx context.Context, b d.Book) error {
 	for i, x := range b.Plan.Assessments {
 		ids[i], titles[i], topics[i], kinds[i], weights[i], sources[i] = x.ID, x.Title, x.Topic, x.Kind, x.Weight, x.Source
 	}
+	if err := s.exec(ctx, "remove rubrics of assessments", `DELETE FROM grading.rubric_use WHERE unit_id=tenancy.current_unit() AND kind='assessment'
+ AND work_id IN (SELECT id FROM grading.assessment WHERE unit_id=tenancy.current_unit() AND gradebook_id=$1 AND id<>ALL($2::uuid[]))`, b.ID, ids); err != nil {
+		return err
+	}
 	if err := s.exec(ctx, "remove assessments", `DELETE FROM grading.assessment WHERE unit_id=tenancy.current_unit() AND gradebook_id=$1 AND id<>ALL($2::uuid[])`, b.ID, ids); err != nil {
 		return err
 	}

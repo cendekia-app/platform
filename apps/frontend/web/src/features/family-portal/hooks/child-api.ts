@@ -45,7 +45,7 @@ import {
 } from "@cendekia/api-client/coop";
 import { listChildCourses } from "@cendekia/api-client/course";
 import { getChildSavings } from "@cendekia/api-client/finance";
-import { listChildReportCards } from "@cendekia/api-client/grading";
+import { listChildReportCards, listChildRubricResults } from "@cendekia/api-client/grading";
 import {
   answerChildPlan,
   type ChildPlanAnswer,
@@ -68,6 +68,7 @@ import {
 } from "@cendekia/api-client/vocational";
 import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
+import { allPages } from "~/api/all-pages";
 import { ok } from "~/api/desk-requests";
 
 import { joinPages, orAbsent } from "../model/part";
@@ -276,8 +277,8 @@ export const childCoopQuery = (child: string) =>
       }),
   });
 
-export const placeCoopOrder = (child: string, items: ChildOrderItem[]) =>
-  orderForChild({ items }, about(child));
+export const placeCoopOrder = (child: string, items: ChildOrderItem[], idempotencyKey: string) =>
+  orderForChild({ items }, { headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey } });
 export const cancelCoopOrder = (child: string, order: string) =>
   cancelChildOrder(order, about(child));
 
@@ -368,6 +369,23 @@ export const childReportCardsQuery = (child: string) =>
         const result = await listChildReportCards(about(child));
         if (result.status !== 200) throw new Error("listChildReportCards");
         return result.data;
+      }),
+  });
+
+export const childRubricsQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "rubrics"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const items = await allPages(async (cursor) => {
+          const result = await listChildRubricResults(
+            { limit: 200, ...(cursor && { cursor }) },
+            about(child),
+          );
+          if (result.status !== 200) throw new Error("listChildRubricResults");
+          return result.data;
+        });
+        return { items };
       }),
   });
 

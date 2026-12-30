@@ -60,6 +60,7 @@ func Weekday(d value.Date) int32 {
 
 // Given is a lesson of a day: planned, written about, or both.
 type Given struct {
+	Task            string
 	On              value.Date
 	First, Last     int32
 	Class, Teaching value.ID

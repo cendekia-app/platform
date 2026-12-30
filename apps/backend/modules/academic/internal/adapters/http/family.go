@@ -9,6 +9,8 @@ import (
 )
 
 type ChildLesson struct {
+	Room        string  `json:"room,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Change      string  `json:"change,omitempty" enum:"vacant,substitute,swap" maxLength:"10"`
 	Hour        int32   `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
 	StartsAt    string  `json:"startsAt" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" maxLength:"5"`
 	EndsAt      string  `json:"endsAt" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" maxLength:"5"`
@@ -45,7 +47,7 @@ func (h Handler) childTimetable(ctx context.Context, _ *struct{}) (*app.PrivateB
 		if n := len(out.Days); n == 0 || out.Days[n-1].Weekday != l.Weekday {
 			out.Days = append(out.Days, ChildTimetableDay{Weekday: l.Weekday, Lessons: []ChildLesson{}})
 		}
-		row := ChildLesson{Hour: l.Number, StartsAt: clock(l.From), EndsAt: clock(l.To), SubjectName: l.Subject}
+		row := ChildLesson{Room: l.Room, Change: l.Change, Hour: l.Number, StartsAt: clock(l.From), EndsAt: clock(l.To), SubjectName: l.Subject}
 		if l.Group != "" {
 			row.GroupName = &l.Group
 		}
