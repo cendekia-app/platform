@@ -103,7 +103,8 @@ the school can open.
   Require a separate transaction setting and current unit. Exclude aid from pupil pages, searches, exports and notices.
 - FR-019: Before saving a pasted official result (columns NISN and Nominal, awarded pupils only), preview matches against
   proposals by exact NISN within one source and period (0008 preview principle). Reject invalid, duplicate, ambiguous,
-  unmatched and already decided rows. Show failures on save.
+  unmatched and already decided rows. Show failures on save. Only a NISN that the school has checked (0007) can match;
+  the screen says so.
 
 ## Business Rules
 

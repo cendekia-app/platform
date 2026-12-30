@@ -90,7 +90,7 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           )
         }
       />
-      <Block>
+      <Block className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">{m.aff_aid_private()}</p>
         {refused.length > 0 && (
           <div role="alert" className="text-sm text-destructive-ink">
@@ -189,10 +189,10 @@ function Records({
         { label: m.aff_aid_period(), width: "w-28", hide: "@lg" },
         // Strong keeps the stage on a phone, where only one more column fits.
         { label: m.aff_aid_stage(), width: "w-40", strong: true },
-        { label: m.aff_aid_proposed_on(), width: "w-32", hide: "@xl" },
-        { label: m.aff_aid_decided_on(), width: "w-32", hide: "@2xl" },
-        { label: m.aff_aid_active_on(), width: "w-32", hide: "@3xl" },
-        { label: m.aff_aid_received_on(), width: "w-32", hide: "@3xl" },
+        { label: m.aff_aid_proposed_on(), width: "w-36", hide: "@xl" },
+        { label: m.aff_aid_decided_on(), width: "w-36", hide: "@2xl" },
+        { label: m.aff_aid_active_on(), width: "w-36", hide: "@3xl" },
+        { label: m.aff_aid_received_on(), width: "w-36", hide: "@3xl" },
       ]}
       rows={items.map((one) => ({
         key: one.id,
@@ -229,7 +229,7 @@ function Reader({
         <SheetBody>
           <Facts
             items={[
-              { label: m.aff_aid_nisn(), value: one.nisn || m.aff_aid_not_reported() },
+              { label: m.aff_aid_nisn(), value: one.nisn || m.aff_aid_nisn_unchecked() },
               { label: m.aff_aid_source(), value: sources[one.source]() },
               { label: m.aff_aid_period(), value: one.period },
               { label: m.aff_aid_stage(), value: stages[stageOf(one)]() },

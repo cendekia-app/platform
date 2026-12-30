@@ -42,7 +42,7 @@ func (s session) AddAidRecord(ctx context.Context, a d.AidRecord, key value.Subm
 	id, added, err := s.added(ctx, n, a.ID, `SELECT id,request_hash FROM affairs.aid_record WHERE unit_id=tenancy.current_unit() AND recorded_by=$1 AND submission_key=$2`, a.RecordedBy, key)
 	// Nothing was added under this key, so the pupil already has a record for this source and period.
 	if isNone(err) {
-		err = &d.FieldError{Field: "body.period", Message: "Siswa ini sudah dicatat untuk sumber dan periode ini"}
+		err = &d.FieldError{Field: "body.period", Message: "Murid ini sudah dicatat untuk sumber dan periode ini"}
 	}
 	return id, added, err
 }
