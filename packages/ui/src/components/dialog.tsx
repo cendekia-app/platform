@@ -172,7 +172,7 @@ export function DialogFooter({ className, ...props }: ComponentProps<"footer">) 
     <footer
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-2 border-t bg-subtle px-6 py-4 sm:flex-row sm:items-center sm:justify-end",
+        "flex flex-col-reverse gap-2 border-t bg-subtle px-6 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end",
         className,
       )}
       {...props}
