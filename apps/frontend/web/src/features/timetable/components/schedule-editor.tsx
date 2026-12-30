@@ -4,6 +4,8 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Field } from "@cendekia/ui/components/field";
+import { Input } from "@cendekia/ui/components/input";
 import { cn } from "@cendekia/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 
@@ -18,6 +20,8 @@ import {
   hoursPer,
   itemsOf,
   keysIn,
+  keyOf,
+  slot,
   lessonsOf,
   placed,
   sameCells,
@@ -27,25 +31,21 @@ import {
 } from "../model/schedule";
 import { TileText, tileClass, WeekTable, type Cell } from "./week-table";
 
-/**
- * Fills a class's week: pick a subject, then press the hours it takes. Hours where its teacher is already in another
- * class cannot be pressed and say which class.
- */
-export function ScheduleEditor({
-  unit,
-  year,
-  timetable,
-  row,
-  onSaved,
-  onCancel,
-}: {
+type EditorProps = {
   unit: string;
   year: string;
   timetable: Timetable;
   row: ClassTimetable;
   onSaved: (saved: ClassTimetable) => void;
   onCancel: () => void;
-}) {
+};
+
+/**
+ * Fills a class's week: pick a subject, then press the hours it takes. Hours where its teacher is already in another
+ * class cannot be pressed and say which class.
+ */
+export function ScheduleEditor(props: EditorProps) {
+  const { unit, year, timetable, row, onSaved, onCancel } = props;
   const [before] = useState(() => cellsOf(row.lessons));
   const [cells, setCells] = useState(before);
   const items = itemsOf(timetable);
@@ -54,8 +54,10 @@ export function ScheduleEditor({
     .filter(({ classGroupId }) => classGroupId === row.classGroupId)
     .toSorted((a, b) => a.title.localeCompare(b.title, "id"));
   const [picked, pick] = useState(choices[0]?.key ?? "");
+  const [rooms, setRooms] = useState<Record<string, string>>({});
+  const lessons = assignRooms(lessonsOf(cells, timetable.groups), row, rooms);
   const command = useCommand({
-    send: () => timetableApi.saveClass(unit, year, row, lessonsOf(cells, timetable.groups)),
+    send: () => timetableApi.saveClass(unit, year, row, lessons),
     done: onSaved,
   });
   const tones = toneBySubject(timetable);
@@ -63,7 +65,7 @@ export function ScheduleEditor({
   const busy = brush
     ? elsewhere(timetable, brush.staffId, row.classGroupId)
     : new Map<string, never>();
-  const dirty = !sameCells(before, cells);
+  const dirty = !sameCells(before, cells) || Object.keys(rooms).length > 0;
   const tiles = tilesOf(timetable, cells);
   if (!choices.length)
     return (
@@ -121,7 +123,7 @@ export function ScheduleEditor({
         title={m.tt_leave()}
         hint={m.tt_leave_hint()}
       />
-      <Card>
+      <Card className="overflow-clip">
         <CardHeader icon={false} title={m.tt_editing({ name: row.classGroupName })} />
         <p className="px-5 pt-1 pb-2 text-sm text-muted-foreground">{m.tt_how()}</p>
         <Subjects
@@ -135,6 +137,15 @@ export function ScheduleEditor({
           <WeekTable timetable={timetable} tiles={tiles} render={cell} />
         </div>
       </Card>
+      <Rooms
+        lessons={lessons}
+        items={items}
+        busy={command.busy}
+        onChange={(id, value) => {
+          command.changed();
+          setRooms({ ...rooms, [id]: value });
+        }}
+      />
       <SaveBar
         filled={Object.keys(cells).length}
         dirty={dirty}
@@ -171,7 +182,7 @@ function Subjects({
         <label
           key={choice.key}
           className={cn(
-            "flex min-h-11 shrink-0 cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm has-focus-visible:shadow-focus",
+            "relative flex min-h-11 shrink-0 cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm has-focus-visible:shadow-focus",
             tileClass(tones.get(choice.subjectId)),
             choice.key === picked && "shadow-selected",
           )}
@@ -282,5 +293,66 @@ function HourButton({
       {!shown.length && !reason && <span className="text-xs">{m.tt_free()}</span>}
       {reason && <span className="block px-2.5 text-xs text-muted-foreground">{reason}</span>}
     </button>
+  );
+}
+
+function assignRooms(
+  lessons: ClassTimetable["lessons"],
+  row: ClassTimetable,
+  rooms: Record<string, string>,
+) {
+  return lessons.map((l) => {
+    const id = slot(l.weekday, l.hour) + "-" + keyOf(l);
+    const room =
+      rooms[id] ??
+      row.lessons.find(
+        (old) => old.weekday === l.weekday && old.hour === l.hour && keyOf(old) === keyOf(l),
+      )?.room ??
+      "";
+    return Object.assign(l, { room });
+  });
+}
+
+function Rooms({
+  lessons,
+  items,
+  busy,
+  onChange,
+}: {
+  lessons: ReturnType<typeof assignRooms>;
+  items: ReadonlyMap<string, Item>;
+  busy: boolean;
+  onChange: (id: string, value: string) => void;
+}) {
+  if (!lessons.length) return null;
+  return (
+    <Card>
+      <CardHeader icon={false} title={m.cv_rooms()} />
+      <div className="grid gap-3 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
+        {lessons.map((l) => {
+          const id = slot(l.weekday, l.hour) + "-" + keyOf(l);
+          return (
+            <Field
+              key={id}
+              optional
+              label={[
+                dayName(l.weekday),
+                m.tt_hour({ number: formatNumber(l.hour) }),
+                items.get(keyOf(l))?.title,
+              ].join(" · ")}
+            >
+              <Input
+                maxLength={100}
+                value={l.room}
+                disabled={busy}
+                onChange={(e) => {
+                  onChange(id, e.target.value);
+                }}
+              />
+            </Field>
+          );
+        })}
+      </div>
+    </Card>
   );
 }

@@ -24,6 +24,7 @@ import { useSchoolYear } from "~/hooks/use-school-year";
 
 import { usePupilGroups, useTimetable } from "../hooks/timetable-api";
 import { classSheet, teacherSheet, teachersOf, type WeekSheet } from "../model/schedule";
+import { CoverPanel } from "./cover-panel";
 import { ScheduleEditor } from "./schedule-editor";
 import { SchedulePrint } from "./schedule-print";
 import { WeekTable } from "./week-table";
@@ -83,6 +84,7 @@ function Schedule({
 }) {
   const client = useQueryClient();
   const [asked, ask] = useQueryStates(parameters);
+  const [cover, showCover] = useState(false);
   const [editing, edit] = useState(false);
   const [printing, print] = useState<readonly WeekSheet[]>();
   const years = useSchoolYear(unit, asked.tahun);
@@ -91,36 +93,39 @@ function Schedule({
   const timetable = query.data;
   const { teachers, teacher, view, row, sheet } = shownOf(timetable, asked, canSave);
   const refresh = () => client.invalidateQueries({ queryKey: ["academic", unit] });
+  const managing = canSave && !editing;
+  const actions = () =>
+    year && (
+      <>
+        <YearSelect
+          items={items}
+          value={year.id}
+          disabled={editing}
+          onChange={(tahun) => void ask({ tahun, rombel: null })}
+        />
+        {managing && timetable && (
+          <Button aria-pressed={cover} onClick={() => showCover(!cover)}>
+            {cover ? m.tt_back() : m.cv_title()}
+          </Button>
+        )}
+        {!cover && !editing && timetable && !!sheet?.tiles.size && (
+          <PrintMenu timetable={timetable} sheet={sheet} onPrint={print} />
+        )}
+        {!cover && managing && view === "rombel" && hasHours(timetable) && (
+          <Button variant="primary" onClick={() => edit(true)}>
+            <PencilSimpleIcon />
+            {m.tt_edit_schedule()}
+          </Button>
+        )}
+      </>
+    );
   return (
     <Page className="wrap-anywhere">
-      <PageHeader
-        title={m.nav_schedule()}
-        actions={
-          year && (
-            <>
-              <YearSelect
-                items={items}
-                value={year.id}
-                disabled={editing}
-                onChange={(tahun) => void ask({ tahun, rombel: null })}
-              />
-              {!editing && timetable && !!sheet?.tiles.size && (
-                <PrintMenu timetable={timetable} sheet={sheet} onPrint={print} />
-              )}
-              {canSave && !editing && view === "rombel" && hasHours(timetable) && (
-                <Button variant="primary" onClick={() => edit(true)}>
-                  <PencilSimpleIcon />
-                  {m.tt_edit_schedule()}
-                </Button>
-              )}
-            </>
-          )
-        }
-      />
+      <PageHeader title={m.nav_schedule()} actions={actions()} />
       <YearState years={years}>
         {({ id }) => (
           <>
-            {groupsLink && view === "rombel" && row && (
+            {!cover && groupsLink && view === "rombel" && row && (
               <Ungrouped unit={unit} year={id} row={row} link={groupsLink(row.classGroupId)} />
             )}
             <Block>
@@ -130,7 +135,9 @@ function Schedule({
                 empty={timetable && nothing(timetable, canSave, hoursLink)}
               >
                 {(shown) =>
-                  editing && row ? (
+                  canSave && cover ? (
+                    <CoverPanel key={id} unit={unit} year={id} timetable={shown} />
+                  ) : editing && row ? (
                     <ScheduleEditor
                       unit={unit}
                       year={id}

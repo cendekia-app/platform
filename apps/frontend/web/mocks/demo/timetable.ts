@@ -1,5 +1,8 @@
 import type {
   ClassTeaching,
+  CoverBlock,
+  CoverForm,
+  CoverSlot,
   JournalForm,
   JournalLesson,
   LessonHoursForm,
@@ -14,7 +17,7 @@ import { http, HttpResponse } from "msw";
 
 import { toMinutes, toTime } from "~/features/timetable/model/hours";
 import { elsewhere, itemsOf, keyOf, slot } from "~/features/timetable/model/schedule";
-import { addDays } from "~/lib/week";
+import { addDays, mondayOf } from "~/lib/week";
 
 import { demoClassPupils, demoTeaching } from "./grading";
 
@@ -24,6 +27,7 @@ type State = {
   hours: Timetable["hours"];
   lessons: Map<string, { version: number; items: LessonPost[] }>;
   journal: Map<string, Written>;
+  cover: Map<string, CoverForm & { version: number }>;
   groups: Map<string, PupilGroups>;
 };
 const units = new Map<string, State>();
@@ -55,6 +59,7 @@ function usual(classes: readonly ClassTeaching[]): State {
     lessons: new Map(),
     groups: new Map(),
     journal: new Map(),
+    cover: new Map(),
   };
   const taken = new Set<string>();
   for (const [offset, row] of classes.entries()) {
@@ -128,12 +133,12 @@ const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 
 function lessonsOn(timetable: Timetable, days: readonly string[]) {
   const subjects = itemsOf(timetable);
   const items: JournalLesson[] = [];
-  for (const [i, on] of days.entries())
+  for (const on of days)
     for (const row of timetable.classes)
       for (const { weekday, hour, teachingId, groupId } of row.lessons) {
         const subject = subjects.get(groupId ?? teachingId);
         const last = items.at(-1);
-        if (weekday !== i + 1 || !subject) continue;
+        if (weekday !== (new Date(on).getUTCDay() || 7) || !subject) continue;
         if (
           last?.day === on &&
           last.teachingId === teachingId &&
@@ -160,13 +165,61 @@ function lessonsOn(timetable: Timetable, days: readonly string[]) {
   return items;
 }
 
+const coverKey = (l: Pick<CoverSlot, "teachingId" | "day" | "firstHour" | "groupId">) =>
+  [l.teachingId, l.day, l.firstHour, l.groupId].join("/");
+function demoCover(request: Request, on: string) {
+  const { state, timetable } = open(request);
+  const lessons = lessonsOn(timetable, [on]);
+  const teachers = new Map([...itemsOf(timetable).values()].map((t) => [t.staffId, t.staffName]));
+  const items: CoverBlock[] = lessons.map((l) => {
+    const saved = state.cover.get(coverKey(l));
+    const { teachingId, groupId, staffId, firstHour, lastHour } = l;
+    const block: CoverSlot = { teachingId, staffId, day: on, firstHour, lastHour };
+    if (groupId) block.groupId = groupId;
+    const result: CoverBlock = {
+      slot: block,
+      status: saved?.status ?? "regular",
+      version: saved?.version ?? 0,
+      task: saved?.task ?? "",
+      written: state.journal.has(coverKey(l)),
+
+      free: [...teachers].flatMap(([id, name]) =>
+        name &&
+        !lessons.some(
+          (other) =>
+            other.firstHour <= lastHour &&
+            other.lastHour >= firstHour &&
+            (other.staffId === id ||
+              (other !== l && state.cover.get(coverKey(other))?.replacement === id)),
+        )
+          ? [{ id, name }]
+          : [],
+      ),
+    };
+    if (saved?.replacement) result.replacement = saved.replacement;
+    return result;
+  });
+  return { items };
+}
+
 export function demoWeek(request: Request) {
   const { state, timetable } = open(request);
   const from = new URL(request.url).searchParams.get("from") ?? today();
   const days = Array.from({ length: 5 }, (_, i) => addDays(from, i));
-  const items = lessonsOn(timetable, days);
+  const items = lessonsOn(timetable, days).filter(
+    (l) => state.cover.get(coverKey(l))?.status !== "vacant",
+  );
   for (const [i, item] of items.entries()) {
     const key = [item.teachingId, item.day, item.firstHour, item.groupId].join("/");
+    const cover = state.cover.get(key);
+    if (cover?.replacement) {
+      item.staffId = cover.replacement;
+      item.task = cover.task;
+      const name = [...itemsOf(timetable).values()].find(
+        (t) => t.staffId === cover.replacement,
+      )?.staffName;
+      if (name) item.staffName = name;
+    }
     const written = state.journal.get(key);
     if (written) item.entry = written;
     else if (item.day < today() && i % 4)
@@ -273,6 +326,28 @@ export const demoTimetableHandlers = [
     state.groups.set(current.classGroupId, saved);
     return HttpResponse.json(saved);
   }),
+  http.get(`${base}/timetables/:year/cover/:day`, ({ request, params }) =>
+    HttpResponse.json(demoCover(request, String(params.day))),
+  ),
+  http.put(`${base}/timetables/:year/cover/:day`, async ({ request, params }) => {
+    const { state } = open(request);
+    const change = (await request.json()) as CoverForm;
+    const key = coverKey(change.slot);
+    const version = (state.cover.get(key)?.version ?? 0) + 1;
+    if (change.partner) {
+      const partner = change.partner;
+      state.cover.set(coverKey(partner), {
+        slot: partner,
+        status: "swap",
+        replacement: change.slot.staffId,
+        task: "",
+        version: (state.cover.get(coverKey(partner))?.version ?? 0) + 1,
+      });
+      change.replacement = partner.staffId;
+    }
+    state.cover.set(key, { ...change, version });
+    return HttpResponse.json(demoCover(request, String(params.day)));
+  }),
   http.get(`${base}/timetables/:year/load`, ({ request }) => {
     const on = new URL(request.url).searchParams.get("on") ?? today();
     return HttpResponse.json({
@@ -299,11 +374,20 @@ export const demoTimetableHandlers = [
         lessons: row.lessons.flatMap((lesson) => {
           if (lesson.weekday !== weekday || (lesson.groupId && !own.has(lesson.groupId))) return [];
           const item = items.get(keyOf(lesson));
+          const change = [...state.cover.values()].find(
+            (c) =>
+              c.slot.day === addDays(mondayOf(today()), weekday - 1) &&
+              keyOf(c.slot) === keyOf(lesson) &&
+              c.slot.firstHour <= lesson.hour &&
+              c.slot.lastHour >= lesson.hour,
+          );
           const hour = hours.find((h) => h.number === lesson.hour);
           return item && hour
             ? [
                 {
                   hour: lesson.hour,
+                  room: lesson.room,
+                  change: change?.status === "regular" ? undefined : change?.status,
                   startsAt: hour.startsAt,
                   endsAt: hour.endsAt,
                   subjectName: item.subjectName,
@@ -338,10 +422,25 @@ export const demoTimetableHandlers = [
     const row = timetable.classes.find(({ classGroupId }) => classGroupId === params.id);
     if (!row) return new HttpResponse(null, { status: 404 });
     const items = itemsOf(timetable);
+    const rooms = new Set(
+      timetable.classes
+        .filter((c) => c !== row)
+        .flatMap((c) =>
+          c.lessons
+            .filter((l) => l.room)
+            .map((l) => slot(l.weekday, l.hour) + "/" + l.room?.trim().toLowerCase()),
+        ),
+    );
     const taken = new Set<string>();
     for (const lesson of lessons) {
       const staffId = items.get(keyOf(lesson))?.staffId ?? "";
       const at = slot(lesson.weekday, lesson.hour);
+      const room = lesson.room?.trim().toLowerCase();
+      if (room) {
+        if (rooms.has(at + "/" + room))
+          return refusal("validation-failed", "Ruangan sudah dipakai pada jam tersebut");
+        rooms.add(at + "/" + room);
+      }
       if (taken.has(staffId + at) || elsewhere(timetable, staffId, row.classGroupId).has(at))
         return refusal("teacher-clash", "Seorang guru dijadwalkan di dua kelas pada jam yang sama");
       taken.add(staffId + at);

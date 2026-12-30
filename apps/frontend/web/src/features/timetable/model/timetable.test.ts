@@ -5,7 +5,16 @@ import { daySpan, joinWeek, mondayOf, weekParts } from "~/lib/week";
 
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
 import { byDay, canWriteOn, missing, ownWeek, perTeacher } from "./journal";
-import { cellsOf, elsewhere, gridRows, lessonsOf, placed, sameCells } from "./schedule";
+import {
+  classSheet,
+  teacherSheet,
+  cellsOf,
+  elsewhere,
+  gridRows,
+  lessonsOf,
+  placed,
+  sameCells,
+} from "./schedule";
 
 const monday = {
   weekday: 1,
@@ -95,6 +104,17 @@ describe("a class's week", () => {
     expect(sameCells(one, { "1-1": "t9" })).toBe(false);
   });
 
+  it("prints the room only in its booked hour for both views", () => {
+    const group = row("b", [
+      { weekday: 1, hour: 1, teachingId: "t2", room: "Lab" },
+      { weekday: 1, hour: 2, teachingId: "t2" },
+    ]);
+    const table = { ...timetable, classes: [group] };
+    for (const sheet of [classSheet(table, group), teacherSheet(table, { id: "ana" })]) {
+      expect(sheet.tiles.get("1-1")?.[0]?.sub).toContain("Lab");
+      expect(sheet.tiles.get("1-2")?.[0]?.sub).not.toContain("Lab");
+    }
+  });
   it("knows where a teacher already is", () => {
     expect([...elsewhere(timetable, "ana", "a").keys()]).toEqual(["1-1"]);
     expect(elsewhere(timetable, "ana", "b").size).toBe(0);

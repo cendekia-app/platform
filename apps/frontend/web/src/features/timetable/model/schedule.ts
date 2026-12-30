@@ -178,7 +178,7 @@ export type Tiles = ReadonlyMap<string, readonly Tile[]>;
 export type WeekSheet = { key: string; name: string; tiles: Tiles };
 
 /** The tiles of a class's hours, groups by name. */
-export function tilesOf(timetable: Timetable, cells: Cells): Tiles {
+export function tilesOf(timetable: Timetable, cells: Cells, lessons: LessonPost[] = []): Tiles {
   const items = itemsOf(timetable);
   const colours = toneBySubject(timetable);
   return new Map(
@@ -189,19 +189,24 @@ export function tilesOf(timetable: Timetable, cells: Cells): Tiles {
         .toSorted((a, b) => a.title.localeCompare(b.title, "id"))
         .map((item) => ({
           title: item.title,
-          sub: item.staffName ?? m.tch_gone(),
+          sub: [item.staffName ?? m.tch_gone(), roomAt(lessons, item.key, at)]
+            .filter(Boolean)
+            .join(" · "),
           tone: colours.get(item.subjectId) ?? "blue",
         })),
     ]),
   );
 }
 
+const roomAt = (lessons: LessonPost[], key: string, at: string) =>
+  lessons.find((l) => keyOf(l) === key && slot(l.weekday, l.hour) === at)?.room;
+
 /** What a class has in each hour. */
 export function classSheet(timetable: Timetable, row: ClassTimetable): WeekSheet {
   return {
     key: row.classGroupId,
     name: row.classGroupName,
-    tiles: tilesOf(timetable, cellsOf(row.lessons)),
+    tiles: tilesOf(timetable, cellsOf(row.lessons), row.lessons),
   };
 }
 
@@ -217,7 +222,7 @@ export function teacherSheet(
       key,
       held.map(({ row, item }) => ({
         title: row.classGroupName,
-        sub: item.title,
+        sub: [item.title, roomAt(row.lessons, item.key, key)].filter(Boolean).join(" · "),
         tone: colours.get(item.subjectId) ?? "blue",
       })),
     );

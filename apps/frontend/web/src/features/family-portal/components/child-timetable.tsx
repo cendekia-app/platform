@@ -27,7 +27,17 @@ export function ChildTimetable({ child }: { child: string }) {
                         {clock(lesson.startsAt)}–{clock(lesson.endsAt)}
                       </span>
                       <span className="min-w-0 wrap-anywhere">
-                        {[lesson.subjectName, lesson.groupName].filter(Boolean).join(" · ")}
+                        {[
+                          lesson.subjectName,
+                          lesson.groupName,
+                          lesson.room,
+                          lesson.change &&
+                            { vacant: m.cv_vacant, substitute: m.cv_substitute, swap: m.cv_swap }[
+                              lesson.change
+                            ](),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </li>
                   ))}

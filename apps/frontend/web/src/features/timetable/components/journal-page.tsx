@@ -218,6 +218,7 @@ function Days({
                   {lesson.classGroupName} · {subjectOf(lesson)}
                 </p>
                 <p className="text-muted-foreground tabular">{lessonHours(lesson)}</p>
+                {lesson.task && <p className="wrap-anywhere whitespace-pre-line">{lesson.task}</p>}
               </div>
               <div className="min-w-40 flex-1">
                 {entry ? (

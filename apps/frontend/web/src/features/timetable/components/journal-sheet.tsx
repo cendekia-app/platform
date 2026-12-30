@@ -20,7 +20,10 @@ export const outcomeName = (outcome: Outcome) =>
 export const subjectOf = ({ subjectName, groupName }: JournalLesson) =>
   groupName ? `${subjectName} · ${groupName}` : subjectName;
 
-export const lessonHours = ({ firstHour, lastHour }: JournalLesson) =>
+export const lessonHours = ({
+  firstHour,
+  lastHour,
+}: Pick<JournalLesson, "firstHour" | "lastHour">) =>
   firstHour === lastHour
     ? m.tt_hour({ number: formatNumber(firstHour) })
     : m.jrn_hours({ from: formatNumber(firstHour), to: formatNumber(lastHour) });
@@ -57,6 +60,7 @@ export function JournalSheet({
     >
       {(errors, changed) => (
         <>
+          {lesson.task && <p className="wrap-anywhere whitespace-pre-line">{lesson.task}</p>}
           <Field label={m.jrn_outcome()}>
             <ChoiceGroup
               value={outcome}
