@@ -22,6 +22,7 @@ const preview: RegisterPreview = {
   routineThrough: day,
   semesterId: "s",
   stale: false,
+  voided: false,
 };
 function roll() {
   const client = new QueryClient();

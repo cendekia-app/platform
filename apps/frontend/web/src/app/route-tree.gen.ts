@@ -84,6 +84,7 @@ import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as FoundationFinanceFinanceRouteImport } from "./routes/foundation-finance/finance";
 import { Route as FoundationFinanceSavingsRouteImport } from "./routes/foundation-finance/savings";
 import { Route as FoundationOrgAdmissionsRouteImport } from "./routes/foundation-org/admissions";
+import { Route as FoundationOrgAttendanceRouteImport } from "./routes/foundation-org/attendance";
 import { Route as FoundationOrgAuditRouteImport } from "./routes/foundation-org/audit";
 import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as FoundationOrgPoliciesRouteImport } from "./routes/foundation-org/policies";
@@ -545,6 +546,11 @@ const FoundationFinanceSavingsRoute =
 const FoundationOrgAdmissionsRoute = FoundationOrgAdmissionsRouteImport.update({
   id: "/foundation-org/admissions",
   path: "/foundation-org/admissions",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const FoundationOrgAttendanceRoute = FoundationOrgAttendanceRouteImport.update({
+  id: "/foundation-org/attendance",
+  path: "/foundation-org/attendance",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FoundationOrgAuditRoute = FoundationOrgAuditRouteImport.update({
@@ -1030,6 +1036,7 @@ export interface FileRoutesByFullPath {
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
   "/foundation-org/admissions": typeof FoundationOrgAdmissionsRoute;
+  "/foundation-org/attendance": typeof FoundationOrgAttendanceRoute;
   "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
@@ -1187,6 +1194,7 @@ export interface FileRoutesByTo {
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
   "/foundation-org/admissions": typeof FoundationOrgAdmissionsRoute;
+  "/foundation-org/attendance": typeof FoundationOrgAttendanceRoute;
   "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
@@ -1345,6 +1353,7 @@ export interface FileRoutesById {
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
   "/foundation-org/admissions": typeof FoundationOrgAdmissionsRoute;
+  "/foundation-org/attendance": typeof FoundationOrgAttendanceRoute;
   "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
@@ -1504,6 +1513,7 @@ export interface FileRouteTypes {
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
     | "/foundation-org/admissions"
+    | "/foundation-org/attendance"
     | "/foundation-org/audit"
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
@@ -1661,6 +1671,7 @@ export interface FileRouteTypes {
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
     | "/foundation-org/admissions"
+    | "/foundation-org/attendance"
     | "/foundation-org/audit"
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
@@ -1818,6 +1829,7 @@ export interface FileRouteTypes {
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
     | "/foundation-org/admissions"
+    | "/foundation-org/attendance"
     | "/foundation-org/audit"
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
@@ -1976,6 +1988,7 @@ export interface RootRouteChildren {
   FoundationFinanceFinanceRoute: typeof FoundationFinanceFinanceRoute;
   FoundationFinanceSavingsRoute: typeof FoundationFinanceSavingsRoute;
   FoundationOrgAdmissionsRoute: typeof FoundationOrgAdmissionsRoute;
+  FoundationOrgAttendanceRoute: typeof FoundationOrgAttendanceRoute;
   FoundationOrgAuditRoute: typeof FoundationOrgAuditRoute;
   FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   FoundationOrgPoliciesRoute: typeof FoundationOrgPoliciesRoute;
@@ -2583,6 +2596,13 @@ declare module "@tanstack/react-router" {
       path: "/foundation-org/admissions";
       fullPath: "/foundation-org/admissions";
       preLoaderRoute: typeof FoundationOrgAdmissionsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-org/attendance": {
+      id: "/foundation-org/attendance";
+      path: "/foundation-org/attendance";
+      fullPath: "/foundation-org/attendance";
+      preLoaderRoute: typeof FoundationOrgAttendanceRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/foundation-org/audit": {
@@ -3224,6 +3244,7 @@ const rootRouteChildren: RootRouteChildren = {
   FoundationFinanceFinanceRoute: FoundationFinanceFinanceRoute,
   FoundationFinanceSavingsRoute: FoundationFinanceSavingsRoute,
   FoundationOrgAdmissionsRoute: FoundationOrgAdmissionsRoute,
+  FoundationOrgAttendanceRoute: FoundationOrgAttendanceRoute,
   FoundationOrgAuditRoute: FoundationOrgAuditRoute,
   FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   FoundationOrgPoliciesRoute: FoundationOrgPoliciesRoute,

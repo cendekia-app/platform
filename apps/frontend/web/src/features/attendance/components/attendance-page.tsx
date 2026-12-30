@@ -7,7 +7,7 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { errorMessage } from "~/api/errors";
@@ -20,17 +20,37 @@ import { useHeldView, type views } from "../hooks/use-held-view";
 import { ClassList } from "./class-list";
 import { MonthPanel } from "./month-panel";
 import { RegisterPanel } from "./register-panel";
+import { ReviewPanel } from "./review-panel";
+import type { ReviewCan } from "./review-sheet";
+import { SemesterPanel } from "./semester-panel";
 
-type Can = { submit: boolean; correct: boolean; month: boolean; policies: boolean };
+type Can = ReviewCan & {
+  submit: boolean;
+  correct: boolean;
+  month: boolean;
+  policies: boolean;
+  semester: boolean;
+  review: boolean;
+};
 type View = (typeof views)[number];
 
+const tabsFor = (can: Can) =>
+  [
+    { value: "harian" as const, label: m.presence_daily(), shown: true },
+    { value: "bulanan" as const, label: m.presence_monthly(), shown: can.month },
+    { value: "semester" as const, label: m.recap_tab(), shown: can.semester },
+    { value: "tinjauan" as const, label: m.review_tab(), shown: can.review },
+  ].filter(({ shown }) => shown);
+
 /**
- * Daily attendance. A homeroom teacher lands on their class; a principal on every class of the day, with the monthly
- * recap beside it. The day and the open class live in the URL, so back, reload and a shared link all work.
+ * Daily attendance. A homeroom teacher lands on their class; a principal on every class of the day. The recaps and
+ * what waits for review sit beside it. The day and the open class live in the URL, so back, reload and a shared link all work.
  */
 export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; can: Can }) {
   const page = useHeldView(scopeUnit);
-  const { unit, tanggal, kelas: open, tampilan: view } = page.shown;
+  const { unit, tanggal, kelas: open, tampilan } = page.shown;
+  const tabs = tabsFor(can);
+  const view = tabs.some(({ value }) => value === tampilan) ? tampilan : "harian";
   const asked = tanggal?.toISOString().slice(0, 10);
   const query = useQuery({
     queryKey: ["attendance-classes", unit, asked],
@@ -38,7 +58,6 @@ export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; 
     enabled: !!unit,
     refetchOnWindowFocus: false,
   });
-  const monthly = can.month && view === "bulanan";
   return (
     <Page>
       <LeaveGuard active={page.held} moved={page.moved} onStay={page.stay} onLeave={page.leave} />
@@ -46,7 +65,7 @@ export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; 
         title={m.presence_title()}
         actions={
           !!unit &&
-          !monthly && (
+          view === "harian" && (
             <DatePicker
               label={m.presence_day()}
               value={asked ?? query.data?.today ?? ""}
@@ -61,45 +80,25 @@ export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; 
           <PageMessage>{m.pupil_choose()}</PageMessage>
         ) : (
           <>
-            {can.month && (
+            {tabs.length > 1 && (
               <Segmented<View>
                 label={m.presence_view()}
                 value={view}
                 onChange={(next) => page.go({ tampilan: next })}
-                options={[
-                  { value: "harian", label: m.presence_daily() },
-                  { value: "bulanan", label: m.presence_monthly() },
-                ]}
+                options={tabs}
                 className="sm:justify-self-start"
               />
             )}
-            {query.data ? (
-              monthly ? (
-                <MonthPanel
-                  unit={unit}
-                  classes={query.data.items}
-                  today={query.data.today}
-                  open={open}
-                  onOpen={(id) => page.go({ kelas: id })}
-                />
-              ) : (
-                <Daily
-                  unit={unit}
-                  data={query.data}
-                  day={asked ?? query.data.today}
-                  can={can}
-                  open={open}
-                  onOpen={(id) => page.go({ kelas: id })}
-                  onDirty={page.hold}
-                />
-              )
-            ) : (
-              <Card>
-                <ListState query={query} explain={errorMessage}>
-                  {() => null}
-                </ListState>
-              </Card>
-            )}
+            <Panel
+              view={view}
+              unit={unit}
+              can={can}
+              open={open}
+              asked={asked}
+              query={query}
+              go={page.go}
+              hold={page.hold}
+            />
           </>
         )}
       </Block>
@@ -171,4 +170,58 @@ function Daily({
       />
     );
   return <ClassList data={data} day={day} overview={can.month} onOpen={onOpen} />;
+}
+
+/** The chosen view. The semester and review views read for themselves; the other two need the classes of the day. */
+function Panel({
+  view,
+  unit,
+  can,
+  open,
+  asked,
+  query,
+  go,
+  hold,
+}: {
+  view: View;
+  unit: string;
+  can: Can;
+  open: string | null;
+  asked: string | undefined;
+  query: UseQueryResult<Awaited<ReturnType<typeof classDay>>>;
+  go: ReturnType<typeof useHeldView>["go"];
+  hold: ReturnType<typeof useHeldView>["hold"];
+}) {
+  const onOpen = (id: string | null) => go({ kelas: id });
+  if (view === "semester") return <SemesterPanel unit={unit} open={open} onOpen={onOpen} />;
+  if (view === "tinjauan") return <ReviewPanel unit={unit} can={can} />;
+  if (!query.data)
+    return (
+      <Card>
+        <ListState query={query} explain={errorMessage}>
+          {() => null}
+        </ListState>
+      </Card>
+    );
+  if (view === "bulanan")
+    return (
+      <MonthPanel
+        unit={unit}
+        classes={query.data.items}
+        today={query.data.today}
+        open={open}
+        onOpen={onOpen}
+      />
+    );
+  return (
+    <Daily
+      unit={unit}
+      data={query.data}
+      day={asked ?? query.data.today}
+      can={can}
+      open={open}
+      onOpen={onOpen}
+      onDirty={hold}
+    />
+  );
 }

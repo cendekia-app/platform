@@ -8,7 +8,7 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Notice } from "@cendekia/ui/components/notice";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -20,12 +20,13 @@ import { exceptionsFirst, openPupils } from "../model/marks";
 import { plainDay } from "../model/school-day";
 import { RegisterBar } from "./register-bar";
 import { RegisterTiles } from "./register-tiles";
+import { type ReviewCan, ReviewSheet } from "./review-sheet";
 
 type PanelProps = {
   unit: string;
   classGroup: { id: string; name: string };
   day: string;
-  can: { submit: boolean; correct: boolean };
+  can: { submit: boolean; correct: boolean } & ReviewCan & { review: boolean };
   /** Told whether leaving now would lose marks. */
   onDirty: (dirty: boolean) => void;
   /** Back to the list of classes; absent when the person has only this one. */
@@ -79,6 +80,7 @@ function Register({
     return () => report(false);
   }, [dirty]);
   const open = openPupils(pupils, register.shown).length;
+  const review = useReview({ unit, classGroup, day, can }, data);
 
   function submit() {
     register.submit();
@@ -93,8 +95,10 @@ function Register({
         <Standing
           data={data}
           onCorrect={data.editable && allowed && !register.editing ? register.correct : undefined}
+          onReview={review.open}
         />
-        {pupils.length ? (
+        {/* The marks of a set-aside register count nowhere, so they show only inside the review. */}
+        {data.setAside ? null : pupils.length ? (
           <div ref={rows} className="@container">
             <RegisterTiles
               pupils={register.editing ? pupils : exceptionsFirst(pupils, register.shown)}
@@ -118,8 +122,31 @@ function Register({
           onSubmit={submit}
         />
       )}
+      {review.sheet}
     </>
   );
+}
+
+/** The review of this class day: how to open it, when there is something to review or ask, and the sheet itself. */
+function useReview(
+  { unit, classGroup, day, can }: Pick<PanelProps, "unit" | "classGroup" | "day" | "can">,
+  data: RegisterPreview,
+) {
+  const [reviewing, setReviewing] = useState(false);
+  const late = !!data.accepted && !data.editable && can.request;
+  const offered = can.review && (!!data.pending || !!data.setAside || late);
+  return {
+    open: offered ? () => setReviewing(true) : undefined,
+    sheet: reviewing && (
+      <ReviewSheet
+        unit={unit}
+        classGroup={classGroup}
+        day={day}
+        can={can}
+        onClose={() => setReviewing(false)}
+      />
+    ),
+  };
 }
 
 function RollHeading({
@@ -177,12 +204,36 @@ function Status({ data }: { data: RegisterPreview }): ReactNode {
 }
 
 /** Why the class cannot be entered as usual, or until when it can still be corrected. */
-function Standing({ data, onCorrect }: { data: RegisterPreview; onCorrect?: () => void }) {
+function Standing({
+  data,
+  onCorrect,
+  onReview,
+}: {
+  data: RegisterPreview;
+  onCorrect?: () => void;
+  onReview?: () => void;
+}) {
+  const action = (label: string) =>
+    onReview && (
+      <Button className="min-h-11" onClick={onReview}>
+        {label}
+      </Button>
+    );
   let notice: ReactNode;
-  if (data.stale)
+  if (data.pending)
     notice = (
-      <Notice tone="warning" title={m.presence_held()}>
+      <Notice tone="warning" title={m.review_pending_here()} action={action(m.review_open())} />
+    );
+  else if (data.stale)
+    notice = (
+      <Notice tone="warning" title={m.presence_held()} action={action(m.review_open())}>
         {m.presence_held_why()}
+      </Notice>
+    );
+  else if (data.voided)
+    notice = (
+      <Notice tone="warning" title={m.review_voided()} action={action(m.review_open())}>
+        {m.review_voided_why()}
       </Notice>
     );
   else if (data.accepted && data.editable)
@@ -197,6 +248,14 @@ function Standing({ data, onCorrect }: { data: RegisterPreview; onCorrect?: () =
           </Button>
         )}
       </div>
+    );
+  else if (data.accepted && onReview)
+    notice = (
+      <Notice
+        tone="info"
+        title={m.review_window_passed({ day: plainDay(data.accepted.correctThrough) })}
+        action={action(m.review_ask_late())}
+      />
     );
   else if (!data.accepted && !data.editable && data.pupils.length)
     notice = (

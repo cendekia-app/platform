@@ -87,6 +87,8 @@ const unitActions = [
   "audit.sensitive_read.read",
   "audit.entry.export",
   "attendance.monthly_report.read",
+  "attendance.semester_recap.read",
+  "attendance.correction_request.read",
   "privacy.consent.read",
   "privacy.consent.record",
   "privacy.request.read",
@@ -140,6 +142,9 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         { key: "attendance.register.read", relation: "all" },
         { key: "attendance.register.create", relation: "all" },
         { key: "attendance.correction.create", relation: "all" },
+        { key: "attendance.semester_recap.read", relation: "own" },
+        { key: "attendance.correction_request.read", relation: "own" },
+        { key: "attendance.correction_request.create", relation: "own" },
         ...["gradebook.read", "gradebook.update", "gradebook.submit", "gradebook.return"]
           .concat(["report_card.read", "report_card.update", "report_card.submit"])
           .map((key) => ({ key: `grading.${key}`, relation: "own" as const })),

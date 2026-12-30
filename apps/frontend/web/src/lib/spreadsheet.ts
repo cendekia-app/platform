@@ -4,6 +4,8 @@ export type ExportTable = {
   rows: (string | number)[][];
   /** Columns of numbers that are names, such as a NIS: Excel then keeps the zeros in front. Counted from 0. */
   text?: number[];
+  /** A second sheet of an Excel file, such as the rows left out of the first. CSV keeps the first sheet only. */
+  more?: { name: string; header: string[]; rows: (string | number)[][] };
 };
 
 /** Excel runs a cell that starts like a formula, so typed text gets a leading apostrophe. Signed numbers stay numbers. */
@@ -34,20 +36,24 @@ export async function downloadTable(t: ExportTable, base: string, format: "csv" 
     return saveFile(new Blob([toCsv(t)], { type: "text/csv;charset=utf-8" }), `${base}.csv`);
   const { Workbook } = await import("exceljs");
   const wb = new Workbook();
-  const ws = wb.addWorksheet(base.slice(0, 31));
-  ws.addRow(t.header).font = { bold: true };
-  t.rows.forEach((r) => ws.addRow(r));
-  ws.columns.forEach((col, i) => {
-    col.width = Math.min(
-      48,
-      Math.max(
-        10,
-        ...[t.header[i], ...t.rows.map((r) => r[i])].map((v) => String(v ?? "").length + 2),
-      ),
-    );
-  });
-  t.text?.forEach((column) => (ws.getColumn(column + 1).numFmt = "@"));
-  ws.views = [{ state: "frozen", ySplit: 1 }];
+  const sheet = (name: string, part: Pick<ExportTable, "header" | "rows" | "text">) => {
+    const ws = wb.addWorksheet(name.slice(0, 31));
+    ws.addRow(part.header).font = { bold: true };
+    part.rows.forEach((r) => ws.addRow(r));
+    ws.columns.forEach((col, i) => {
+      col.width = Math.min(
+        48,
+        Math.max(
+          10,
+          ...[part.header[i], ...part.rows.map((r) => r[i])].map((v) => String(v ?? "").length + 2),
+        ),
+      );
+    });
+    part.text?.forEach((column) => (ws.getColumn(column + 1).numFmt = "@"));
+    ws.views = [{ state: "frozen", ySplit: 1 }];
+  };
+  sheet(base, t);
+  if (t.more?.rows.length) sheet(t.more.name, t.more);
   const buf = await wb.xlsx.writeBuffer();
   saveFile(
     new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),

@@ -1,11 +1,15 @@
 import type {
   Class,
   Correction,
+  CorrectionRequest,
+  Decision,
+  FoundationMonth,
   Mark,
   MonthlyReport,
   Pupil,
   Register,
   RegisterPreview,
+  SemesterRecap,
   Submission,
 } from "@cendekia/api-client/attendance";
 import { http, HttpResponse } from "msw";
@@ -81,7 +85,103 @@ const refuse = (status: number, code: string, title: string) =>
 const unitOf = (request: Request) => request.headers.get("X-Unit-ID") ?? "";
 const find = (id: unknown) => classes.find((group) => group.id === id);
 
+const decided = new Set<string>();
+/** One late correction of yesterday's class 4A register waits for the principal. */
+function waiting(): CorrectionRequest[] {
+  const group = classes[0]!;
+  const day = shift(jakarta(new Date()), -1);
+  const item: CorrectionRequest = {
+    id: "demo-request-1",
+    registerId: "demo-register-1",
+    classGroupId: group.id,
+    classGroupName: group.name,
+    day,
+    baseVersion: 1,
+    kind: "amend",
+    reason: "guardian_confirmation",
+    status: "pending",
+    version: 1,
+    createdAt: `${day}T06:00:00Z`,
+    makerName: "Rina",
+    mine: activeDemoPersona() === "homeroom_teacher",
+    marks: typical(group.pupils, "request"),
+  };
+  return decided.has(item.id) ? [] : [item];
+}
+
 export const demoAttendanceHandlers = [
+  http.get(`${base}/semester-recaps`, ({ request }) => {
+    const query = new URL(request.url).searchParams;
+    const group = find(query.get("classGroupId"));
+    if (!group) return refuse(404, "attendance-class-unknown", "Rombel tidak ditemukan");
+    const today = jakarta(new Date());
+    const body: SemesterRecap = {
+      semesterId: query.get("semesterId") ?? "",
+      classGroupId: group.id,
+      classGroupName: group.name,
+      schoolYear: "2026/2027",
+      semesterNumber: 1,
+      from: shift(today, -60),
+      through: today,
+      items: group.pupils.map(({ id, name }, i) => {
+        const missing = i % 9 === 4 ? 2 : 0;
+        const sakit = i % 5 === 0 ? 2 : 0;
+        const izin = i % 7 === 0 ? 1 : 0;
+        const alpa = i % 11 === 3 ? 1 : 0;
+        return {
+          studentId: id,
+          name,
+          complete: !missing,
+          expected: 50,
+          recorded: 50 - missing,
+          hadir: 50 - missing - sakit - izin - alpa,
+          sakit,
+          izin,
+          alpa,
+          late: 0,
+          missing,
+          held: 0,
+        };
+      }),
+    };
+    return HttpResponse.json(body);
+  }),
+  http.get(`${base}/held-registers`, () => HttpResponse.json({ items: [], more: false })),
+  http.get(`${base}/correction-requests`, () => HttpResponse.json({ items: waiting() })),
+  http.post<{ id: string }, Decision>(
+    `${base}/correction-requests/:id/decide`,
+    async ({ request, params }) => {
+      const body = await request.json();
+      const current = waiting().find(({ id }) => id === params.id);
+      if (!current) return refuse(409, "attendance-request-decided", "Pengajuan sudah diputuskan");
+      decided.add(current.id);
+      const status = body.decision === "approve" ? "approved" : "rejected";
+      return HttpResponse.json({ ...current, status, version: 2 });
+    },
+  ),
+  http.get("*/api/v1/attendance/foundation/monthly-reports", ({ request }) => {
+    const from = `${new URL(request.url).searchParams.get("month")}-01`;
+    const next = `${shift(from, 31).slice(0, 7)}-01`;
+    const body: FoundationMonth = {
+      from,
+      through: shift(next, -1),
+      releasedOn: shift(next, 6),
+      items: [
+        {
+          unitId: "demo-unit-sd",
+          unitName: "SD Demo",
+          coverage: "released",
+          expected: 3650,
+          recorded: 3590,
+          missing: 60,
+          held: 0,
+        },
+        { unitId: "demo-unit-smp", unitName: "SMP Demo", coverage: "suppressed" },
+        { unitId: "demo-unit-tk", unitName: "TK Demo", coverage: "off" },
+      ],
+    };
+    return HttpResponse.json(body);
+  }),
   http.get(`${base}/classes`, ({ request }) => {
     const today = jakarta(new Date());
     const day = new URL(request.url).searchParams.get("day") ?? today;
@@ -118,6 +218,7 @@ export const demoAttendanceHandlers = [
       basis: "0".repeat(64),
       eligible: isSchoolDay(day),
       stale: false,
+      voided: false,
       editable: isSchoolDay(day) && today <= until,
       routineThrough: until,
       pupils: group.pupils,
