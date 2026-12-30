@@ -26,7 +26,9 @@ async function json<T>(answer: APIResponse, status: number) {
 }
 
 // The journey runs last: it adds a pupil to class 4A, which changes what other journeys count.
-test("a held day is replaced by a request and the semester recap follows", async ({ browser }) => {
+test("held and late days are settled by request and the semester recap follows", async ({
+  browser,
+}) => {
   test.setTimeout(300_000);
   const unit = school().units[0];
   const classGroupId = school().classes["4A"]!;
@@ -41,9 +43,9 @@ test("a held day is replaced by a request and the semester recap follows", async
   const teacher = await open("homeroom_teacher", 360);
   const operator = await open("operator", 1280);
   const principal = await open("principal", 1280);
-  const preview = () =>
+  const preview = (on = day) =>
     teacher.request.get(
-      `/api/v1/attendance/class-groups/${classGroupId}/register-preview?day=${day}`,
+      `/api/v1/attendance/class-groups/${classGroupId}/register-preview?day=${on}`,
       { headers: headers() },
     );
   type Preview = {
@@ -87,20 +89,6 @@ test("a held day is replaced by a request and the semester recap follows", async
   }
 
   // A pupil joins the class the same day: the register no longer names the whole class, so it is held.
-  const newcomer = "Nadia Putri";
-  const student = await json<{ id: string }>(
-    await operator.request.post("/api/v1/people/students", {
-      headers: headers(),
-      data: {
-        fullName: newcomer,
-        nis: "269901",
-        gender: "female",
-        birthDate: "2016-03-04",
-        admission: { kind: "new" },
-      },
-    }),
-    201,
-  );
   const years = await json<{
     items: { semesters: { id: string; startsOn: string; endsOn: string }[] }[];
   }>(
@@ -110,14 +98,30 @@ test("a held day is replaced by a request and the semester recap follows", async
   const semester = years.items
     .flatMap(({ semesters }) => semesters)
     .find(({ startsOn, endsOn }) => startsOn <= day && day <= endsOn)!;
-  await json(
-    await operator.request.post("/api/v1/roster/enrolments", {
-      headers: headers(),
-      data: { studentId: student.id, semesterId: semester.id, classGroupId, effectiveFrom: day },
-    }),
-    201,
-  );
-  await operator.context().close();
+  const enrol = async (fullName: string, nis: string) => {
+    const student = await json<{ id: string }>(
+      await operator.request.post("/api/v1/people/students", {
+        headers: headers(),
+        data: {
+          fullName,
+          nis,
+          gender: "female",
+          birthDate: "2016-03-04",
+          admission: { kind: "new" },
+        },
+      }),
+      201,
+    );
+    await json(
+      await operator.request.post("/api/v1/roster/enrolments", {
+        headers: headers(),
+        data: { studentId: student.id, semesterId: semester.id, classGroupId, effectiveFrom: day },
+      }),
+      201,
+    );
+  };
+  const newcomer = "Nadia Putri";
+  await enrol(newcomer, "269901");
 
   // The held day is said apart from absences, and the download still works.
   const main = teacher.getByRole("main");
@@ -126,7 +130,7 @@ test("a held day is replaced by a request and the semester recap follows", async
   await expect(main.getByText("1 hari perlu ditinjau").first()).toBeVisible();
   await shot(teacher, "1-rekap-ditinjau");
   const download = teacher.waitForEvent("download");
-  await main.getByRole("button", { name: "Salin rekap ke e-Rapor" }).click();
+  await main.getByRole("button", { name: "Unduh rekap" }).click();
   expect((await download).suggestedFilename()).toMatch(/^rekap-presensi-4A-.+\.xlsx$/);
 
   // Refusal on the recap: another class stays closed to this teacher.
@@ -183,7 +187,6 @@ test("a held day is replaced by a request and the semester recap follows", async
   await expect(principal.getByRole("main").getByText(newcomer)).toBeVisible();
   await expect(principal.getByRole("main").getByText("hari perlu ditinjau")).toHaveCount(0);
   await shot(principal, "6-rekap");
-  await principal.context().close();
 
   // The board sees how complete each school is, and no pupil.
   const board = await open("foundation_board", 1280);
@@ -202,5 +205,76 @@ test("a held day is replaced by a request and the semester recap follows", async
     { headers: { "X-Foundation-ID": school().foundation } },
   );
   expect(refused.status()).toBe(403);
+
+  /** The teacher's request waits; the principal opens and approves it. */
+  async function approve(shows: RegExp | string, name: string) {
+    await principal.goto(`/attendance/students?unit=${unit}&tampilan=tinjauan`);
+    await principal
+      .getByRole("main")
+      .getByRole("button", { name: /Diajukan oleh Wati/ })
+      .click();
+    const dialog = principal.getByRole("dialog");
+    await expect(dialog.getByText(shows).first()).toBeVisible();
+    await shot(principal, name);
+    await dialog.getByRole("button", { name: "Setujui" }).click();
+    await expect(principal.getByText("Tidak ada pengajuan yang menunggu")).toBeVisible();
+  }
+  const reason = async (name: string) => {
+    await sheet.getByRole("combobox", { name: "Alasan koreksi" }).click();
+    await teacher.getByRole("option", { name }).click();
+  };
+  const ask = async () => {
+    await sheet.getByRole("button", { name: "Ajukan", exact: true }).click();
+    await expect(sheet).toBeHidden();
+  };
+
+  // Another pupil joins: today's replacement is held in turn, and this time the class voids it.
+  await enrol("Omar Hakim", "269902");
+  await operator.context().close();
+  await teacher.goto(`/attendance/students?unit=${unit}&tampilan=tinjauan`);
+  await main.getByRole("button", { name: /Rombel 4A/ }).click();
+  await sheet.getByRole("combobox", { name: "Yang diajukan" }).click();
+  await teacher.getByRole("option", { name: "Batalkan presensi" }).click();
+  await reason("Daftar murid berubah");
+  await shot(teacher, "8-batalkan");
+  await ask();
+  await approve("Presensi hari ini tidak dipakai lagi.", "9-putuskan-batal");
+  await expect(principal.getByRole("main").getByText("Presensi ini dibatalkan.")).toBeVisible();
+  await shot(principal, "10-dibatalkan");
+  await principal.getByRole("tab", { name: "Semester" }).click();
+  await expect(principal.getByRole("main").getByText("1 hari belum diisi").first()).toBeVisible();
+
+  // A day whose correction window has passed. The live stack stores it as if marked then; see attendanceFixture.
+  // shortcut: fails in the first four days of a semester, when no pupil was yet placed on that day.
+  const earlier = new Date(`${day}T00:00:00Z`);
+  earlier.setUTCDate(earlier.getUTCDate() - 4);
+  if (earlier.getUTCDay() === 0) earlier.setUTCDate(earlier.getUTCDate() - 1);
+  const past = earlier.toISOString().slice(0, 10);
+  const fixture = async (path: string, data: object) => {
+    const answer = await teacher.request.post(`/api/_live/attendance/${path}`, {
+      data: { unit, class: classGroupId, day: past, ...data },
+    });
+    expect(answer.status(), await answer.text()).toBe(204);
+  };
+  await fixture("open-day", {});
+  const then = await json<Preview>(await preview(past), 200);
+  await fixture("register", { basis: then.basis, pupils: then.pupils.map(({ id }) => id) });
+
+  const pupil = school().students["4A"]![0]!.name;
+  await teacher.goto(`/attendance/students?unit=${unit}&tanggal=${past}`);
+  await expect(main.getByText(/^Masa koreksi berakhir/)).toBeVisible();
+  await shot(teacher, "11-lewat-batas");
+  await main.getByRole("button", { name: "Ajukan koreksi" }).click();
+  await mark(sheet.getByRole("listitem").filter({ hasText: pupil }), "Izin");
+  await reason("Kabar dari wali");
+  await shot(teacher, "12-ajukan-koreksi");
+  await ask();
+  await approve(pupil, "13-putuskan-koreksi");
+  const amended = await json<{ accepted: { version: number; marks: { status: string }[] } }>(
+    await preview(past),
+    200,
+  );
+  expect(amended.accepted.version).toBe(2);
+  expect(amended.accepted.marks.filter(({ status }) => status === "izin")).toHaveLength(1);
   await teacher.context().close();
 });
