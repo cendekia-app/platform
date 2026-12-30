@@ -9,6 +9,8 @@ import (
 )
 
 type ChildLesson struct {
+	Room        string  `json:"room,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Change      string  `json:"change,omitempty" enum:"vacant,substitute,swap" maxLength:"10"`
 	Hour        int32   `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
 	StartsAt    string  `json:"startsAt" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" maxLength:"5"`
 	EndsAt      string  `json:"endsAt" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$" maxLength:"5"`

@@ -45,6 +45,7 @@ type LessonHoursForm struct {
 }
 
 type LessonPost struct {
+	Room       string    `json:"room,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	Weekday    int32     `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
 	Hour       int32     `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
 	TeachingID value.ID  `json:"teachingId" format:"uuid" maxLength:"36"`
@@ -120,6 +121,7 @@ func (h Handler) timetables(c app.Contracts) {
 		OperationID: "saveClassTimetable", Method: "PUT", Path: "/classes/{classGroupId}/timetable", Summary: "Save the timetable of a class", RequestBody: body("Every lesson of the week."),
 		Description: "Refuses a teacher who would be in two classes at once." + planned + ", teacher-clash, lesson-hour-missing, lesson-group-mixed, teaching-invalid, version-conflict.", Errors: []int{409, 412, 428},
 	}, h.saveTimetable)
+	h.cover(c)
 	h.journals(c)
 	h.groups(c)
 	h.loads(c)

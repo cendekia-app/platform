@@ -23,6 +23,7 @@ type JournalEntry struct {
 }
 
 type JournalLesson struct {
+	Task           string        `json:"task,omitempty" maxLength:"300" pattern:"^[^\\x00]*$"`
 	Day            value.Date    `json:"day" format:"date" maxLength:"10"`
 	FirstHour      int32         `json:"firstHour" minimum:"1" maximum:"16"`
 	LastHour       int32         `json:"lastHour" minimum:"1" maximum:"16"`
