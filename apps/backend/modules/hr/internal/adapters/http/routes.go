@@ -93,6 +93,7 @@ func form(what string) *huma.RequestBody { return &huma.RequestBody{Description:
 
 func (h Handler) contracts(c app.Contracts) {
 	h.employeeContracts(c)
+	h.credentialContracts(c)
 	h.leaveContracts(c)
 	h.leaveRuleContracts(c)
 }

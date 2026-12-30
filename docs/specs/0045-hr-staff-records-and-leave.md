@@ -1,13 +1,13 @@
 # 0045. HR: employment records, contracts and leave
 
-Status: Adopted for build under Fariz's delegation, 2026-12-25; awaiting his review
+Status: Adopted for build under Fariz's delegation, 2026-12-30; awaiting his review.
 Owner: Fariz
 Lane: 3
 Release: v0.8.0
 Epics: EP-55
 Modules: hr, people, attendance, access, audit
 Depends on: 0005 (permissions), 0006 (flags), 0007 (staff), 0009 (audit), 0022 (school calendar)
-Updated: 2026-12-26
+Updated: 2026-12-30
 
 ## Objective
 
@@ -37,11 +37,15 @@ for leave from a phone, the principal decides, and both see how many days are le
   school needs a second approver, which is a decision for 0005.
 - The reason for leave is often about health. It is personal data that needs more care than a name.
 
+- For teachers in service, [Permendikbudristek 19/2024, Article 3(4)(c)](https://peraturan.go.id/files/permendikbudristek-no-19-tahun-2024.pdf#page=3)
+  requires a bachelor or applied bachelor qualification. The [registry](https://peraturan.go.id/id/permendikbudristek-no-19-tahun-2024)
+  lists it as in force on 30 December 2026. Other conditions and individual eligibility are outside this check.
+
 ## Non-Goals
 
-- Payroll, allowances, BPJS and tax. They follow after this spec and need the money rules.
+- Payroll, allowances, BPJS contributions and tax. They follow after this spec and need the money rules.
 - Staff attendance, overtime and shifts.
-- Certification eligibility, performance reviews, training and exit procedures.
+- Submitting applications to BPJS or a ministry, performance reviews, training and exit procedures.
 - Files such as scanned contracts or doctor's statements; file storage is not ready.
 - Printing a contract or a decree.
 - Arranging substitutes in the timetable.
@@ -81,6 +85,16 @@ for leave from a phone, the principal decides, and both see how many days are le
 
 - FR-015: When any write succeeds, HR shall audit it in the same transaction without names, reasons, numbers or notes.
 
+### Reporting lines, certification and BPJS (#984)
+
+- FR-016: On a selected day HR shall show the office and principal the positions in force and each person's
+  superior where both hold positions. The office shall record dated reporting lines on the staff file.
+- FR-017: HR shall show recorded education and educator certificate status from FR-002. For teachers it shall
+  list missing records and qualifications to verify, link the rule and never predict acceptance.
+- FR-018: The office shall record dated BPJS Kesehatan and Ketenagakerjaan numbers. HR shall seal each number
+  through People, show only its last four characters by default and audit both masked and full reads before delivery.
+- FR-019: Staff shall see only their own file through their linked account. Only employment editors may write.
+
 ## Business Rules
 
 - BR-001: Without saved rules, annual leave is 12 days a year from 12 months after the first day. A school may give more or earlier, never
@@ -89,6 +103,11 @@ for leave from a phone, the principal decides, and both see how many days are le
 - BR-003: Requested and approved annual leave both use up days.
 - BR-004: Without a first day on record, annual leave is not held back.
 - BR-005: Only annual leave has a limit. For birth leave the screen states the length in the law.
+
+- BR-006: Dates include the last day. An absent end is open. Refuse reversed dates, overlapping periods for
+  the same person and kind, and any cycle during any part of a reporting period, including concurrent writes.
+- BR-007: For teachers without a recorded certificate, flag absent education, secondary education and ambiguous
+  diploma level for review. The school must verify the degree and all other conditions separately.
 
 ## User experience
 
@@ -100,22 +119,29 @@ for leave from a phone, the principal decides, and both see how many days are le
 
 Base `/api/v1/hr`. Changes take `If-Match`; creations take `Idempotency-Key`.
 
-| Operation             | Method and path                   | Permission             | Success | Errors (codes)                                       | Covers           |
-| --------------------- | --------------------------------- | ---------------------- | ------- | ---------------------------------------------------- | ---------------- |
-| `listEmployees`       | GET /employees                    | `hr.employee.read`     | 200     | —                                                    | FR-001, FR-006   |
-| `getEmployee`         | GET /employees/{staffId}          | `hr.employee.read`     | 200     | `not-found`                                          | FR-001           |
-| `saveEmployment`      | PUT /employees/{staffId}          | `hr.employee.update`   | 200     | `not-found`                                          | FR-002           |
-| `createStaffContract` | POST /contracts                   | `hr.employee.update`   | 201     | `hr-contract-too-long`, `hr-contract-overlap`        | FR-003, FR-004   |
-| `updateStaffContract` | PUT /contracts/{contractId}       | `hr.employee.update`   | 200     | the same, `hr-contract-ended`                        | FR-003, FR-004   |
-| `endStaffContract`    | POST /contracts/{contractId}/end  | `hr.employee.update`   | 200     | `hr-contract-ended`                                  | FR-005           |
-| `listStaffLeaves`     | GET /leaves                       | `hr.leave.read`        | 200     | —                                                    | FR-013           |
-| `getMyLeave`          | GET /my-leave                     | `hr.leave.read`        | 200     | `hr-no-staff-record`                                 | FR-013           |
-| `measureLeave`        | GET /leave-days                   | `hr.leave.read`        | 200     | —                                                    | FR-008           |
-| `createStaffLeave`    | POST /leaves                      | `hr.leave.create`      | 201     | `hr-leave-overlap`, `hr-allowance`, `hr-no-open-day` | FR-007 to FR-009 |
-| `decideStaffLeave`    | POST /leaves/{leaveId}/decision   | `hr.leave.approve`     | 200     | `hr-own-leave`, `hr-not-yours`, `hr-decided`         | FR-010 to FR-012 |
-| `withdrawStaffLeave`  | POST /leaves/{leaveId}/withdrawal | `hr.leave.create`      | 200     | `hr-not-yours`, `hr-decided`                         | FR-012           |
-| `getLeaveRules`       | GET /leave-rules                  | `hr.leave.read`        | 200     | —                                                    | FR-014           |
-| `saveLeaveRules`      | PUT /leave-rules                  | `hr.leave_rule.update` | 200     | —                                                    | FR-014           |
+| Operation             | Method and path                      | Permission             | Success | Errors (codes)                                       | Covers           |
+| --------------------- | ------------------------------------ | ---------------------- | ------- | ---------------------------------------------------- | ---------------- |
+| `listEmployees`       | GET /employees                       | `hr.employee.read`     | 200     | —                                                    | FR-001, FR-006   |
+| `getEmployee`         | GET /employees/{staffId}             | `hr.employee.read`     | 200     | `not-found`                                          | FR-001           |
+| `saveEmployment`      | PUT /employees/{staffId}             | `hr.employee.update`   | 200     | `not-found`                                          | FR-002           |
+| `createStaffContract` | POST /contracts                      | `hr.employee.update`   | 201     | `hr-contract-too-long`, `hr-contract-overlap`        | FR-003, FR-004   |
+| `updateStaffContract` | PUT /contracts/{contractId}          | `hr.employee.update`   | 200     | the same, `hr-contract-ended`                        | FR-003, FR-004   |
+| `endStaffContract`    | POST /contracts/{contractId}/end     | `hr.employee.update`   | 200     | `hr-contract-ended`                                  | FR-005           |
+| `listStaffLeaves`     | GET /leaves                          | `hr.leave.read`        | 200     | —                                                    | FR-013           |
+| `getMyLeave`          | GET /my-leave                        | `hr.leave.read`        | 200     | `hr-no-staff-record`                                 | FR-013           |
+| `measureLeave`        | GET /leave-days                      | `hr.leave.read`        | 200     | —                                                    | FR-008           |
+| `createStaffLeave`    | POST /leaves                         | `hr.leave.create`      | 201     | `hr-leave-overlap`, `hr-allowance`, `hr-no-open-day` | FR-007 to FR-009 |
+| `decideStaffLeave`    | POST /leaves/{leaveId}/decision      | `hr.leave.approve`     | 200     | `hr-own-leave`, `hr-not-yours`, `hr-decided`         | FR-010 to FR-012 |
+| `withdrawStaffLeave`  | POST /leaves/{leaveId}/withdrawal    | `hr.leave.create`      | 200     | `hr-not-yours`, `hr-decided`                         | FR-012           |
+| `getLeaveRules`       | GET /leave-rules                     | `hr.leave.read`        | 200     | —                                                    | FR-014           |
+| `saveLeaveRules`      | PUT /leave-rules                     | `hr.leave_rule.update` | 200     | —                                                    | FR-014           |
+| `getStaffChart`       | GET /chart?on=                       | `hr.employee.read`     | 200     | —                                                    | FR-016, FR-017   |
+| `getStaffCredentials` | GET /credentials                     | `hr.credential.read`   | 200     | `not-found`                                          | FR-018, FR-019   |
+| `readStaffNumber`     | GET /credentials/{recordId}          | `hr.credential.read`   | 200     | `not-found`                                          | FR-018, FR-019   |
+| `saveStaffCredential` | PUT /employees/{staffId}/credentials | `hr.employee.update`   | 200     | `hr-period-conflict`, `hr-circle`                    | FR-016, FR-018   |
+
+Credentials default to the caller. Only the principal and operator may select another staffId.
+A period is keyed by staff, kind and first day. Send version 1 for a new period and the returned version for corrections.
 
 A decision is `approved`, `declined` or `revoked`; revoking takes back an approval. `listStaffLeaves` answers people without the
 right to everybody's leave with their own.
@@ -127,12 +153,13 @@ the operator only for leave of the principal.
 
 ## Data
 
-| Table            | Holds                                               |
-| ---------------- | --------------------------------------------------- |
-| `hr.employment`  | One row per staff member in the school              |
-| `hr.contract`    | Contracts and decrees, with how they ended          |
-| `hr.leave`       | Requests with days, reason, substitute and decision |
-| `hr.leave_rules` | One row per school                                  |
+| Table            | Holds                                                                   |
+| ---------------- | ----------------------------------------------------------------------- |
+| `hr.employment`  | One row per staff member in the school                                  |
+| `hr.contract`    | Contracts and decrees, with how they ended                              |
+| `hr.leave`       | Requests with days, reason, substitute and decision                     |
+| `hr.leave_rules` | One row per school                                                      |
+| `hr.credential`  | Reporting periods and sealed memberships with key version and last four |
 
 All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy, and join the school data copy.
 
@@ -156,6 +183,16 @@ All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy, and join
 - AC-006 (FR-013, FR-015): a teacher reads no leave but their own; another unit sees nothing; audit holds no name or reason.
 - AC-007: ask, decide, contract and record end at 360 px and 1280 px on the real API.
 
+- AC-008 (FR-016, BR-006): changing the day changes the chart. Refuse a self-link, a cycle even on one shared day,
+  and overlapping periods. Two simultaneous writes cannot close a circle.
+  A line can still be closed after the superior has left.
+- AC-009 (FR-017): the principal sees teachers with missing facts, including an unspecified diploma, the rule and
+  its source. A recorded certificate is distinct from an unknown record.
+- AC-010 (FR-018, FR-015): both schemes retain dates and sealed numbers. Audit each write and read without
+  numbers. If audit fails return no data.
+- AC-011 (FR-019): staff cannot read another file or reveal its number. Another unit cannot see any row.
+- AC-012: exercise the screens and refusals on the real API at 360 and 1280 px.
+
 ## Open Questions
 
 - For Fariz: how long are leave reasons kept? Nothing removes them yet. Decide before a school uses this.
@@ -163,7 +200,13 @@ All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy, and join
   applies to each? Confirm how the school records written notice and long rest before enabling HR.
 - For Fariz: may the operator read leave reasons of colleagues? Built as: yes, because the office keeps the file.
 
+- For Fariz: who may reveal numbers? Built for the person, operator and principal, on explicit request.
+- For Fariz: how should the school correct history? Built with one superior per day and one membership per
+  scheme per day. Correct the end or value against the original start.
+- For Fariz: how much of eligibility should HR check? Built as the academic document check in BR-007 only.
+
 ## Changes
 
 - 25 December 2026: first version.
 - 26 December 2026: checked the contract and leave rules against UU 27/2026. Flagged FR-004 for review before use.
+- 30 December 2026: added reporting lines, teacher qualification checks and BPJS memberships.

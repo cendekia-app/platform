@@ -59,6 +59,8 @@ type Trail interface {
 }
 
 type Files interface {
+	Credentials(context.Context, value.ID, value.ID) ([]d.Credential, error)
+	SaveCredential(context.Context, d.Credential) error
 	Trail
 	// Employments and Papers read one person, or the whole unit for a zero ID.
 	Employments(ctx context.Context, staff value.ID) ([]d.Employment, error)
@@ -103,6 +105,7 @@ type Store interface {
 }
 
 type Service struct {
+	Vault  Vault
 	School School
 	Store  Store
 }

@@ -7,6 +7,7 @@ import (
 // Datasets are the module's tables in the school's own copy (spec 0050).
 func Datasets() []export.Dataset {
 	return []export.Dataset{
+		{Name: "riwayat-pegawai", Title: "Atasan dan kepesertaan BPJS", Tables: []string{"hr.credential"}, SQL: `SELECT staff_id AS "ID pegawai", kind AS "Jenis", superior_id AS "ID atasan", starts_on AS "Mulai", ends_on AS "Selesai" FROM hr.credential WHERE unit_id=tenancy.current_unit() ORDER BY id`},
 		{
 			Name: "kepegawaian", Title: "Data kepegawaian", Tables: []string{"hr.employment"},
 			SQL: `SELECT staff_id AS "ID pegawai", status AS "Status", joined_on AS "Mulai bekerja", education AS "Pendidikan terakhir", certified AS "Bersertifikat pendidik"
