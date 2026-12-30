@@ -5,7 +5,7 @@ Owner: Fariz
 Lane: 3
 Release: v0.6.0
 Epics: EP-40
-Modules: grading, learning, exam, access, audit, apps/frontend/web
+Modules: grading, learning, exam, audit, apps/frontend/web
 Depends on: 0033 (grade book, report cards), 0036 (family scope), 0038 (student accounts), 0040 (essay marking), 0041 (assignments), 0047 (work on screen)
 Updated: 2026-12-30
 
@@ -34,7 +34,7 @@ score is the sum of the chosen levels, and nobody adds it up or types it a secon
 ## Requirements
 
 - FR-001: When a teacher saves a rubric, grading shall keep its title and its criteria, each with a name and its levels of
-  a name, an optional description and whole points. Teachers and the principal of the unit read every rubric. Only the one
+  a name, an optional description and whole points. Whoever reads a grade book in the unit reads every rubric. Only the one
   who wrote a rubric changes or retires it. A copy is a new rubric of the one who copies.
 - FR-002: When a teacher puts a rubric on a grade book column, an assignment or an essay question of a class, the owner of
   that work shall keep a copy of the rubric's wording with it. Changing or retiring the rubric later shall leave the copy
@@ -80,11 +80,13 @@ caller behind its own flags.
 
 | Operation                | Method and path                                                             | Permission                 | Errors (codes)                                                       | Covers                         |
 | ------------------------ | --------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------- | ------------------------------ |
-| `listRubrics`            | GET /rubrics                                                                | `grading.rubric.read`      | —                                                                    | FR-001                         |
-| `createRubric`           | POST /rubrics                                                               | `grading.rubric.update`    | `idempotency-key-reused`                                             | FR-001                         |
-| `updateRubric`           | PUT /rubrics/{rubricId}                                                     | `grading.rubric.update`    | `not-found`                                                          | FR-001, BR-003                 |
+| `listRubrics`            | GET /rubrics                                                                | `grading.gradebook.read`   | —                                                                    | FR-001                         |
+| `createRubric`           | POST /rubrics                                                               | `grading.gradebook.update` | `idempotency-key-reused`                                             | FR-001                         |
+| `updateRubric`           | PUT /rubrics/{rubricId}                                                     | `grading.gradebook.update` | `not-found`                                                          | FR-001, BR-003                 |
 | `setAssessmentRubric`    | PUT /gradebooks/{teachingId}/{semesterId}/assessments/{assessmentId}/rubric | `grading.gradebook.update` | `rubric-points`, `rubric-scored`, `rubric-retired`, `rubric-sourced` | FR-002, FR-003, FR-004, FR-006 |
 | `listChildRubricResults` | GET /family/rubric-results                                                  | `grading.report_card.read` | `child-not-found`                                                    | FR-007, FR-008                 |
+
+The rubric operations use the grade book permissions of 0033, so no role gains or loses a permission.
 
 `saveScores` takes `levels` per score and `getGradebook` gives the rubric of each column and the levels of each pupil.
 
@@ -155,8 +157,8 @@ its own child's rows.
 
 - For Fariz: should a rubric with its own scale (say 16 points) be converted to 0 to 100? Built as: no. The highest
   total must equal what the work is worth, so the number is always the sum a person would add by hand.
-- For Fariz: should a teacher's rubric be private until shared, like a lesson plan? Built as: no, every teacher and the
-  principal of the unit read it. It holds nothing about a child.
+- For Fariz: should a teacher's rubric be private until shared, like a lesson plan? Built as: no, everybody who reads a
+  grade book in the unit reads it. It holds nothing about a child.
 - For Fariz: should a guardian see the levels of an exam essay? Built as: no, guardians do not see exams (0047).
 - For Fariz: may a family see grade book columns at all, when the report card shows only the final score? Built as: only
   columns scored with a rubric, and only after the report cards are published.
