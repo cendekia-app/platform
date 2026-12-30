@@ -1,6 +1,6 @@
 # 0035. Timetable and teaching journal
 
-Status: Adopted for build under Fariz's delegation, 2026-12-30; awaiting his review
+Status: Adopted for build under Fariz's delegation, 2026-12-30; awaiting his review.
 Owner: Fariz
 Lane: 3
 Release: v0.6.0
@@ -33,9 +33,13 @@ for one lesson has each group and its teacher in the same timetable, and each fa
 - Teaching load is often compared with a weekly minimum for certified teachers (the figure and its rule were not
   checked), so the report adds up lessons and minutes and judges nothing.
 
+- [Issue #989](https://github.com/cendekia-app/platform/issues/989) describes the duty desk and room conflicts.
+  [0081](0081-school-goods.md) stores a room label, with no shared room register. Permendikdasmen 11/2025 (not checked)
+  supplies no calculation here. The load report continues to count the weekly timetable.
+
 ## Non-Goals
 
-- Making a timetable automatically, rooms, substitutes and swapped lessons.
+- Making a timetable automatically, substitute pay and duty-hour credits.
 - Groups across classes, attendance per lesson, lesson plans per group, and exporting the timetable to a file.
 - Scores and report cards per group: the subject's teacher of the class keeps them (0033).
 - Showing families the journal, the teachers or another group's lessons.
@@ -74,9 +78,24 @@ for one lesson has each group and its teacher in the same timetable, and each fa
 - FR-015: When a principal or operator exports the teaching load, the web shall write the rows shown to a spreadsheet file.
 - FR-016: When a guardian or pupil opens the child's page, academic shall show the week of the child's class today: hour,
   subject and group, with only the child's own groups. The read is audited.
+- FR-017: When an operator or principal marks a dated block vacant or assigns it, academic shall offer and accept
+  only another teacher available throughout the block. The school can leave a task. No absence reason is collected.
+- FR-018: When assigned, only the replacement shall see the task in their own journal and write for that exact date,
+  subject, group and span, even after a later change of recurring teacher. A vacancy has no writer. A written block cannot be reassigned.
+- FR-019: When two scheduled teachers exchange duties, academic shall change both dated blocks together or neither,
+  preserving groups, subjects, recurring lessons and teaching load. Until either day has passed or either journal
+  exists, an operator or principal may undo the exchange from either lesson. Restore both teachers in one transaction,
+  audit both changes and allow a substitute to be assigned to either lesson. While undo is available it is the only
+  change allowed. Afterwards, an unwritten half from today onwards may be marked vacant or assigned a free substitute
+  without changing the finished half.
+- FR-020: When a class timetable names rooms, academic shall refuse repeated use of a trimmed, case-insensitive room
+  in any hour of the year's week across all classes and groups, including later hours of a block.
+- FR-021: When pupils or guardians read this week's lessons, academic shall include the room and dated change status
+  only for their lessons. Neither staff details nor tasks are returned.
 - BR-002: Pupil names in groups are read only with `academic.pupil_group.read`. Audit entries of groups carry counts, no
   names and no pupil IDs.
-- BR-001: A journal keeps its author. A later change of teacher or timetable never moves or removes it.
+- BR-001: A journal keeps its author. A later change of teacher or timetable never moves or removes it. Within the
+  FR-006 window its author may still correct the text and outcome for the original span.
 
 ## UX
 
@@ -88,7 +107,17 @@ for one lesson has each group and its teacher in the same timetable, and each fa
 - UX-006: In the timetable a divided hour shows every group with its teacher.
 - UX-007: The load screen opens on today, one row per teacher with lessons and minutes, and opens to the classes behind it.
 
+- UX-008: Choose a date, find vacancies by class and group, and select a free teacher or a second dated lesson.
+
 ## Contract
+
+- GET /academic/timetables/{schoolYearId}/cover/{day} (getLessonCover, academic.timetable.update) returns a
+  CoverDay with dated blocks, status, task, version and available teachers.
+- PUT on the same path (saveLessonCover, same permission, If-Match) takes CoverForm with block, task and either
+  replacement, vacancy, reset or swap partner. While canUndo is true, a reset on either half restores both. Returns CoverDay. Missing lessons return 404, stale versions 412
+  and invalid or conflicting assignments 422. Both operations use the timetable switch. No new event.
+- LessonPost adds optional room, JournalLesson adds task and ChildLesson adds room and change status.
+  Store dated exceptions in academic.lesson_cover under forced tenant isolation. Audit writes without task text.
 
 | Operation            | Method and path                                      | Permission                  | Precondition | Success            | Errors (codes)                                             | Covers         |
 | -------------------- | ---------------------------------------------------- | --------------------------- | ------------ | ------------------ | ---------------------------------------------------------- | -------------- |
@@ -140,7 +169,7 @@ teachers in one school year wait for each other, so two people saving at once ca
 - AC-003 (FR-005): a teacher reads two own lessons where the principal reads three, and the office is refused.
 - AC-004 (FR-006): repeating a journal changes nothing, an old version is refused, and tomorrow and day 15 are refused.
 - AC-005 (FR-007, BR-001): Thursday is not missing when the timetable began on Friday, and the journal of a removed subject
-  is still read by its author.
+  can still be read and corrected by its author, including a substitute, within FR-006 for the same span.
 - AC-006 (UX-001 to UX-003): from bells to a journal read by the principal, at 360 px and 1280 px on the real API.
 
 - AC-007 (FR-009, FR-010, BR-002): a pupil is refused in two groups of a division, a pupil in none is listed, a teacher
@@ -158,7 +187,24 @@ teachers in one school year wait for each other, so two people saving at once ca
 - AC-013 (every new table): another unit sees no row of `class_grouping`, `pupil_group`, `group_member` or
   `load_snapshot`.
 
+- AC-014 (FR-017, FR-018): a teacher busy in the second hour is absent from choices and refused on save. A free
+  substitute sees the task and writes only that group's block. The original teacher loses that block.
+  Change the regular teacher afterwards. Only the dated substitute sees the task and can write that past lesson.
+- AC-015 (FR-019): swap two dates and verify both journals, the following week and unchanged teaching load.
+  Undo from one date, verify both original teachers and both audit entries, then assign a substitute. Refuse undo
+  from either side once one journal exists or one day has passed. Neither lesson changes on refusal.
+  In either case, allow vacancy or a free substitute on the remaining unwritten date and leave the finished half intact.
+- AC-016 (FR-020): another class or simultaneous group cannot reserve the second hour of a double booking.
+- AC-017 (FR-021): a child and guardian see a change in their group without private text or another group's change.
+- AC-018 (UX-008): another unit sees no exception. Exercise the real screen and a refusal at 360 and 1280 px.
+
 ## Open Questions
+
+- For Fariz: who manages cover? Built for operators and principals using the existing timetable permission.
+- For Fariz: what moves in a swap? Built as exchanging teachers on two unchanged lesson blocks.
+- For Fariz: how are vacancies known? Built as manual marks per block, without an absence register.
+- For Fariz: how are rooms identified? Built as weekly labels up to 100 characters following 0081.
+- For Fariz: how long is a task? Built with the journal topic limit of 300 characters.
 
 - For Fariz: may a teacher write a journal up to 14 days later? Chosen as a start; schools may want it shorter.
 - For Fariz: should the curriculum deputy, who has no role of their own yet, read all journals?
@@ -173,3 +219,4 @@ teachers in one school year wait for each other, so two people saving at once ca
 
 - 24 December 2026: first version.
 - 30 December 2026: teaching load and pupil groups moved out of Non-Goals, with the child's week (#982).
+- 30 December 2026: dated cover, swaps and room bookings (#989).

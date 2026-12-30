@@ -99,6 +99,16 @@ func TestTimetableAndJournal(t *testing.T) {
 		t.Errorf("the office reads journals: %d", rec.Code)
 	}
 
+	// Moving the timetable keeps the author's right to correct the original span.
+	w.must(w.call(put(w.operator, w.classA, 1, lessonAt(5, 2, inA[1]))), 200)
+	history := rows(w.must(w.call(w.maths, "GET", week, ""), 200), "items")
+	if len(history) != 2 || history[0]["planned"] != false {
+		t.Fatal("expected a journal outside the current timetable")
+	}
+	w.must(w.call(w.maths, "PUT", entry, text, "If-Match", `"2"`), 200)
+	w.refused(w.call(w.maths, "PUT", entry, strings.Replace(text, "lastHour\":1", "lastHour\":2", 1), "If-Match", `"3"`), 404, "not-found")
+	w.refused(w.call(w.home, "PUT", entry, text, "If-Match", `"3"`), 404, "not-found")
+
 	// A subject that leaves the class takes its lessons along; the journal stays with who wrote it.
 	w.must(w.call(w.operator, "PUT", "/academic/classes/"+w.classA+"/teaching", fmt.Sprintf(`{"schoolYearId":"%s","items":[{"subjectId":"%s","staffId":"%s"}]}`, w.year, art, w.staff["homeroom_a"]), "If-Match", `"1"`), 200)
 	if n := w.count(`SELECT count(*) FROM academic.lesson WHERE teaching_id=$1`, inA[0]); n != 0 {

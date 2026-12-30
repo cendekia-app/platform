@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/academic/internal/application"
@@ -64,7 +65,7 @@ func (s session) SaveWeek(ctx context.Context, year value.ID, w d.Week) error {
 }
 
 func (s session) Lessons(ctx context.Context, year value.ID) ([]d.Lesson, error) {
-	rows, err := s.tx.Query(ctx, `SELECT l.class_group_id,l.weekday,l.number,l.teaching_id,`+noGroup("l.group_id")+`,coalesce(g.staff_id,t.staff_id)
+	rows, err := s.tx.Query(ctx, `SELECT l.room,l.class_group_id,l.weekday,l.number,l.teaching_id,`+noGroup("l.group_id")+`,coalesce(g.staff_id,t.staff_id)
  FROM academic.lesson l JOIN academic.teaching t ON (t.unit_id,t.id)=(l.unit_id,l.teaching_id)
  LEFT JOIN academic.pupil_group g ON (g.unit_id,g.id)=(l.unit_id,l.group_id)
  WHERE l.unit_id=`+readable+` AND l.school_year_id=$1 ORDER BY l.class_group_id,l.weekday,l.number,g.name,l.group_id`, year)
@@ -73,7 +74,7 @@ func (s session) Lessons(ctx context.Context, year value.ID) ([]d.Lesson, error)
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (d.Lesson, error) {
 		var l d.Lesson
-		err := row.Scan(&l.Class, &l.Weekday, &l.Number, &l.Teaching, &l.Group, &l.Staff)
+		err := row.Scan(&l.Room, &l.Class, &l.Weekday, &l.Number, &l.Teaching, &l.Group, &l.Staff)
 		return l, failed("scan lesson", err)
 	})
 	return out, failed("list lessons", err)
@@ -99,12 +100,19 @@ func (s session) SaveLessons(ctx context.Context, class a.Class, today value.Dat
 	if err := s.exec(ctx, "clear lessons", `DELETE FROM academic.lesson WHERE unit_id=tenancy.current_unit() AND class_group_id=$1`, class.ID); err != nil {
 		return err
 	}
+	rooms := make([]string, len(lessons))
 	weekdays, numbers, teaching, groups := make([]int32, len(lessons)), make([]int32, len(lessons)), make([]value.ID, len(lessons)), make([]*value.ID, len(lessons))
 	for i, l := range lessons {
+		rooms[i] = l.Room
 		weekdays[i], numbers[i], teaching[i], groups[i] = l.Weekday, l.Number, l.Teaching, optional(l.Group)
 	}
-	return s.exec(ctx, "save lessons", `INSERT INTO academic.lesson(class_group_id,school_year_id,weekday,number,teaching_id,group_id)
- SELECT $1,$2,w,n,t,g FROM unnest($3::int[],$4::int[],$5::uuid[],$6::uuid[]) AS x(w,n,t,g)`, class.ID, class.SchoolYear, weekdays, numbers, teaching, groups)
+	err := s.exec(ctx, "save lessons", `INSERT INTO academic.lesson(class_group_id,school_year_id,weekday,number,teaching_id,group_id,room)
+ SELECT $1,$2,w,n,t,g,r FROM unnest($3::int[],$4::int[],$5::uuid[],$6::uuid[],$7::text[]) AS x(w,n,t,g,r)`, class.ID, class.SchoolYear, weekdays, numbers, teaching, groups, rooms)
+	var conflict *pgconn.PgError
+	if errors.As(err, &conflict) && conflict.ConstraintName == "lesson_room_slot" {
+		return &d.FieldError{Field: "body.lessons", Message: "Ruangan sudah dipakai pada jam tersebut"}
+	}
+	return err
 }
 
 func (s session) Clashes(ctx context.Context, year value.ID) ([]d.Clash, error) {

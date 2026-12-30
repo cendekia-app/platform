@@ -5,7 +5,17 @@ import { daySpan, joinWeek, mondayOf, weekParts } from "~/lib/week";
 
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
 import { byDay, canWriteOn, missing, ownWeek, perTeacher } from "./journal";
-import { cellsOf, elsewhere, gridRows, lessonsOf, placed, sameCells } from "./schedule";
+import {
+  assignRooms,
+  classSheet,
+  teacherSheet,
+  cellsOf,
+  elsewhere,
+  gridRows,
+  lessonsOf,
+  placed,
+  sameCells,
+} from "./schedule";
 
 const monday = {
   weekday: 1,
@@ -95,6 +105,40 @@ describe("a class's week", () => {
     expect(sameCells(one, { "1-1": "t9" })).toBe(false);
   });
 
+  it("keeps unchanged rooms and respects explicit clearing", () => {
+    const lesson = { weekday: 1, hour: 1, teachingId: "t1" };
+    const saved = row("a", [{ ...lesson, room: "Lab" }]);
+    expect(assignRooms([lesson], saved, {})).toEqual(saved.lessons);
+    expect(assignRooms([lesson], saved, { "1-1-t1": "" })).toEqual([{ ...lesson, room: "" }]);
+    expect(lesson).not.toHaveProperty("room");
+  });
+
+  it("keeps simultaneous groups separate and drops rooms of removed lessons", () => {
+    const a = { weekday: 1, hour: 1, teachingId: "t1", groupId: "a" };
+    const b = { ...a, groupId: "b" };
+    const saved = row("a", [
+      { ...a, room: "Lab" },
+      { ...b, room: "Aula" },
+    ]);
+    expect(assignRooms([b, a], saved, { "1-1-b": "Kelas" })).toEqual([
+      { ...b, room: "Kelas" },
+      { ...a, room: "Lab" },
+    ]);
+    const fresh = { ...a, groupId: "c" };
+    expect(assignRooms([fresh], saved, {})).toEqual([{ ...fresh, room: "" }]);
+  });
+
+  it("prints the room only in its booked hour for both views", () => {
+    const group = row("b", [
+      { weekday: 1, hour: 1, teachingId: "t2", room: "Lab" },
+      { weekday: 1, hour: 2, teachingId: "t2" },
+    ]);
+    const table = { ...timetable, classes: [group] };
+    for (const sheet of [classSheet(table, group), teacherSheet(table, { id: "ana" })]) {
+      expect(sheet.tiles.get("1-1")?.[0]?.sub).toContain("Lab");
+      expect(sheet.tiles.get("1-2")?.[0]?.sub).not.toContain("Lab");
+    }
+  });
   it("knows where a teacher already is", () => {
     expect([...elsewhere(timetable, "ana", "a").keys()]).toEqual(["1-1"]);
     expect(elsewhere(timetable, "ana", "b").size).toBe(0);

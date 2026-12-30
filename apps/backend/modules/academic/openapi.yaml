@@ -4,6 +4,13 @@ components:
     ChildLesson:
       additionalProperties: false
       properties:
+        change:
+          enum:
+            - vacant
+            - substitute
+            - swap
+          maxLength: 10
+          type: string
         endsAt:
           maxLength: 5
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
@@ -19,6 +26,10 @@ components:
           maximum: 16
           minimum: 1
           type: integer
+        room:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         startsAt:
           maxLength: 5
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
@@ -126,6 +137,141 @@ components:
         - gradeLevelName
         - lessons
         - version
+      type: object
+    CoverBlock:
+      additionalProperties: false
+      properties:
+        canUndo:
+          type: boolean
+        free:
+          items:
+            $ref: "#/components/schemas/CoverTeacher"
+          maxItems: 10000
+          type: array
+        replacement:
+          format: uuid
+          maxLength: 36
+          type: string
+        slot:
+          $ref: "#/components/schemas/CoverSlot"
+        status:
+          enum:
+            - regular
+            - vacant
+            - substitute
+            - swap
+          maxLength: 10
+          type: string
+        task:
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        written:
+          type: boolean
+      required:
+        - slot
+        - status
+        - task
+        - version
+        - free
+        - canUndo
+        - written
+      type: object
+    CoverDay:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CoverBlock"
+          maxItems: 10000
+          type: array
+      required:
+        - items
+      type: object
+    CoverForm:
+      additionalProperties: false
+      properties:
+        partner:
+          $ref: "#/components/schemas/CoverSlot"
+        replacement:
+          format: uuid
+          maxLength: 36
+          type: string
+        slot:
+          $ref: "#/components/schemas/CoverSlot"
+        status:
+          enum:
+            - regular
+            - vacant
+            - substitute
+            - swap
+          maxLength: 10
+          type: string
+        task:
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - slot
+        - status
+        - task
+      type: object
+    CoverSlot:
+      additionalProperties: false
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        firstHour:
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        groupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        lastHour:
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        staffId:
+          description: Regular teacher.
+          format: uuid
+          maxLength: 36
+          type: string
+        teachingId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - teachingId
+        - firstHour
+        - lastHour
+        - day
+        - staffId
+      type: object
+    CoverTeacher:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
       type: object
     Division:
       additionalProperties: false
@@ -328,6 +474,10 @@ components:
           maxLength: 100
           pattern: ^[^\x00-\x1f]*$
           type: string
+        task:
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
         teachingId:
           format: uuid
           maxLength: 36
@@ -507,6 +657,10 @@ components:
           maximum: 16
           minimum: 1
           type: integer
+        room:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         teachingId:
           format: uuid
           maxLength: 36
@@ -2763,6 +2917,249 @@ paths:
       tags:
         - academic
       x-permission: academic.timetable.read
+      x-scope: unit
+  /timetables/{schoolYearId}/cover/{day}:
+    get:
+      description: "One day of the school timetable. Problems: grading-off, timetable-off, academic-unavailable."
+      operationId: getLessonCover
+      parameters:
+        - description: School year ID.
+          in: path
+          name: schoolYearId
+          required: true
+          schema:
+            description: School year ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Day of the lesson.
+          in: path
+          name: day
+          required: true
+          schema:
+            description: Day of the lesson.
+            format: date
+            maxLength: 10
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverDay"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat jadwal dan guru pengganti yang tersedia
+      tags:
+        - academic
+      x-permission: academic.timetable.update
+      x-scope: unit
+    put:
+      description: "Check availability for every hour of the block. Problems: grading-off, timetable-off, academic-unavailable, version-conflict."
+      operationId: saveLessonCover
+      parameters:
+        - description: School year ID.
+          in: path
+          name: schoolYearId
+          required: true
+          schema:
+            description: School year ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Day of the lesson.
+          in: path
+          name: day
+          required: true
+          schema:
+            description: Day of the lesson.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Quoted record version, "0" for the first write. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version, "0" for the first write. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"(0|[1-9][0-9]{0,9})"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoverForm"
+        description: The lesson and its replacement or swap partner.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverDay"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Atur pengajar untuk satu pelajaran pada tanggal tertentu
+      tags:
+        - academic
+      x-permission: academic.timetable.update
       x-scope: unit
   /timetables/{schoolYearId}/hours:
     put:
