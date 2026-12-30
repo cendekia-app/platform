@@ -73,23 +73,25 @@ func newService(in storage, school sources, clock value.Clock) *application.Serv
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Service{Clock: clock, Store: postgres.Store{Pool: in.Pool, Audit: in.Audit, Roster: school.Groups}, School: school}
+	return &application.Service{Clock: clock, Store: postgres.Store{Pool: in.Pool, Audit: in.Audit, Roster: school.Groups}, School: school, Foundation: school}
 }
 
 // sources are the modules that own the facts. Each is optional, so the contract builds without them.
 type sources struct {
 	fx.In
-	GateCards   people.GateCards    `optional:"true"`
-	ClassNames  roster.ClassNames   `optional:"true"`
-	Org         org.Service         `optional:"true"`
-	Entitlement entitlement.Service `optional:"true"`
-	Access      access.Service      `optional:"true"`
-	People      people.Service      `optional:"true"`
-	Roster      roster.Service      `optional:"true"`
-	Groups      roster.DailyClasses `optional:"true"`
-	Settings    setting.Service     `optional:"true"`
-	Flags       *flag.Store         `optional:"true"`
-	Audit       audit.Service       `optional:"true"`
+	GateCards   people.GateCards        `optional:"true"`
+	ClassNames  roster.ClassNames       `optional:"true"`
+	Org         org.Service             `optional:"true"`
+	Entitlement entitlement.Service     `optional:"true"`
+	Access      access.Service          `optional:"true"`
+	People      people.Service          `optional:"true"`
+	Roster      roster.Service          `optional:"true"`
+	Groups      roster.DailyClasses     `optional:"true"`
+	Settings    setting.Service         `optional:"true"`
+	Flags       *flag.Store             `optional:"true"`
+	Audit       audit.Service           `optional:"true"`
+	Spans       roster.ReportPlacements `optional:"true"`
+	Terms       roster.Terms            `optional:"true"`
 }
 
 // Viewer returns the signed-in person as attendance sees them: the principal, or a homeroom teacher with a staff recordomain.
@@ -405,4 +407,164 @@ func (s sources) ArrivalRead(ctx context.Context, ids []value.ID) error {
 		return domain.ErrUnavailable
 	}
 	return s.Audit.RecordRead(ctx, audit.Read{Operation: "getAttendanceRegisterPreview", Purpose: "view", TargetType: "people.student", TargetIDs: ids, TargetCount: int32(len(ids))}) //nolint:gosec // one class, at most 200
+}
+
+// Placements returns who was in which class on which days.
+func (s sources) Placements(ctx context.Context, first, last value.Date) ([]application.Placement, error) {
+	if s.Spans == nil {
+		return nil, domain.ErrUnavailable
+	}
+	spans, err := s.Spans.ReportSpans(ctx, first, last)
+	if err != nil {
+		return nil, fmt.Errorf("read placements: %w", err)
+	}
+	out := make([]application.Placement, len(spans))
+	for i, p := range spans {
+		out[i] = application.Placement{Student: p.Student, Class: p.Class, From: p.From, To: p.To}
+	}
+	return out, nil
+}
+
+func term(sem roster.SemesterInfo) application.Term {
+	return application.Term{ID: sem.ID, Year: sem.SchoolYearName, Number: sem.Number, First: sem.StartsOn, Last: sem.EndsOn}
+}
+
+// SemesterOn is the semester that covers a day.
+func (s sources) SemesterOn(ctx context.Context, day value.Date) (application.Term, error) {
+	if s.Roster == nil {
+		return application.Term{}, domain.ErrUnavailable
+	}
+	sem, err := s.Roster.CurrentSemester(ctx, day)
+	if errors.Is(err, roster.ErrNoCurrentSemester) {
+		return application.Term{}, domain.ErrNoSemester
+	}
+	if err != nil {
+		return application.Term{}, fmt.Errorf("read semester: %w", err)
+	}
+	return term(sem), nil
+}
+
+// Semester reads one semester of the unit.
+func (s sources) Semester(ctx context.Context, id value.ID) (application.Term, error) {
+	if s.Terms == nil {
+		return application.Term{}, domain.ErrUnavailable
+	}
+	sem, err := s.Terms.Semester(ctx, id)
+	if errors.Is(err, roster.ErrNotFound) {
+		return application.Term{}, domain.ErrNoSemester
+	}
+	if err != nil {
+		return application.Term{}, fmt.Errorf("read semester: %w", err)
+	}
+	return term(sem), nil
+}
+
+// Identities names pupils, with the numbers e-Rapor knows them by.
+func (s sources) Identities(ctx context.Context, ids []value.ID) ([]application.Identity, error) {
+	out := make([]application.Identity, 0, len(ids))
+	for some := range slices.Chunk(ids, 500) {
+		rows, err := s.People.StudentsByIDs(ctx, some)
+		if err != nil {
+			return nil, fmt.Errorf("read pupils: %w", err)
+		}
+		for _, r := range rows {
+			out = append(out, application.Identity{ID: r.ID, Name: r.FullName, NIS: r.NIS, NISN: r.NISN})
+		}
+	}
+	if len(out) != len(ids) {
+		return nil, domain.ErrUnavailable
+	}
+	return out, nil
+}
+
+// RecapRead logs who read or downloaded a recap; an unlogged read shows nothing.
+func (s sources) RecapRead(ctx context.Context, ids []value.ID, purpose string) error {
+	if s.Audit == nil {
+		return domain.ErrUnavailable
+	}
+	for some := range slices.Chunk(ids, 500) {
+		if err := s.Audit.RecordRead(ctx, audit.Read{
+			Operation: "listAttendanceSemesterRecaps", Purpose: purpose, TargetType: "people.student", TargetIDs: some, TargetCount: int32(len(some)), //nolint:gosec // at most 500
+		}); err != nil {
+			return fmt.Errorf("record recap read: %w", err)
+		}
+	}
+	return nil
+}
+
+// ClassName labels a class.
+func (s sources) ClassName(ctx context.Context, id value.ID) (string, error) {
+	if s.ClassNames == nil {
+		return "", domain.ErrUnavailable
+	}
+	name, err := s.ClassNames.ClassName(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("name class: %w", err)
+	}
+	return name, nil
+}
+
+// StaffNames names who made a request.
+func (s sources) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
+	if len(staff) == 0 {
+		return map[value.ID]string{}, nil
+	}
+	names, err := s.People.StaffNames(ctx, staff)
+	if err != nil {
+		return nil, fmt.Errorf("name staff: %w", err)
+	}
+	return names, nil
+}
+
+// CallerStaff is the staff record of the signed-in account, zero without one.
+func (s sources) CallerStaff(ctx context.Context) (value.ID, error) {
+	id, err := s.Access.CurrentStaff(ctx)
+	if errors.Is(err, access.ErrForbidden) {
+		return value.ID{}, nil
+	}
+	if err != nil {
+		return value.ID{}, fmt.Errorf("find caller: %w", err)
+	}
+	return id, nil
+}
+
+// EachUnit reads the units of a foundation request one at a time.
+func (s sources) EachUnit(ctx context.Context, fn func(context.Context, application.FoundationUnit) error) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Org == nil {
+		return domain.ErrUnavailable
+	}
+	rows, err := s.Org.UnitsOfFoundation(ctx, scope.Foundation)
+	if err != nil {
+		return fmt.Errorf("list units: %w", err)
+	}
+	names := make(map[value.ID]string, len(rows))
+	for _, r := range rows {
+		names[r.ID] = r.Name
+	}
+	if err := tenancy.EachUnit(ctx, func(ctx context.Context, id value.ID) error {
+		return fn(ctx, application.FoundationUnit{ID: id, Name: names[id]})
+	}); err != nil {
+		return fmt.Errorf("read a unit of the foundation: %w", err)
+	}
+	return nil
+}
+
+// Keeps reports whether the unit has attendance, and whether it keeps the daily register.
+func (s sources) Keeps(ctx context.Context) (bool, bool, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Entitlement == nil || s.Flags == nil {
+		return false, false, domain.ErrUnavailable
+	}
+	if err := s.Entitlement.Check(ctx, Name, false); err != nil {
+		if errors.Is(err, entitlement.ErrModuleNotActive) || errors.Is(err, entitlement.ErrModuleReadOnly) {
+			return false, false, nil
+		}
+		return false, false, fmt.Errorf("check attendance entitlement: %w", err)
+	}
+	on, err := s.Flags.Enabled(ctx, dailyRegister, scope.Unit, false)
+	if err != nil {
+		return false, false, fmt.Errorf("read attendance flag: %w", err)
+	}
+	return true, on, nil
 }

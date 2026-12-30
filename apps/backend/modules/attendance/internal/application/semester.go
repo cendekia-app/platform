@@ -1,0 +1,273 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	d "github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
+)
+
+// Placement is a pupil's time in one class.
+type Placement struct {
+	Student, Class value.ID
+	From, To       value.Date
+}
+
+// Term is one semester.
+type Term struct {
+	ID          value.ID
+	Year        string
+	Number      int32
+	First, Last value.Date
+}
+
+// Identity names a pupil on a recap. NIS and NISN are empty when the school has not recorded them.
+type Identity struct {
+	ID              value.ID
+	Name, NIS, NISN string
+}
+
+// calendarDays loads what each day of a period says, and reports whether any of them had a confirmed calendar.
+func (s *Service) calendarDays(ctx context.Context, first, last value.Date) ([]d.SchoolDay, []Placement, bool, error) {
+	placed, err := s.School.Placements(ctx, first, last)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	var days []d.SchoolDay
+	var term Term
+	confirmed := false
+	for day := first; !day.After(last); day = day.AddDays(1) {
+		// shortcut: the policies are read once per day; read their changes over the period if a recap gets slow.
+		cal, err := s.School.Calendar(ctx, day)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		confirmed = confirmed || cal.Confirmed
+		if !cal.Open(day) {
+			continue
+		}
+		rosters := map[value.ID][]value.ID{}
+		for _, p := range placed {
+			if !day.Before(p.From) && !day.After(p.To) {
+				rosters[p.Class] = append(rosters[p.Class], p.Student)
+			}
+		}
+		if len(rosters) == 0 {
+			continue
+		}
+		if term.ID == (value.ID{}) || day.Before(term.First) || day.After(term.Last) {
+			if term, err = s.School.SemesterOn(ctx, day); errors.Is(err, d.ErrNoSemester) {
+				continue
+			} else if err != nil {
+				return nil, nil, false, err
+			}
+		}
+		days = append(days, d.SchoolDay{Date: day, Semester: term.ID, Open: true, Rosters: rosters})
+	}
+	return days, placed, confirmed, nil
+}
+
+// tally counts every pupil of the unit over a period.
+func (s *Service) tally(ctx context.Context, first, last value.Date) (map[value.ID]d.Totals, []Placement, bool, error) {
+	days, placed, confirmed, err := s.calendarDays(ctx, first, last)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	var latest map[d.ClassDate]*d.Revision
+	err = s.Store.Within(ctx, false, func(tx Session) error {
+		var e error
+		latest, e = tx.AllBetween(ctx, first, last)
+		return e
+	})
+	if err != nil {
+		return nil, nil, false, err
+	}
+	return d.Tally(days, latest), placed, confirmed, nil
+}
+
+// Absences counts the days away of a class's pupils from first to last, or to today while the period runs. A pupil who
+// changed class keeps the days from both.
+func (s *Service) Absences(ctx context.Context, class value.ID, first, last value.Date) (map[value.ID]d.AbsenceRecap, error) {
+	out := map[value.ID]d.AbsenceRecap{}
+	if today := s.Today(); last.After(today) {
+		last = today
+	}
+	if first.After(last) {
+		return out, nil
+	}
+	totals, placed, _, err := s.tally(ctx, first, last)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range placed {
+		t, ok := totals[p.Student]
+		if p.Class != class || !ok {
+			continue
+		}
+		out[p.Student] = d.AbsenceRecap{
+			Sick: int32(t.Sick), Excused: int32(t.Excused), Unexcused: int32(t.Unexcused), Complete: t.Complete(), //nolint:gosec // days of one period
+		}
+	}
+	return out, nil
+}
+
+// PupilTotals is one pupil's semester.
+type PupilTotals struct {
+	Identity
+	d.Totals
+}
+
+// Recap is the semester of one class.
+type Recap struct {
+	Term    Term
+	Class   Group
+	Through value.Date
+	Pupils  []PupilTotals
+}
+
+// Semester counts the semester of the pupils whose last class in it is this one, and logs the read before answering.
+func (s *Service) Semester(ctx context.Context, semester, class value.ID, purpose string) (Recap, error) {
+	var out Recap
+	actor, err := s.School.Viewer(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.Term, err = s.School.Semester(ctx, semester)
+	if err != nil {
+		return out, err
+	}
+	today := s.Today()
+	out.Through = out.Term.Last
+	if out.Through.After(today) {
+		out.Through = today
+	}
+	if out.Through.Before(out.Term.First) {
+		return out, d.ErrNoSemester
+	}
+	_, groups, err := s.School.Classes(ctx, actor, out.Through, today)
+	if err != nil {
+		return out, err
+	}
+	i := slices.IndexFunc(groups, func(g Group) bool { return g.ID == class })
+	if i < 0 {
+		return out, d.ErrDenied
+	}
+	out.Class = groups[i]
+	totals, placed, _, err := s.tally(ctx, out.Term.First, out.Through)
+	if err != nil {
+		return out, err
+	}
+	cohort := endingIn(class, out.Through, placed)
+	people, err := s.School.Identities(ctx, cohort)
+	if err != nil {
+		return out, err
+	}
+	slices.SortFunc(people, func(a, b Identity) int {
+		if n := strings.Compare(a.Name, b.Name); n != 0 {
+			return n
+		}
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+	for _, p := range people {
+		out.Pupils = append(out.Pupils, PupilTotals{Identity: p, Totals: totals[p.ID]})
+	}
+	return out, s.School.RecapRead(ctx, cohort, purpose)
+}
+
+// endingIn lists the pupils whose last placement up to a day is that class.
+func endingIn(class value.ID, through value.Date, placed []Placement) []value.ID {
+	latest := map[value.ID]Placement{}
+	for _, p := range placed {
+		if old, ok := latest[p.Student]; !p.From.After(through) && (!ok || p.From.After(old.From)) {
+			latest[p.Student] = p
+		}
+	}
+	var out []value.ID
+	for id, p := range latest {
+		if p.Class == class {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// FoundationUnit is a unit a foundation request may read.
+type FoundationUnit struct {
+	ID   value.ID
+	Name string
+}
+
+// Foundation reads the units of a foundation one at a time.
+type Foundation interface {
+	// EachUnit calls fn under a read of that unit alone.
+	EachUnit(ctx context.Context, fn func(ctx context.Context, unit FoundationUnit) error) error
+	// Keeps reports whether the unit has the module, and whether it keeps the daily register.
+	Keeps(ctx context.Context) (entitled, on bool, err error)
+}
+
+// Coverage states of a unit's month.
+const (
+	Released    = "released"
+	Suppressed  = "suppressed"
+	Waiting     = "pending"
+	Unconfirm   = "unconfirmed"
+	RegisterOff = "off"
+)
+
+// UnitMonth is how much of a month one unit recorded. Totals are set only when released.
+type UnitMonth struct {
+	FoundationUnit
+	Coverage string
+	Totals   d.Totals
+}
+
+// Month is one month across a foundation.
+type Month struct {
+	First, Last, ReleasedOn value.Date
+	Units                   []UnitMonth
+}
+
+// releaseDay is the day of the next month from which a month's figures show.
+const releaseDay = 7
+
+// FoundationMonth counts register coverage per unit. No pupil, class or absence category leaves a unit.
+func (s *Service) FoundationMonth(ctx context.Context, first value.Date) (Month, error) {
+	out := Month{First: first, Last: value.DateFromUTC(first.MidnightUTC().AddDate(0, 1, -1))}
+	out.ReleasedOn = out.Last.AddDays(releaseDay)
+	today := s.Today()
+	if first.After(today) {
+		return out, d.ErrClosed
+	}
+	err := s.Foundation.EachUnit(ctx, func(ctx context.Context, unit FoundationUnit) error {
+		entitled, on, err := s.Foundation.Keeps(ctx)
+		if err != nil || !entitled {
+			return err
+		}
+		row := UnitMonth{FoundationUnit: unit, Coverage: Waiting}
+		switch {
+		case !on:
+			row.Coverage = RegisterOff
+		case !today.Before(out.ReleasedOn):
+			totals, _, confirmed, err := s.tally(ctx, first, out.Last)
+			if err != nil {
+				return err
+			}
+			sum, shown := d.Coverage(totals)
+			switch {
+			case !confirmed:
+				row.Coverage = Unconfirm
+			case !shown:
+				row.Coverage = Suppressed
+			default:
+				row.Coverage, row.Totals = Released, sum
+			}
+		}
+		out.Units = append(out.Units, row)
+		return nil
+	})
+	slices.SortFunc(out.Units, func(a, b UnitMonth) int { return strings.Compare(a.Name, b.Name) })
+	return out, err
+}

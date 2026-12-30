@@ -2,12 +2,16 @@ package http
 
 import (
 	"context"
+	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
 
@@ -118,20 +122,111 @@ func needVersion(match string) []error {
 	return nil
 }
 
-func (h Handler) requests(context.Context, *requestsInput) (*Result[CorrectionRequests], error) {
-	return nil, errNoDatabase
+func correctionRequest(v application.RequestView) CorrectionRequest {
+	return CorrectionRequest{
+		ID: v.ID, Register: v.Register, Class: v.Class, ClassName: v.ClassName, Day: v.Day, BaseVersion: v.Base, Kind: v.Kind,
+		Reason: v.Reason, Status: v.Status, Version: v.Version, CreatedAt: v.At, Maker: v.MakerName, Mine: v.Mine, Marks: v.Marks,
+	}
 }
 
-func (h Handler) held(context.Context, *heldInput) (*Result[HeldRegisters], error) {
-	return nil, errNoDatabase
+func (h Handler) requests(ctx context.Context, in *requestsInput) (*Result[CorrectionRequests], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	f := application.RequestFilter{Status: in.Status, Limit: in.Limit}
+	var class value.ID
+	var err error
+	if in.Class != "" {
+		if class, err = value.ParseID(in.Class); err != nil {
+			return nil, problem(domain.ErrDenied)
+		}
+	}
+	if in.Cursor != "" {
+		if f.Cursor, err = value.ParseID(in.Cursor); err != nil {
+			return nil, app.Problem(422, "Halaman tidak dikenal", nil)
+		}
+	}
+	rows, next, err := h.service.Requests(ctx, f, class)
+	if err != nil {
+		return nil, problem(err)
+	}
+	body := CorrectionRequests{Items: make([]CorrectionRequest, len(rows)), Next: next}
+	for i, r := range rows {
+		body.Items[i] = correctionRequest(r)
+	}
+	out := private(body)
+	return &out, nil
 }
 
-func (h Handler) propose(context.Context, *proposeInput) (*requested, error) {
-	return nil, errNoDatabase
+func (h Handler) held(ctx context.Context, in *heldInput) (*Result[HeldRegisters], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	rows, more, err := h.service.Held(ctx, in.Semester)
+	if err != nil {
+		return nil, problem(err)
+	}
+	body := HeldRegisters{Items: make([]HeldRegister, len(rows)), More: more}
+	for i, r := range rows {
+		state := "held"
+		if r.Voided {
+			state = "voided"
+		}
+		body.Items[i] = HeldRegister{Register: r.Register, Class: r.Class.ID, ClassName: r.Class.Name, Day: r.Day, State: state, Pending: r.Pending}
+	}
+	out := private(body)
+	return &out, nil
 }
 
-func (h Handler) decide(context.Context, *decideInput) (*requested, error) {
-	return nil, errNoDatabase
+func (h Handler) propose(ctx context.Context, in *proposeInput) (*requested, error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	base, err := version(in.Match)
+	if err != nil {
+		return nil, err
+	}
+	b := in.Body
+	return answer(h.service.Propose(ctx, application.Proposal{
+		Register: in.Register, Class: b.Class, Day: b.Day, Base: base, Basis: b.Basis, Kind: b.Kind, Reason: b.Reason, Key: in.Key.Key, Marks: b.Marks,
+	}))
+}
+
+func (h Handler) decide(ctx context.Context, in *decideInput) (*requested, error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	current, err := version(in.Match)
+	if err != nil {
+		return nil, err
+	}
+	return answer(h.service.Decide(ctx, application.Verdict{
+		Request: in.ID, Version: current, Decision: in.Body.Decision, Reason: in.Body.Reason, Key: in.Key.Key,
+	}))
+}
+
+// version reads the number out of a quoted If-Match value.
+func version(match string) (int32, error) {
+	v, err := strconv.ParseInt(strings.Trim(match, `"`), 10, 32)
+	if err != nil {
+		return 0, app.Problem(422, "Versi tidak valid", nil)
+	}
+	return int32(v), nil
+}
+
+func answer(done application.Answer, err error) (*requested, error) {
+	var stale domain.StaleError
+	if errors.As(err, &stale) {
+		return nil, app.StaleVersion(stale.Current)
+	}
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := &requested{Cache: noStore, Body: correctionRequest(done.RequestView)}
+	if done.Replay {
+		out.Replay = "true"
+	}
+	return out, nil
 }
 
 func (h Handler) reviewContracts(c app.Contracts) {
@@ -141,12 +236,12 @@ func (h Handler) reviewContracts(c app.Contracts) {
 	}, h.requests)
 	app.Handle[proposeInput, requested](c, "unit", "attendance.correction_request.create", huma.Operation{
 		OperationID: "createAttendanceCorrectionRequest", Method: "POST", Path: "/registers/{registerId}/correction-requests", Summary: "Ajukan koreksi presensi",
-		Description: "Proposes a late correction, or the replacement or voiding of a held register. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-source-unavailable, attendance-day-closed, attendance-roster-mismatch, attendance-basis-conflict, attendance-version-conflict, attendance-request-pending, attendance-not-held, attendance-exception-open, idempotency-key-reused.", DefaultStatus: 201,
+		Description: "Proposes a late correction, or the replacement or voiding of a held register. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-source-unavailable, attendance-day-closed, attendance-roster-mismatch, attendance-basis-conflict, version-conflict, attendance-request-pending, attendance-not-held, attendance-window-open, idempotency-key-reused.", DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "The proposal."}, Errors: []int{404, 409, 412, 422, 428},
 	}, h.propose)
 	app.Handle[decideInput, requested](c, "unit", "attendance.correction_request.decide", huma.Operation{
 		OperationID: "decideAttendanceCorrectionRequest", Method: "POST", Path: "/correction-requests/{correctionRequestId}/decide", Summary: "Putuskan pengajuan koreksi",
-		Description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Problems: attendance-off, attendance-class-unknown, attendance-maker-checker, attendance-request-decided, attendance-version-conflict, attendance-source-unavailable, idempotency-key-reused.",
+		Description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Problems: attendance-off, attendance-class-unknown, attendance-maker-checker, attendance-request-decided, attendance-calendar-unconfirmed, attendance-day-closed, version-conflict, attendance-source-unavailable, idempotency-key-reused.",
 		RequestBody: &huma.RequestBody{Description: "The decision."}, Errors: []int{404, 409, 412, 422, 428},
 	}, h.decide)
 	app.Handle[heldInput, Result[HeldRegisters]](c, "unit", "attendance.correction_request.read", huma.Operation{

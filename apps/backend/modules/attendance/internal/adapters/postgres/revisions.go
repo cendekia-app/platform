@@ -61,13 +61,13 @@ func (s Store) Within(ctx context.Context, write bool, fn func(a.Session) error)
 	return nil
 }
 
-const fields = `SELECT register_id,revision,basis,marks,created_at,correct_through,fingerprint
+const fields = `SELECT register_id,revision,basis,marks,created_at,correct_through,voided,fingerprint
  FROM register_revision WHERE unit_id=tenancy.current_unit() AND `
 
 func read(row pgx.Row, hash string) (*d.Revision, error) {
 	var r d.Revision
 	var stored string
-	err := row.Scan(&r.ID, &r.Version, &r.Basis, &r.Marks, &r.At, &r.Deadline, &stored)
+	err := row.Scan(&r.ID, &r.Version, &r.Basis, &r.Marks, &r.At, &r.Deadline, &r.Voided, &stored)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -89,7 +89,7 @@ func (s session) Replay(ctx context.Context, actor value.ID, key, hash string) (
 
 // OnDay returns the latest register of every class on a day, keyed by class.
 func (s session) OnDay(ctx context.Context, day value.Date) (map[value.ID]*d.Revision, error) {
-	return latest[value.ID](ctx, s.tx, `SELECT DISTINCT ON (class_group_id) class_group_id,register_id,revision,basis,marks,created_at,correct_through
+	return latest[value.ID](ctx, s.tx, `SELECT DISTINCT ON (class_group_id) class_group_id,register_id,revision,basis,marks,created_at,correct_through,voided
  FROM register_revision WHERE unit_id=`+db.ReadableUnit+` AND school_day=$1 ORDER BY class_group_id,revision DESC`, day)
 }
 
@@ -104,7 +104,7 @@ func (s session) LastDay(ctx context.Context, first, last value.Date) (*value.Da
 
 // Between returns a class's latest register for each day of a period, keyed by day.
 func (s session) Between(ctx context.Context, class value.ID, first, last value.Date) (map[value.Date]*d.Revision, error) {
-	return latest[value.Date](ctx, s.tx, `SELECT DISTINCT ON (school_day) school_day,register_id,revision,basis,marks,created_at,correct_through
+	return latest[value.Date](ctx, s.tx, `SELECT DISTINCT ON (school_day) school_day,register_id,revision,basis,marks,created_at,correct_through,voided
  FROM register_revision WHERE unit_id=`+db.ReadableUnit+` AND class_group_id=$1 AND school_day BETWEEN $2 AND $3 ORDER BY school_day,revision DESC`, class, first, last)
 }
 
@@ -118,7 +118,7 @@ func latest[K comparable](ctx context.Context, tx pgx.Tx, query string, args ...
 	for rows.Next() {
 		var key K
 		var r d.Revision
-		if err := rows.Scan(&key, &r.ID, &r.Version, &r.Basis, &r.Marks, &r.At, &r.Deadline); err != nil {
+		if err := rows.Scan(&key, &r.ID, &r.Version, &r.Basis, &r.Marks, &r.At, &r.Deadline, &r.Voided); err != nil {
 			return nil, fmt.Errorf("scan attendance revision: %w", err)
 		}
 		out[key] = &r
@@ -132,9 +132,9 @@ func latest[K comparable](ctx context.Context, tx pgx.Tx, query string, args ...
 func (s session) Append(ctx context.Context, e a.Entry) error {
 	r := e.Revision
 	_, err := s.tx.Exec(ctx, `INSERT INTO register_revision
- (id,register_id,class_group_id,school_day,semester_id,revision,actor_id,request_key,fingerprint,basis,marks,reason,correct_through,created_at)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-		value.NewID(), r.ID, e.Class, e.Day, e.Semester, r.Version, e.Actor.ID, e.Key, e.Fingerprint, r.Basis, r.Marks, e.Reason, r.Deadline, r.At)
+ (id,register_id,class_group_id,school_day,semester_id,revision,actor_id,request_key,fingerprint,basis,marks,reason,correct_through,created_at,voided)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+		value.NewID(), r.ID, e.Class, e.Day, e.Semester, r.Version, e.Actor.ID, e.Key, e.Fingerprint, r.Basis, r.Marks, e.Reason, r.Deadline, r.At, r.Voided)
 	if err != nil {
 		return fmt.Errorf("append attendance revision: %w", err)
 	}
@@ -150,34 +150,62 @@ func (s session) Append(ctx context.Context, e a.Entry) error {
 	if r.Version > 1 {
 		action = "attendance.correction.create"
 	}
-	who, _ := tenancy.ActorFrom(ctx)
-	who.Kind = tenancy.ActorUser
-	who.Subject = e.Actor.ID.String()
-	who.Role = "homeroom_teacher"
-	if e.Actor.Principal {
-		who.Role = "principal"
-	}
 	note := e.Reason
 	if e.Late {
 		note = "late_entry"
 	}
-	return s.audit.Record(tenancy.WithActor(ctx, who), s.tx, audit.Entry{
+	return s.audit.Record(acting(ctx, e.Actor), s.tx, audit.Entry{
 		Action: action, TargetType: "attendance.register", TargetID: r.ID, Note: note,
 		Changes: []audit.Change{{Field: "marks", Secret: true}},
 	})
+}
+
+// acting names the signed-in person and their attendance role on an audit entry.
+func acting(ctx context.Context, actor a.Actor) context.Context {
+	who, _ := tenancy.ActorFrom(ctx)
+	who.Kind = tenancy.ActorUser
+	who.Subject = actor.ID.String()
+	who.Role = "homeroom_teacher"
+	if actor.Principal {
+		who.Role = "principal"
+	}
+	return tenancy.WithActor(ctx, who)
+}
+
+// AllBetween returns the latest register of every class for each day of a period.
+func (s session) AllBetween(ctx context.Context, first, last value.Date) (map[d.ClassDate]*d.Revision, error) {
+	rows, err := s.tx.Query(ctx, `SELECT DISTINCT ON (class_group_id,school_day) class_group_id,school_day,register_id,revision,basis,marks,created_at,correct_through,voided
+ FROM register_revision WHERE unit_id=`+db.ReadableUnit+` AND school_day BETWEEN $1 AND $2 ORDER BY class_group_id,school_day,revision DESC`, first, last)
+	if err != nil {
+		return nil, fmt.Errorf("read attendance revisions: %w", err)
+	}
+	defer rows.Close()
+	out := map[d.ClassDate]*d.Revision{}
+	for rows.Next() {
+		var key d.ClassDate
+		var r d.Revision
+		if err := rows.Scan(&key.Class, &key.Day, &r.ID, &r.Version, &r.Basis, &r.Marks, &r.At, &r.Deadline, &r.Voided); err != nil {
+			return nil, fmt.Errorf("scan attendance revision: %w", err)
+		}
+		out[key] = &r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read attendance revisions: %w", err)
+	}
+	return out, nil
 }
 
 // DailyMarks projects only the latest revision, before filtering for a pupil.
 // Nil filters are for a principal's preview of the school's registers.
 func DailyMarks(ctx context.Context, tx db.TenantTx, first, last value.Date, class, student *value.ID) ([]d.DailyMark, error) {
 	return db.List(ctx, tx, "read accepted marks", `WITH current_days AS (
- SELECT DISTINCT ON (class_group_id, school_day) class_group_id,school_day,marks
+ SELECT DISTINCT ON (class_group_id, school_day) class_group_id,school_day,marks,voided
  FROM attendance.register_revision WHERE unit_id=`+db.ReadableUnit+` AND school_day BETWEEN $1 AND $2
  AND ($3::uuid IS NULL OR class_group_id=$3)
  ORDER BY class_group_id,school_day,revision DESC
  )
  SELECT class_group_id,(mark->>'studentId')::uuid,school_day,mark->>'status',coalesce((mark->>'late')::boolean,false)
  FROM current_days CROSS JOIN LATERAL jsonb_array_elements(marks) mark
- WHERE ($4::uuid IS NULL OR (mark->>'studentId')::uuid=$4)
+ WHERE NOT voided AND ($4::uuid IS NULL OR (mark->>'studentId')::uuid=$4)
  ORDER BY school_day,class_group_id,mark->>'studentId'`, []any{first, last, class, student}, pgx.RowToStructByPos[d.DailyMark])
 }

@@ -2,11 +2,15 @@ package http
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
 
 // DayTotals are the school days of one pupil in a period.
@@ -49,10 +53,10 @@ type UnitCoverage struct {
 	Unit     value.ID `json:"unitId" format:"uuid" maxLength:"36"`
 	Name     string   `json:"unitName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Coverage string   `json:"coverage" enum:"released,suppressed,pending,unconfirmed,off" maxLength:"11"`
-	Expected *int     `json:"expected,omitempty" minimum:"0" doc:"Pupil-days; with the three below, only when released."`
-	Recorded *int     `json:"recorded,omitempty" minimum:"0"`
-	Missing  *int     `json:"missing,omitempty" minimum:"0"`
-	Held     *int     `json:"held,omitempty" minimum:"0"`
+	Expected *int     `json:"expected,omitempty" minimum:"0" maximum:"10000000" doc:"Pupil-days; with the three below, only when released."`
+	Recorded *int     `json:"recorded,omitempty" minimum:"0" maximum:"10000000"`
+	Missing  *int     `json:"missing,omitempty" minimum:"0" maximum:"10000000"`
+	Held     *int     `json:"held,omitempty" minimum:"0" maximum:"10000000"`
 }
 
 // FoundationMonth is one month of register coverage across a foundation's units.
@@ -83,12 +87,58 @@ type (
 	}
 )
 
-func (h Handler) recap(context.Context, *recapInput) (*Result[SemesterRecap], error) {
-	return nil, errNoDatabase
+func (h Handler) recap(ctx context.Context, in *recapInput) (*Result[SemesterRecap], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	r, err := h.service.Semester(ctx, in.Semester, in.Class, in.Purpose)
+	if err != nil {
+		return nil, problem(err)
+	}
+	body := SemesterRecap{
+		Semester: r.Term.ID, Class: r.Class.ID, ClassName: r.Class.Name, Year: r.Term.Year, Number: r.Term.Number,
+		From: r.Term.First, Through: r.Through, Items: make([]PupilRecap, len(r.Pupils)),
+	}
+	for i, p := range r.Pupils {
+		body.Items[i] = PupilRecap{Student: p.ID, Name: p.Name, NIS: p.NIS, NISN: p.NISN, Complete: p.Complete(), DayTotals: dayTotals(p.Totals)}
+	}
+	out := private(body)
+	return &out, nil
 }
 
-func (h Handler) foundationMonth(context.Context, *foundationMonthInput) (*Result[FoundationMonth], error) {
-	return nil, errNoDatabase
+func dayTotals(t domain.Totals) DayTotals {
+	return DayTotals{
+		Expected: t.Expected, Recorded: t.Recorded, Present: t.Present, Sick: t.Sick, Excused: t.Excused,
+		Unexcused: t.Unexcused, Late: t.Late, Missing: t.Missing, Held: t.Held,
+	}
+}
+
+func (h Handler) foundationMonth(ctx context.Context, in *foundationMonthInput) (*Result[FoundationMonth], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	start, err := time.Parse("2006-01", in.Month)
+	if err != nil {
+		return nil, app.Problem(422, "Bulan tidak valid", nil)
+	}
+	m, err := h.service.FoundationMonth(ctx, value.DateFromUTC(start))
+	if errors.Is(err, domain.ErrClosed) {
+		return nil, fault(422, "attendance-month-closed", "Bulan ini belum dimulai")
+	}
+	if err != nil {
+		return nil, problem(err)
+	}
+	body := FoundationMonth{From: m.First, Through: m.Last, ReleasedOn: m.ReleasedOn, Items: make([]UnitCoverage, len(m.Units))}
+	for i, u := range m.Units {
+		row := UnitCoverage{Unit: u.ID, Name: u.Name, Coverage: u.Coverage}
+		if u.Coverage == application.Released {
+			t := u.Totals
+			row.Expected, row.Recorded, row.Missing, row.Held = &t.Expected, &t.Recorded, &t.Missing, &t.Held
+		}
+		body.Items[i] = row
+	}
+	out := private(body)
+	return &out, nil
 }
 
 func (h Handler) semesterContracts(c app.Contracts) {

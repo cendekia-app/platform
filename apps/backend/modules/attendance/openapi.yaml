@@ -1323,18 +1323,22 @@ components:
         expected:
           description: Pupil-days; with the three below, only when released.
           format: int64
+          maximum: 10000000
           minimum: 0
           type: integer
         held:
           format: int64
+          maximum: 10000000
           minimum: 0
           type: integer
         missing:
           format: int64
+          maximum: 10000000
           minimum: 0
           type: integer
         recorded:
           format: int64
+          maximum: 10000000
           minimum: 0
           type: integer
         unitId:
@@ -1870,7 +1874,7 @@ paths:
       x-scope: unit
   /correction-requests/{correctionRequestId}/decide:
     post:
-      description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Problems: attendance-off, attendance-class-unknown, attendance-maker-checker, attendance-request-decided, attendance-version-conflict, attendance-source-unavailable, idempotency-key-reused."
+      description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Problems: attendance-off, attendance-class-unknown, attendance-maker-checker, attendance-request-decided, attendance-calendar-unconfirmed, attendance-day-closed, version-conflict, attendance-source-unavailable, idempotency-key-reused."
       operationId: decideAttendanceCorrectionRequest
       parameters:
         - description: One key per submission, reused for retries.
@@ -3625,7 +3629,7 @@ paths:
       x-scope: unit
   /registers/{registerId}/correction-requests:
     post:
-      description: "Proposes a late correction, or the replacement or voiding of a held register. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-source-unavailable, attendance-day-closed, attendance-roster-mismatch, attendance-basis-conflict, attendance-version-conflict, attendance-request-pending, attendance-not-held, attendance-exception-open, idempotency-key-reused."
+      description: "Proposes a late correction, or the replacement or voiding of a held register. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-source-unavailable, attendance-day-closed, attendance-roster-mismatch, attendance-basis-conflict, version-conflict, attendance-request-pending, attendance-not-held, attendance-window-open, idempotency-key-reused."
       operationId: createAttendanceCorrectionRequest
       parameters:
         - description: One key per submission, reused for retries.

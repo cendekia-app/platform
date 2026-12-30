@@ -48,6 +48,12 @@ var problems = []struct {
 	{domain.ErrLeaveDays, 422, "leave-days-out-of-range", "Pilih paling lama 31 hari, mulai 14 hari yang lalu sampai 90 hari ke depan"},
 	{domain.ErrLeaveKind, 422, "leave-kind-unknown", "Pilih sakit atau izin"},
 	{domain.ErrLeaveReason, 422, "leave-reason-invalid", "Tulis alasan, paling banyak 500 karakter"},
+	{domain.ErrPending, 409, "attendance-request-pending", "Sudah ada pengajuan yang menunggu keputusan"},
+	{domain.ErrNotHeld, 409, "attendance-not-held", "Presensi ini tidak sedang ditahan"},
+	{domain.ErrWindowOpen, 409, "attendance-window-open", "Masih bisa dikoreksi langsung"},
+	{domain.ErrMakerChecker, 409, "attendance-maker-checker", "Pengajuan Anda harus diputuskan orang lain"},
+	{domain.ErrDecided, 409, "attendance-request-decided", "Pengajuan ini sudah diputuskan"},
+	{domain.ErrNoRequest, 404, "attendance-request-unknown", "Pengajuan tidak ditemukan"},
 	{domain.ErrUnavailable, 503, "attendance-source-unavailable", "Data presensi belum bisa diperiksa"},
 }
 
@@ -145,6 +151,14 @@ func (h Handler) preview(ctx context.Context, in *previewInput) (*Result[Registe
 	if p.Accepted != nil {
 		r := register(*p.Accepted)
 		body.Accepted = &r
+	}
+	if p.SetAside != nil {
+		r := register(*p.SetAside)
+		body.SetAside, body.Voided = &r, p.SetAside.Voided
+	}
+	if p.Pending != nil {
+		r := correctionRequest(*p.Pending)
+		body.Pending = &r
 	}
 	out := private(body)
 	return &out, nil
