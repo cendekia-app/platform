@@ -52,6 +52,7 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
   const everybody = query.data?.items ?? [];
   const waiting = everybody.filter((one) => toCheck(one) !== undefined);
   const gaps = everybody.filter((one) => degreeGap(one) !== undefined);
+  const count = (rows: EmployeeSummary[]) => query.data && rows.length;
   // The page opens on the work there is.
   const view = chosen ?? (waiting.length > 0 ? "check" : "all");
   const certification = view === "certification";
@@ -92,9 +93,9 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
               value: view,
               onChange: choose,
               options: [
-                { value: "check", label: m.hr_to_check(), count: query.data && waiting.length },
-                { value: "all", label: m.hr_all(), count: query.data && everybody.length },
-                { value: "certification", label: m.hr_gaps(), count: query.data && gaps.length },
+                { value: "check", label: m.hr_to_check(), count: count(waiting) },
+                { value: "all", label: m.hr_all(), count: count(everybody) },
+                { value: "certification", label: m.hr_gaps(), count: count(gaps) },
                 { value: "chart", label: m.hr_chart() },
               ],
             }}
@@ -113,17 +114,7 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
           <ListState
             query={query}
             explain={errorMessage}
-            empty={
-              view !== "chart" && query.data && items.length === 0 ? (
-                certification && gaps.length === 0 ? (
-                  <EmptyState title={m.hr_no_gaps()} />
-                ) : everybody.length > 0 ? (
-                  <EmptyState title={m.hr_no_match()} />
-                ) : (
-                  <EmptyState title={m.hr_empty()} description={m.hr_empty_hint()} />
-                )
-              ) : undefined
-            }
+            empty={emptyList(view, items.length, gaps.length, everybody.length)}
           >
             {() =>
               view === "chart" ? (
@@ -142,6 +133,13 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
       </Block>
     </Page>
   );
+}
+
+function emptyList(view: View, matches: number, gaps: number, staff: number) {
+  if (view === "chart" || matches > 0) return undefined;
+  if (view === "certification" && gaps === 0) return <EmptyState title={m.hr_no_gaps()} />;
+  if (staff > 0) return <EmptyState title={m.hr_no_match()} />;
+  return <EmptyState title={m.hr_empty()} description={m.hr_empty_hint()} />;
 }
 
 function People({
