@@ -7,6 +7,8 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/hr/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/hr/internal/domain"
 )
 
 type StaffChartRow struct {
@@ -61,18 +63,58 @@ type credentialInput struct {
 func (h Handler) credentialContracts(c app.Contracts) {
 	app.Handle[chartInput, app.PrivateBody[StaffChart]](c, "unit", "hr.employee.read", huma.Operation{
 		OperationID: "getStaffChart", Method: "GET", Path: "/chart", Summary: "List reporting lines on one day", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
-	}, func(context.Context, *chartInput) (*app.PrivateBody[StaffChart], error) { return nil, errNoDatabase })
+	}, h.chart)
 	app.Handle[credentialsInput, app.PrivateBody[StaffCredentials]](c, "unit", "hr.credential.read", huma.Operation{
 		OperationID: "getStaffCredentials", Method: "GET", Path: "/credentials", Summary: "Read dated reporting lines and masked BPJS memberships", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
-	}, func(context.Context, *credentialsInput) (*app.PrivateBody[StaffCredentials], error) {
-		return nil, errNoDatabase
-	})
+	}, h.credentials)
 	app.Handle[numberInput, app.PrivateBody[StaffNumber]](c, "unit", "hr.credential.read", huma.Operation{
 		OperationID: "readStaffNumber", Method: "GET", Path: "/credentials/{recordId}", Summary: "Reveal one BPJS membership number", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
-	}, func(context.Context, *numberInput) (*app.PrivateBody[StaffNumber], error) { return nil, errNoDatabase })
+	}, h.number)
 	app.Handle[credentialInput, app.PrivateBody[StaffCredential]](c, "unit", "hr.employee.update", huma.Operation{
 		OperationID: "saveStaffCredential", Method: "PUT", Path: "/employees/{staffId}/credentials", Summary: "Save a dated reporting line or BPJS membership", Description: "Use version 1 for a new period. " + changes + ", hr-period-conflict, hr-circle.", RequestBody: form("Period with a superior or a membership number."), Errors: []int{404, 409, 412, 428},
-	}, func(context.Context, *credentialInput) (*app.PrivateBody[StaffCredential], error) {
-		return nil, errNoDatabase
+	}, h.saveCredential)
+}
+
+func (h Handler) chart(ctx context.Context, in *chartInput) (*app.PrivateBody[StaffChart], error) {
+	return private(h, func() ([]application.ChartRow, error) { return h.service.Chart(ctx, in.On) }, func(rows []application.ChartRow) StaffChart {
+		out := StaffChart{Items: make([]StaffChartRow, len(rows))}
+		for i, r := range rows {
+			out.Items[i] = StaffChartRow{StaffID: r.ID, Name: r.Name, Positions: r.Positions, SuperiorID: filled(r.SuperiorID)}
+		}
+		return out
 	})
+}
+
+func credential(r domain.Credential) StaffCredential {
+	out := StaffCredential{ID: r.ID, Version: r.Version, CredentialPeriod: CredentialPeriod{Kind: r.Kind, StartsOn: r.StartsOn, EndsOn: filled(r.EndsOn), SuperiorID: filled(r.SuperiorID)}}
+	if r.LastFour != "" {
+		out.Masked = filled("****" + r.LastFour)
+	}
+	return out
+}
+
+func (h Handler) credentials(ctx context.Context, in *credentialsInput) (*app.PrivateBody[StaffCredentials], error) {
+	return private(h, func() (application.CredentialFile, error) { return h.service.Credentials(ctx, in.StaffID) }, func(f application.CredentialFile) StaffCredentials {
+		out := StaffCredentials{Items: make([]StaffCredential, len(f.Items))}
+		if f.Employment.Version > 0 {
+			out.Education = filled(f.Employment.Education)
+			out.Certified = &f.Employment.Certified
+		}
+		for i, r := range f.Items {
+			out.Items[i] = credential(r)
+			out.Items[i].SuperiorName = filled(f.Names[r.SuperiorID])
+		}
+		return out
+	})
+}
+
+func (h Handler) number(ctx context.Context, in *numberInput) (*app.PrivateBody[StaffNumber], error) {
+	return private(h, func() (string, error) { return h.service.Number(ctx, in.ID) }, func(n string) StaffNumber { return StaffNumber{Number: n} })
+}
+
+func (h Handler) saveCredential(ctx context.Context, in *credentialInput) (*app.PrivateBody[StaffCredential], error) {
+	return private(h, func() (domain.Credential, error) {
+		f := in.Body
+		return h.service.SaveCredential(ctx, domain.Credential{Staff: in.ID, Kind: f.Kind, StartsOn: f.StartsOn, EndsOn: or(f.EndsOn), SuperiorID: or(f.SuperiorID), Version: in.Version()}, or(f.Number))
+	}, credential)
 }
