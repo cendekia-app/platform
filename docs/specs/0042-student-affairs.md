@@ -156,8 +156,18 @@ Base `/api/v1/affairs`. Changes take `If-Match`, except a club meeting, which it
 | `createAidRecord`       | POST /aid                                       | `affairs.aid.update`         | 201     | `validation-failed`, `idempotency-key-reused`        | FR-016         |
 | `updateAidRecord`       | PUT /aid/{aidId}                                | `affairs.aid.update`         | 200     | `version-conflict`, `not-found`, `validation-failed` | FR-016, FR-019 |
 
-Under `affairs.student_life`, AidProposal identifies the pupil, period and authority. AidProgress holds the
-ground and dates, decision and amount. AidList adds names, NISN from people and versions for matching.
+Under `affairs.student_life`, `AidProposal` identifies the pupil, period and authority (`kemendikdasmen`
+or `kemenag`). Creation uses an idempotency key. A second proposal for the same pupil, period and authority
+is a validation error. An edit replaces only `AidProgress` and requires the version in `If-Match`.
+
+`AidProgress` holds the ground, proposal day and decision. A pending decision has neither day nor amount.
+An award requires both, and a refusal only the decision day. The decision cannot predate the proposal.
+An existing account may already be active. Receipt requires an award and cannot predate it. No reported
+day may be in the future. No date implies another.
+
+`AidList` follows the module's cursor pagination. Each `AidRecord` includes the proposal, its ID and version,
+and the current name and NISN from people. The paste preview reads all pages, accepts only pending proposals
+and submits each confirmed decision with the version shown. A changed record requires a fresh review.
 No events. Store only the record and retry metadata in `affairs.aid_record`.
 
 Conduct, achievements and clubs need the flag `affairs.student_life`; counselling needs `affairs.counselling`. Both are off by
@@ -181,6 +191,7 @@ on a report whether they may refer it, so the screen offers only what the server
 | `affairs.club_meeting`      | A day of a club and what was done                                                 |
 | `affairs.club_attendance`   | Present, excused or absent per member and meeting                                 |
 | `affairs.counselling_note`  | A counsellor's note about one pupil                                               |
+| `affairs.aid_record`        | Proposal, decision and reported dates, restricted to the unit's aid register      |
 
 All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy. `counselling_note` accepts only the caller's own unit, so
 a foundation's read-only scope sees none, and has a second, restrictive policy that needs a setting only the counselling path
@@ -196,6 +207,7 @@ of `affairs` makes.
 | A false report follows a pupil                              | FR-003, BR-002                                                                         |
 | A teacher concludes a report about a pupil they do not lead | Homeroom classes are checked on the day of the request                                 |
 | Notes or reports leak through logs or audit                 | FR-015                                                                                 |
+| A pupil's financial circumstances become public             | FR-018: separate policy, record IDs only in audit and no secondary uses                |
 | A pupil is shamed by a ranking                              | BR-004                                                                                 |
 | Another unit reads anything                                 | Forced row-level security                                                              |
 

@@ -639,6 +639,8 @@ These grants activate only with the requesting release and its feature and scope
 | `affairs.club.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
 | `affairs.counselling.read` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
 | `affairs.counselling.update` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `affairs.aid.read` | Release v0.7.0, for 0042 | Y | — | — | — | — | Y | — | — | |
+| `affairs.aid.update` | Release v0.7.0, for 0042 | Y | — | — | — | — | — | — | — | |
 | `library.book.read` | Release v0.7.0, for 0044 | Y | — | — | Y | Y | Y | — | — | Library catalogue and lending rules |
 | `library.book.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
 | `library.rules.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |

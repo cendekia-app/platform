@@ -200,6 +200,196 @@ components:
         - classes
         - pupils
       type: object
+    AidList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/AidRecord"
+          maxItems: 100
+          type: array
+        nextCursor:
+          maxLength: 36
+          pattern: ^[0-9a-f-]*$
+          type: string
+      required:
+        - items
+      type: object
+    AidProgress:
+      additionalProperties: false
+      properties:
+        activeOn:
+          format: date
+          maxLength: 10
+          type: string
+        amount:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 1
+          type: integer
+        decidedOn:
+          format: date
+          maxLength: 10
+          type: string
+        decision:
+          enum:
+            - pending
+            - awarded
+            - declined
+          type: string
+        ground:
+          maxLength: 160
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedOn:
+          format: date
+          maxLength: 10
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - ground
+        - proposedOn
+        - decision
+      type: object
+    AidProposal:
+      additionalProperties: false
+      properties:
+        activeOn:
+          format: date
+          maxLength: 10
+          type: string
+        amount:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 1
+          type: integer
+        decidedOn:
+          format: date
+          maxLength: 10
+          type: string
+        decision:
+          enum:
+            - pending
+            - awarded
+            - declined
+          type: string
+        ground:
+          maxLength: 160
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        period:
+          maxLength: 50
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedOn:
+          format: date
+          maxLength: 10
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type: string
+        source:
+          enum:
+            - kemendikdasmen
+            - kemenag
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - source
+        - period
+        - ground
+        - proposedOn
+        - decision
+      type: object
+    AidRecord:
+      additionalProperties: false
+      properties:
+        activeOn:
+          format: date
+          maxLength: 10
+          type: string
+        amount:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 1
+          type: integer
+        decidedOn:
+          format: date
+          maxLength: 10
+          type: string
+        decision:
+          enum:
+            - pending
+            - awarded
+            - declined
+          type: string
+        ground:
+          maxLength: 160
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nisn:
+          maxLength: 10
+          pattern: ^([0-9]{10})?$
+          type: string
+        period:
+          maxLength: 50
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedOn:
+          format: date
+          maxLength: 10
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type: string
+        source:
+          enum:
+            - kemendikdasmen
+            - kemenag
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - name
+        - nisn
+        - version
+        - studentId
+        - source
+        - period
+        - ground
+        - proposedOn
+        - decision
+      type: object
     Club:
       additionalProperties: false
       properties:
@@ -1649,6 +1839,367 @@ paths:
       tags:
         - affairs
       x-permission: affairs.achievement.update
+      x-scope: unit
+  /aid:
+    get:
+      description: "Operators and principals only. Problems: affairs-off, affairs-unavailable."
+      operationId: listAidRecords
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 30
+            description: Maximum records per page.
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Token from the previous page.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AidList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List confidential aid records
+      tags:
+        - affairs
+      x-permission: affairs.aid.read
+      x-scope: unit
+    post:
+      description: "Problems: affairs-off, affairs-unavailable, affairs-no-staff-record, idempotency-key-reused."
+      operationId: createAidRecord
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AidProposal"
+        description: Proposal and any reported milestones.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AidRecord"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record an aid proposal
+      tags:
+        - affairs
+      x-permission: affairs.aid.update
+      x-scope: unit
+  /aid/{aidId}:
+    put:
+      description: "Problems: affairs-off, affairs-unavailable, affairs-no-staff-record, version-conflict."
+      operationId: updateAidRecord
+      parameters:
+        - description: Aid record ID.
+          in: path
+          name: aidId
+          required: true
+          schema:
+            description: Aid record ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AidProgress"
+        description: All known dates and the official decision.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AidRecord"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record reported aid milestones
+      tags:
+        - affairs
+      x-permission: affairs.aid.update
       x-scope: unit
   /clubs:
     get:
