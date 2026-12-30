@@ -64,6 +64,8 @@ type School interface {
 	// Placements tells the class of every placed pupil on a day.
 	Placements(ctx context.Context, on value.Date) (map[value.ID]Class, error)
 	PupilsByID(ctx context.Context, ids []value.ID) (map[value.ID]Pupil, error)
+	// Identities leaves out pupils the unit does not know.
+	Identities(ctx context.Context, ids []value.ID) (map[value.ID]Identity, error)
 	// Pupils lists a class by name.
 	Pupils(ctx context.Context, class value.ID, on value.Date) ([]Pupil, error)
 	// Coach returns ErrNotFound for somebody who does not work in the unit today.
@@ -163,12 +165,14 @@ type Counselling interface {
 	SaveNote(ctx context.Context, n d.Note) error
 }
 
-// Store opens one transaction per use case. Only Confidential reaches counselling notes, so nothing else can read them.
+// Store opens one transaction per use case. Only Confidential reaches counselling notes and only Aid the aid register,
+// so nothing else can read them.
 type Store interface {
 	Conduct(ctx context.Context, write bool, fn func(Conduct) error) error
 	Achievements(ctx context.Context, write bool, fn func(Achievements) error) error
 	Clubs(ctx context.Context, write bool, fn func(Clubs) error) error
 	Confidential(ctx context.Context, write bool, fn func(Counselling) error) error
+	Aid(ctx context.Context, write bool, fn func(AidRegister) error) error
 }
 
 type Service struct {

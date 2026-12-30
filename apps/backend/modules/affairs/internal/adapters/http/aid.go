@@ -7,6 +7,8 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/affairs/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/affairs/internal/domain"
 )
 
 type AidProgress struct {
@@ -57,12 +59,39 @@ func (h Handler) aidContracts(c app.Contracts) {
 	}, h.saveAid)
 }
 
-func (h Handler) listAid(context.Context, *Page) (*app.PrivateBody[AidList], error) {
-	return nil, errNoDatabase
+func aidProgress(a domain.AidRecord) AidProgress {
+	return AidProgress{Ground: a.Ground, ProposedOn: a.ProposedOn, Decision: a.Decision, DecidedOn: a.DecidedOn, Amount: a.Amount, ActiveOn: a.ActiveOn, ReceivedOn: a.Receipt}
 }
-func (h Handler) addAid(context.Context, *addAidInput) (*app.CreatedBody[AidRecord], error) {
-	return nil, errNoDatabase
+
+func aid(f AidProgress) domain.AidRecord {
+	return domain.AidRecord{Ground: f.Ground, ProposedOn: f.ProposedOn, Decision: f.Decision, DecidedOn: f.DecidedOn, Amount: f.Amount, ActiveOn: f.ActiveOn, Receipt: f.ReceivedOn}
 }
-func (h Handler) saveAid(context.Context, *saveAidInput) (*app.PrivateBody[AidRecord], error) {
-	return nil, errNoDatabase
+
+func aidBody(a application.Aided) AidRecord {
+	return AidRecord{AidProposal: AidProposal{StudentID: a.Student, Source: a.Source, Period: a.Period, AidProgress: aidProgress(a.AidRecord)},
+		ID: a.ID, Name: a.Pupil.Name, NISN: a.Pupil.NISN, Version: a.Version}
+}
+
+func (h Handler) listAid(ctx context.Context, in *Page) (*app.PrivateBody[AidList], error) {
+	return private(ctx, h, func() (application.AidPage, error) { return h.service.AidRecords(ctx, in.Cursor, in.Limit) }, nobody, unnamed(func(p application.AidPage) AidList {
+		out := AidList{Items: each(p.Items, aidBody)}
+		if p.More {
+			out.NextCursor = new(p.Items[len(p.Items)-1].ID.String())
+		}
+		return out
+	}))
+}
+
+func (h Handler) addAid(ctx context.Context, in *addAidInput) (*app.CreatedBody[AidRecord], error) {
+	next := aid(in.Body.AidProgress)
+	next.Student, next.Source, next.Period = in.Body.StudentID, in.Body.Source, in.Body.Period
+	return created(ctx, h, in.Key, in.Body, func(once value.Submission) (application.Aided, bool, error) {
+		return h.service.AddAidRecord(ctx, once, next)
+	}, nobody, unnamed(aidBody))
+}
+
+func (h Handler) saveAid(ctx context.Context, in *saveAidInput) (*app.PrivateBody[AidRecord], error) {
+	next := aid(in.Body)
+	next.ID = in.ID
+	return private(ctx, h, func() (application.Aided, error) { return h.service.SaveAidRecord(ctx, in.Version(), next) }, nobody, unnamed(aidBody))
 }
