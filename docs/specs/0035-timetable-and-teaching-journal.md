@@ -1,19 +1,20 @@
 # 0035. Timetable and teaching journal
 
-Status: Adopted for build under Fariz's delegation, 2026-12-24; awaiting his review
+Status: Adopted for build under Fariz's delegation, 2026-12-30; awaiting his review
 Owner: Fariz
-Lane: 2
+Lane: 3
 Release: v0.6.0
 Epics: EP-38, EP-39
 Modules: academic, attendance, access, roster, people, audit
 Depends on: 0005 (permissions), 0006 (flags), 0007 (classes and staff), 0009 (audit), 0022 (school days), 0033 (subjects and teachers)
-Updated: 2026-12-24
+Updated: 2026-12-30
 
 ## Objective
 
 The school sets its bells once and fills each class's week on one screen that will not place a teacher in two classes at
 once. Every teacher then has their own week, and writes what they taught against it in a minute. The principal sees which
-lessons still have no journal without collecting books.
+lessons still have no journal without collecting books, and how many hours each teacher teaches. A class that splits
+for one lesson has each group and its teacher in the same timetable, and each family sees its own child's week.
 
 ## Evidence and assumptions
 
@@ -26,12 +27,18 @@ lessons still have no journal without collecting books.
 - Friday is usually shorter. Days with the same hours are edited together, and any day can differ.
 - Assumption: a teacher is never in two classes at once. Schools that join two classes for one lesson cannot record that
   yet.
+- A class splits for one lesson by religion, an elective or a language level. [Issue #982](https://github.com/cendekia-app/platform/issues/982)
+- Pupils have a right to religious education in their own religion (UU 20/2003 art. 12(1)(a); not checked). The school
+  decides its groups; Cendekia records no religion and infers none.
+- Teaching load is often compared with a weekly minimum for certified teachers (the figure and its rule were not
+  checked), so the report adds up lessons and minutes and judges nothing.
 
 ## Non-Goals
 
-- Making a timetable automatically, rooms, substitutes, swapped lessons and teaching load reports.
-- Lessons per pupil group, attendance per lesson, lesson plans, and exporting the timetable to a file.
-- Showing the timetable to pupils and guardians, which follows with the family portal (0025).
+- Making a timetable automatically, rooms, substitutes and swapped lessons.
+- Groups across classes, attendance per lesson, lesson plans per group, and exporting the timetable to a file.
+- Scores and report cards per group: the subject's teacher of the class keeps them (0033).
+- Showing families the journal, the teachers or another group's lessons.
 - Clashes with another school of the same foundation: a unit cannot read another unit's timetable.
 
 ## Requirements
@@ -51,6 +58,24 @@ lessons still have no journal without collecting books.
   the class's timetable last changed are not judged. Without a confirmed calendar every weekday in the timetable counts.
 - FR-008: When somebody who reads the timetable prints it, the web shall print the class or teacher shown, or every class,
   one landscape A4 sheet each.
+- FR-009: When an operator or principal saves the pupil groups of a class, academic shall keep divisions of two to ten
+  named groups, each with a subject of the class and its own teacher, and pupils of the class today. A pupil is in at most
+  one group of a division.
+- FR-010: While a class has a division, academic shall list the pupils of the class who are in none of its groups, and
+  the web shall show that list with the divisions and with the timetable.
+- FR-011: When a timetable is saved, one hour shall hold either one lesson of the whole class or lessons of different
+  groups of one division. FR-002 and FR-003 count a group's own teacher, also across groups and classes.
+- FR-012: A journal of a group's lesson is written by the group's teacher and belongs to that group. A lesson of the whole
+  class works as before.
+- FR-013: When a group or a division is removed, its lessons leave the timetable; its journals stay (BR-001).
+- FR-014: When a principal or operator chooses a day, academic shall add up, per teacher, the lessons and minutes of the
+  timetable of the school year in force on that day, by class, subject and group. A day before the first kept timetable
+  shall be said to be unknown, never shown as no lessons.
+- FR-015: When a principal or operator exports the teaching load, the web shall write the rows shown to a spreadsheet file.
+- FR-016: When a guardian or pupil opens the child's page, academic shall show the week of the child's class today: hour,
+  subject and group, with only the child's own groups. The read is audited.
+- BR-002: Pupil names in groups are read only with `academic.pupil_group.read`. Audit entries of groups carry counts, no
+  names and no pupil IDs.
 - BR-001: A journal keeps its author. A later change of teacher or timetable never moves or removes it.
 
 ## UX
@@ -59,6 +84,9 @@ lessons still have no journal without collecting books.
 - UX-002: To fill a week, pick a subject, then press its hours. An hour where the teacher is busy says in which class.
 - UX-003: A teacher lands on their own week, a principal on who still has journals to write.
 - UX-004: The form asks not to name a pupil in a note.
+- UX-005: Groups are set per class on one screen; pupils without a group are named there first.
+- UX-006: In the timetable a divided hour shows every group with its teacher.
+- UX-007: The load screen opens on today, one row per teacher with lessons and minutes, and opens to the classes behind it.
 
 ## Contract
 
@@ -70,14 +98,26 @@ lessons still have no journal without collecting books.
 | `listJournal`        | GET /academic/journal                                | `academic.journal.read`     | —            | 200 JournalWeek    | `not-found`, `validation-failed`                           | FR-005, FR-007 |
 | `saveJournal`        | PUT /academic/journal/{teachingId}/{day}/{firstHour} | `academic.journal.update`   | version      | 200 JournalEntry   | `journal-closed`, `not-found`, `validation-failed`         | FR-006         |
 
+| `getTeachingLoad` | GET /academic/timetables/{schoolYearId}/load | `academic.load.read` | — | 200 TeachingLoad | `not-found` | FR-014 |
+| `getPupilGroups` | GET /academic/classes/{classGroupId}/groups | `academic.pupil_group.read` | — | 200 PupilGroups | `not-found` | FR-009, FR-010 |
+| `savePupilGroups` | PUT /academic/classes/{classGroupId}/groups | `academic.pupil_group.update` | version | 200 PupilGroups | `pupil-group-invalid`, `teaching-invalid`, `teacher-clash` | FR-009, FR-013 |
+| `getChildTimetable` | GET /academic/family/timetable | `academic.child_week.read` | child | 200 ChildTimetable | `child-not-found`, `timetable-off` | FR-016 |
+
+`saveClassTimetable` also answers `lesson-group-mixed`. A lesson may carry `groupId`, the timetable lists the groups
+without their pupils, and `listJournal` and `saveJournal` carry the group (`?groupId=` when writing). Every added field is
+optional, so a lesson of the whole class is written as before.
+
 `saveClassTeaching` (0033) also answers `teacher-clash`. Every operation needs the flags `grading.report_cards` and
 `academic.timetable`, both off for every real unit until their specs are approved, and answers `timetable-off` without the
 second. `attendance.SchoolDays` tells academic which days are open.
 
 ## Data
 
-`academic.school_week` and `lesson_hour` (per school year), `timetable` and `lesson` (per class), `journal_entry`. Row-level
-security is forced on all five. The application role can delete lessons and hours, never a journal. Writes that place
+`academic.school_week` and `lesson_hour` (per school year), `timetable` and `lesson` (per class), `journal_entry`.
+`class_grouping` (a version per class), `pupil_group` and `group_member`, and `load_snapshot` (the teaching load of a year
+from each day it changed). `lesson` and `journal_entry` gain an empty-able `group_id`; rows written before stay lessons of
+the whole class. The family role reads the lessons of the child's class and own groups, nothing else. Row-level
+security is forced on all of them. The application role can delete lessons and hours, never a journal. Writes that place
 teachers in one school year wait for each other, so two people saving at once cannot create a clash.
 
 ## Threat model
@@ -89,6 +129,8 @@ teachers in one school year wait for each other, so two people saving at once ca
 | A pupil is described in a note                  | The form asks not to; notes never reach logs or the audit trail     |
 | Two people save clashing timetables together    | One lock per school year, clash check in the same transaction       |
 | Another unit reads the timetable                | Forced row-level security                                           |
+| A group list tells who follows which religion   | Names need `academic.pupil_group.read`; audit keeps counts only     |
+| A family reads another group or child           | The family role's policies limit lessons to the child's own groups  |
 
 ## Acceptance Criteria
 
@@ -101,11 +143,33 @@ teachers in one school year wait for each other, so two people saving at once ca
   is still read by its author.
 - AC-006 (UX-001 to UX-003): from bells to a journal read by the principal, at 360 px and 1280 px on the real API.
 
+- AC-007 (FR-009, FR-010, BR-002): a pupil is refused in two groups of a division, a pupil in none is listed, a teacher
+  is refused the group list, and the audit trail holds no pupil.
+- AC-008 (FR-011): two groups share an hour; a whole-class lesson beside them, and the same teacher for both or in another
+  class at that hour, are refused.
+- AC-009 (FR-012, FR-013, BR-001): each group's teacher writes their own journal of the same hour, a colleague's group is
+  refused, and journals of a removed group stay.
+- AC-010 (FR-014): the lessons and minutes per teacher equal the timetable of the chosen day, an earlier day keeps its
+  numbers after a change, and a teacher is refused.
+- AC-011 (FR-016): two children of one class in different groups each see only their own group's lesson, and another
+  family's child is not found.
+- AC-012 (FR-015, UX-005 to UX-007): groups, load and the child's week work on the real API at 360 and 1280 px, with one
+  refusal each.
+- AC-013 (every new table): another unit sees no row of `class_grouping`, `pupil_group`, `group_member` or
+  `load_snapshot`.
+
 ## Open Questions
 
 - For Fariz: may a teacher write a journal up to 14 days later? Chosen as a start; schools may want it shorter.
 - For Fariz: should the curriculum deputy, who has no role of their own yet, read all journals?
+- For Fariz: who sees the teaching load? Built: principal and operator. A teacher does not see it, also not their own.
+- For Fariz: who sees which pupil is in which group? Built: principal and operator only; a group's teacher sees no list.
+- For Fariz: may a group's teacher score or plan the subject? Built: no, the subject's teacher of the class does.
+- For Fariz: should a timetable changed later the same day replace that day's load? Built: yes, the last save of a day counts.
+- For Fariz: should families see the teacher's name in the child's week? Built: no.
+- For Fariz: may a division leave pupils out, as for an optional elective? Built: yes; they are listed, not refused.
 
 ## Changes
 
 - 24 December 2026: first version.
+- 30 December 2026: teaching load and pupil groups moved out of Non-Goals, with the child's week (#982).

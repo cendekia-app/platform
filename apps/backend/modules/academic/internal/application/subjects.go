@@ -30,6 +30,8 @@ type School interface {
 	Today() value.Date
 	// Reader tells whose journals the caller may read: everybody's, or those of one member of staff.
 	Reader(ctx context.Context) (all bool, staff value.ID, err error)
+	// Pupils lists the pupils of a class today, by name.
+	Pupils(ctx context.Context, class value.ID) ([]Pupil, error)
 	// SchoolDays lists the open days of a period. Known is false when the unit has not confirmed its calendar.
 	SchoolDays(ctx context.Context, first, last value.Date) (days []value.Date, known bool, err error)
 }
@@ -55,6 +57,7 @@ type Session interface {
 	SavePlan(ctx context.Context, class Class, posts []d.Post) error
 	Record(ctx context.Context, c Change) error
 	TimetableSession
+	GroupSession
 }
 
 type Filter struct{ ID, Year, Class, Staff value.ID }
@@ -236,6 +239,9 @@ func (s *Service) SaveTeaching(ctx context.Context, year, class value.ID, versio
 			return err
 		}
 		if err := noClash(ctx, tx, year); err != nil {
+			return err
+		}
+		if err := tx.KeepLoad(ctx, year, s.School.Today()); err != nil {
 			return err
 		}
 		out.Version = version + 1

@@ -8,10 +8,46 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
+
+func TestGatewayNoticeCommitFailure(t *testing.T) {
+	t.Parallel()
+	f, n, bill := onlineFixture(t)
+	// Fail the first commit after all postings have been attempted. Sequence
+	// increments survive rollback so the identical delivery can succeed next.
+	if _, err := f.owner.Exec(f.ctx, `CREATE SEQUENCE finance.delivery_attempt;
+ GRANT USAGE ON SEQUENCE finance.delivery_attempt TO cendekia_app;
+ CREATE FUNCTION finance.reject_first_notice() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN
+   IF nextval('finance.delivery_attempt')=1 THEN
+     RAISE EXCEPTION 'notice unavailable' USING ERRCODE='P0001';
+   END IF;
+   RETURN NEW;
+ END $$;
+ CREATE CONSTRAINT TRIGGER reject_first_notice AFTER INSERT ON finance.gateway_notice
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance.reject_first_notice()`); err != nil {
+		t.Fatal(err)
+	}
+	before := f.gatewayBooks(t)
+	var failure *pgconn.PgError
+	if err := f.repo.Capture(t.Context(), n, true); !errors.As(err, &failure) || failure.Message != "notice unavailable" {
+		t.Fatal("expected notice commit failure", err)
+	}
+	if f.gatewayBooks(t) != before || f.invoice(t, bill).Balance != n.Quoted {
+		t.Fatal("failed notice left a posting or changed the bill")
+	}
+	if err := f.repo.Capture(t.Context(), n, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.gatewayBooks(t); got.Notices != 1 || got.Captures != 1 || got.Receipts != 1 || f.invoice(t, bill).Balance != 0 {
+		t.Fatal("retry did not record the payment", got)
+	}
+}
 
 func TestOnlineBills(t *testing.T) {
 	f := statementFixture(t)

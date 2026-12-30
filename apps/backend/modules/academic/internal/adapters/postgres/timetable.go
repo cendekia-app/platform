@@ -64,14 +64,16 @@ func (s session) SaveWeek(ctx context.Context, year value.ID, w d.Week) error {
 }
 
 func (s session) Lessons(ctx context.Context, year value.ID) ([]d.Lesson, error) {
-	rows, err := s.tx.Query(ctx, `SELECT class_group_id,weekday,number,teaching_id FROM academic.lesson
- WHERE unit_id=`+readable+` AND school_year_id=$1 ORDER BY class_group_id,weekday,number`, year)
+	rows, err := s.tx.Query(ctx, `SELECT l.class_group_id,l.weekday,l.number,l.teaching_id,`+noGroup("l.group_id")+`,coalesce(g.staff_id,t.staff_id)
+ FROM academic.lesson l JOIN academic.teaching t ON (t.unit_id,t.id)=(l.unit_id,l.teaching_id)
+ LEFT JOIN academic.pupil_group g ON (g.unit_id,g.id)=(l.unit_id,l.group_id)
+ WHERE l.unit_id=`+readable+` AND l.school_year_id=$1 ORDER BY l.class_group_id,l.weekday,l.number,g.name,l.group_id`, year)
 	if err != nil {
 		return nil, failed("list lessons", err)
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (d.Lesson, error) {
 		var l d.Lesson
-		err := row.Scan(&l.Class, &l.Weekday, &l.Number, &l.Teaching)
+		err := row.Scan(&l.Class, &l.Weekday, &l.Number, &l.Teaching, &l.Group, &l.Staff)
 		return l, failed("scan lesson", err)
 	})
 	return out, failed("list lessons", err)
@@ -97,17 +99,18 @@ func (s session) SaveLessons(ctx context.Context, class a.Class, today value.Dat
 	if err := s.exec(ctx, "clear lessons", `DELETE FROM academic.lesson WHERE unit_id=tenancy.current_unit() AND class_group_id=$1`, class.ID); err != nil {
 		return err
 	}
-	weekdays, numbers, teaching := make([]int32, len(lessons)), make([]int32, len(lessons)), make([]value.ID, len(lessons))
+	weekdays, numbers, teaching, groups := make([]int32, len(lessons)), make([]int32, len(lessons)), make([]value.ID, len(lessons)), make([]*value.ID, len(lessons))
 	for i, l := range lessons {
-		weekdays[i], numbers[i], teaching[i] = l.Weekday, l.Number, l.Teaching
+		weekdays[i], numbers[i], teaching[i], groups[i] = l.Weekday, l.Number, l.Teaching, optional(l.Group)
 	}
-	return s.exec(ctx, "save lessons", `INSERT INTO academic.lesson(class_group_id,school_year_id,weekday,number,teaching_id)
- SELECT $1,$2,w,n,t FROM unnest($3::int[],$4::int[],$5::uuid[]) AS x(w,n,t)`, class.ID, class.SchoolYear, weekdays, numbers, teaching)
+	return s.exec(ctx, "save lessons", `INSERT INTO academic.lesson(class_group_id,school_year_id,weekday,number,teaching_id,group_id)
+ SELECT $1,$2,w,n,t,g FROM unnest($3::int[],$4::int[],$5::uuid[],$6::uuid[]) AS x(w,n,t,g)`, class.ID, class.SchoolYear, weekdays, numbers, teaching, groups)
 }
 
 func (s session) Clashes(ctx context.Context, year value.ID) ([]d.Clash, error) {
-	rows, err := s.tx.Query(ctx, `SELECT t.staff_id,l.weekday,l.number,array_agg(l.class_group_id ORDER BY l.class_group_id)
+	rows, err := s.tx.Query(ctx, `SELECT coalesce(g.staff_id,t.staff_id),l.weekday,l.number,array_agg(l.class_group_id ORDER BY l.class_group_id)
  FROM academic.lesson l JOIN academic.teaching t ON (t.unit_id,t.id)=(l.unit_id,l.teaching_id)
+ LEFT JOIN academic.pupil_group g ON (g.unit_id,g.id)=(l.unit_id,l.group_id)
  WHERE l.unit_id=tenancy.current_unit() AND l.school_year_id=$1 GROUP BY 1,2,3 HAVING count(*)>1 ORDER BY 2,3 LIMIT 20`, year)
 	if err != nil {
 		return nil, failed("find clashes", err)
@@ -132,11 +135,16 @@ func (s session) Taught(ctx context.Context, year value.ID) (map[value.ID]d.Teac
 	return out, failed("read teaching", err)
 }
 
-const entryColumns = `e.id,e.teaching_id,e.staff_id,e.taught_on,e.first_hour,e.last_hour,e.outcome,e.topic,e.note,e.version`
+// noGroup reads an absent group as the zero ID, which means the whole class.
+func noGroup(column string) string {
+	return "coalesce(" + column + ",'00000000-0000-0000-0000-000000000000')"
+}
+
+var entryColumns = `e.id,e.teaching_id,e.staff_id,e.taught_on,e.first_hour,e.last_hour,e.outcome,e.topic,e.note,e.version,` + noGroup("e.group_id")
 
 func scanEntry(row pgx.CollectableRow) (d.Entry, error) {
 	var e d.Entry
-	err := row.Scan(&e.ID, &e.Teaching, &e.Staff, &e.On, &e.First, &e.Last, &e.Outcome, &e.Topic, &e.Note, &e.Version)
+	err := row.Scan(&e.ID, &e.Teaching, &e.Staff, &e.On, &e.First, &e.Last, &e.Outcome, &e.Topic, &e.Note, &e.Version, &e.Group)
 	return e, failed("scan journal", err)
 }
 
@@ -165,12 +173,12 @@ func (s session) LessonsTaught(ctx context.Context, first, last value.Date) (map
 	return out, failed("add up lessons", err)
 }
 
-func (s session) Entry(ctx context.Context, teaching value.ID, on value.Date, first int32) (*d.Entry, error) {
+func (s session) Entry(ctx context.Context, teaching, group value.ID, on value.Date, first int32) (*d.Entry, error) {
 	// Two first writes of one lesson follow each other.
 	if err := s.exec(ctx, "hold journal", `SELECT pg_advisory_xact_lock(hashtextextended('academic.journal'||$1::text||$2::text||$3::int::text,0))`, teaching.String(), on.String(), first); err != nil {
 		return nil, err
 	}
-	rows, err := s.tx.Query(ctx, `SELECT `+entryColumns+` FROM academic.journal_entry e WHERE unit_id=tenancy.current_unit() AND teaching_id=$1 AND taught_on=$2 AND first_hour=$3 FOR UPDATE`, teaching, on, first)
+	rows, err := s.tx.Query(ctx, `SELECT `+entryColumns+` FROM academic.journal_entry e WHERE unit_id=tenancy.current_unit() AND teaching_id=$1 AND taught_on=$2 AND first_hour=$3 AND group_id IS NOT DISTINCT FROM $4::uuid FOR UPDATE`, teaching, on, first, optional(group))
 	if err != nil {
 		return nil, failed("read journal", err)
 	}
@@ -182,7 +190,7 @@ func (s session) Entry(ctx context.Context, teaching value.ID, on value.Date, fi
 }
 
 func (s session) SaveEntry(ctx context.Context, e d.Entry) error {
-	return s.exec(ctx, "save journal", `INSERT INTO academic.journal_entry(id,teaching_id,staff_id,taught_on,first_hour,last_hour,outcome,topic,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
- ON CONFLICT (unit_id,teaching_id,taught_on,first_hour) DO UPDATE SET last_hour=excluded.last_hour,outcome=excluded.outcome,topic=excluded.topic,note=excluded.note,
- version=academic.journal_entry.version+1,updated_at=now()`, e.ID, e.Teaching, e.Staff, e.On, e.First, e.Last, e.Outcome, e.Topic, e.Note)
+	return s.exec(ctx, "save journal", `INSERT INTO academic.journal_entry(id,teaching_id,staff_id,taught_on,first_hour,last_hour,outcome,topic,note,group_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+ ON CONFLICT (unit_id,teaching_id,group_id,taught_on,first_hour) DO UPDATE SET last_hour=excluded.last_hour,outcome=excluded.outcome,topic=excluded.topic,note=excluded.note,
+ version=academic.journal_entry.version+1,updated_at=now()`, e.ID, e.Teaching, e.Staff, e.On, e.First, e.Last, e.Outcome, e.Topic, e.Note, optional(e.Group))
 }

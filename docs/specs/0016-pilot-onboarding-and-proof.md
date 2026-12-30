@@ -327,13 +327,13 @@ components:
           required:
             [weeks, incidents, supportContacts, medianFirstResponseWorkingMinutes, completeness]
           properties:
-            weeks: { type: array, maxItems: 18, items: { $ref: "#/components/schemas/UnitWeek" } }
+            weeks: { type: array, maxItems: 600, items: { $ref: "#/components/schemas/UnitWeek" } }
             incidents: { $ref: "#/components/schemas/MonthIncidents" }
             supportContacts: { type: integer, format: int32, minimum: 0 }
             medianFirstResponseWorkingMinutes: { type: integer, format: int32, minimum: 0 }
             completeness:
               type: array
-              maxItems: 3
+              maxItems: 100
               items:
                 type: object
                 required: [unitId, studentCompleteness, classGroupCompleteness]

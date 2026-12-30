@@ -69,6 +69,16 @@ describe("the lessons of a week with their plans", () => {
     expect(meetingsOf(week(items, [monday]), [], lessons)).toEqual([]);
   });
 
+  it("shares a plan between groups and ignores a former group's journal at the same hour", () => {
+    const hour = taught("t4a", monday, 1);
+    const first = { ...hour, groupId: "morning", staffId: "dedi", staffName: "dedi" };
+    const second = { ...hour, groupId: "afternoon" };
+    const removed = { ...hour, groupId: "former", planned: false };
+    const meetings = meetingsOf(week([first, second, removed]), [plan("t4a", monday)], lessons);
+    expect(meetings).toHaveLength(1);
+    expect(meetings[0]).toMatchObject({ staffId: "tari", hours: [1, 2], plan: { planId: "p1" } });
+  });
+
   it("keeps a plan in sight when its lesson left the timetable", () => {
     const [left] = meetingsOf(week([]), [plan("t4a", monday)], lessons);
     expect(left).toMatchObject({ className: "4A", subjectId: "maths", staffId: "tari" });

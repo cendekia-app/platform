@@ -171,5 +171,6 @@
   "console_question_last": "الرسالة الأخيرة",
   "console_question_last_hint": "من 5 إلى 500 حرف. يقرأ السائل هذه الرسالة ثم يُغلق السؤال.",
   "console_question_newest": "أحدث رسالة من المدرسة",
-  "console_question_newer": "كتب السائل للتو. اقرأ أحدث رسالة ثم أغلق السؤال إن تمت الإجابة."
+  "console_question_newer": "كتب السائل للتو. اقرأ أحدث رسالة ثم أغلق السؤال إن تمت الإجابة.",
+  "audit_action_academic_groups": "تغيير مجموعات الطلاب"
 }

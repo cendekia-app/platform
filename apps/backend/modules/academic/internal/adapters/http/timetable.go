@@ -45,22 +45,23 @@ type LessonHoursForm struct {
 }
 
 type LessonPost struct {
-	Weekday    int32    `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
-	Hour       int32    `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
-	TeachingID value.ID `json:"teachingId" format:"uuid" maxLength:"36"`
+	Weekday    int32     `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
+	Hour       int32     `json:"hour" minimum:"1" maximum:"16" doc:"Number of the lesson that day."`
+	TeachingID value.ID  `json:"teachingId" format:"uuid" maxLength:"36"`
+	GroupID    *value.ID `json:"groupId,omitempty" format:"uuid" maxLength:"36" doc:"Pupil group the lesson is for. Absent for the whole class."`
 }
 
 type ClassTimetable struct {
 	ClassGroupID   value.ID     `json:"classGroupId" format:"uuid" maxLength:"36"`
 	ClassGroupName string       `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
 	GradeLevelName string       `json:"gradeLevelName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
-	Lessons        []LessonPost `json:"lessons" maxItems:"112"`
+	Lessons        []LessonPost `json:"lessons" maxItems:"500"`
 	Version        int32        `json:"version" minimum:"0" maximum:"2147483647"`
 }
 
 type TimetableForm struct {
 	SchoolYearID value.ID     `json:"schoolYearId" format:"uuid" maxLength:"36"`
-	Lessons      []LessonPost `json:"lessons" maxItems:"112" doc:"Every lesson of the class's week."`
+	Lessons      []LessonPost `json:"lessons" maxItems:"500" doc:"Every lesson of the class's week."`
 }
 
 type TaughtSubject struct {
@@ -68,10 +69,23 @@ type TaughtSubject struct {
 	ClassGroupID value.ID `json:"classGroupId" format:"uuid" maxLength:"36"`
 }
 
+// LessonGroup is a pupil group as a timetable names it, without its pupils.
+type LessonGroup struct {
+	ID           value.ID `json:"id" format:"uuid" maxLength:"36"`
+	ClassGroupID value.ID `json:"classGroupId" format:"uuid" maxLength:"36"`
+	DivisionID   value.ID `json:"divisionId" format:"uuid" maxLength:"36" doc:"Groups of one division can share an hour."`
+	Division     string   `json:"division" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
+	Name         string   `json:"name" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
+	TeachingID   value.ID `json:"teachingId" format:"uuid" maxLength:"36"`
+	StaffID      value.ID `json:"staffId" format:"uuid" maxLength:"36"`
+	StaffName    *string  `json:"staffName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the staff record is gone."`
+}
+
 type Timetable struct {
 	Hours    LessonHours      `json:"hours"`
 	Classes  []ClassTimetable `json:"classes" maxItems:"500"`
 	Teaching []TaughtSubject  `json:"teaching" maxItems:"5000" doc:"The subjects and teachers that the lessons name."`
+	Groups   []LessonGroup    `json:"groups" maxItems:"5000" doc:"The pupil groups of the year's classes."`
 	StaffID  *value.ID        `json:"staffId,omitempty" format:"uuid" maxLength:"36" doc:"The caller's own staff record."`
 }
 
@@ -104,9 +118,12 @@ func (h Handler) timetables(c app.Contracts) {
 	}, h.saveHours)
 	app.Handle[saveTimetableInput, result[ClassTimetable]](c, "unit", "academic.timetable.update", huma.Operation{
 		OperationID: "saveClassTimetable", Method: "PUT", Path: "/classes/{classGroupId}/timetable", Summary: "Save the timetable of a class", RequestBody: body("Every lesson of the week."),
-		Description: "Refuses a teacher who would be in two classes at once." + planned + ", teacher-clash, lesson-hour-missing, teaching-invalid, version-conflict.", Errors: []int{409, 412, 428},
+		Description: "Refuses a teacher who would be in two classes at once." + planned + ", teacher-clash, lesson-hour-missing, lesson-group-mixed, teaching-invalid, version-conflict.", Errors: []int{409, 412, 428},
 	}, h.saveTimetable)
 	h.journals(c)
+	h.groups(c)
+	h.loads(c)
+	h.families(c)
 }
 
 var weekdays = [...]string{"", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"}
@@ -149,9 +166,24 @@ func hoursBody(w domain.Week, version int32) LessonHours {
 func classBody(c application.ClassLessons) ClassTimetable {
 	out := ClassTimetable{ClassGroupID: c.Class.ID, ClassGroupName: c.Class.Name, GradeLevelName: c.Class.Grade, Version: c.Version, Lessons: make([]LessonPost, len(c.Lessons))}
 	for i, l := range c.Lessons {
-		out.Lessons[i] = LessonPost{Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching}
+		out.Lessons[i] = LessonPost{Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching, GroupID: optional(l.Group)}
 	}
 	return out
+}
+
+// optional is absent for the zero ID, which means the whole class.
+func optional(id value.ID) *value.ID {
+	if id == (value.ID{}) {
+		return nil
+	}
+	return &id
+}
+
+func named(names map[value.ID]string, id value.ID) *string {
+	if name, ok := names[id]; ok {
+		return &name
+	}
+	return nil
 }
 
 // named lists teaching rows with their teachers' names.
@@ -190,7 +222,7 @@ func (h Handler) getTimetable(ctx context.Context, in *yearInput) (*result[Timet
 	if err != nil {
 		return nil, problem(err)
 	}
-	out := Timetable{Hours: hoursBody(t.Week, t.Version), Classes: make([]ClassTimetable, len(t.Classes))}
+	out := Timetable{Hours: hoursBody(t.Week, t.Version), Classes: make([]ClassTimetable, len(t.Classes)), Groups: []LessonGroup{}}
 	for i, c := range t.Classes {
 		out.Classes[i] = classBody(c)
 	}
@@ -199,6 +231,18 @@ func (h Handler) getTimetable(ctx context.Context, in *yearInput) (*result[Timet
 	}
 	if out.Teaching, err = h.named(ctx, t.Teaching); err != nil {
 		return nil, err
+	}
+	staffs := make([]value.ID, len(t.Groups))
+	for i, g := range t.Groups {
+		staffs[i] = g.Staff
+	}
+	names, err := h.service.School.StaffNames(ctx, staffs)
+	if err != nil {
+		return nil, problem(err)
+	}
+	for _, g := range t.Groups {
+		out.Groups = append(out.Groups, LessonGroup{ID: g.ID, ClassGroupID: g.Class, DivisionID: g.Division, Division: g.DivisionName, Name: g.Name,
+			TeachingID: g.Teaching, StaffID: g.Staff, StaffName: named(names, g.Staff)})
 	}
 	return private(out), nil
 }
@@ -231,6 +275,9 @@ func (h Handler) saveTimetable(ctx context.Context, in *saveTimetableInput) (*re
 	lessons := make([]domain.Lesson, len(in.Body.Lessons))
 	for i, l := range in.Body.Lessons {
 		lessons[i] = domain.Lesson{Slot: domain.Slot{Weekday: l.Weekday, Number: l.Hour}, Class: in.ID, Teaching: l.TeachingID}
+		if l.GroupID != nil {
+			lessons[i].Group = *l.GroupID
+		}
 	}
 	out, err := h.service.SaveLessons(ctx, in.Body.SchoolYearID, in.ID, version(in.Match), lessons)
 	if err != nil {

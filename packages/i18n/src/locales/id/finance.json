@@ -99,6 +99,7 @@
   "fee_online_va": "Virtual account",
   "fee_online_qr": "QRIS",
   "fee_online_instruction": "Lihat petunjuk",
+  "fee_online_preparing": "Menyiapkan cara bayar",
   "fee_online_pending": "Menunggu pembayaran",
   "fee_online_expired": "Waktu pembayaran habis",
   "fee_online_changed": "Petunjuk tidak berlaku lagi",
