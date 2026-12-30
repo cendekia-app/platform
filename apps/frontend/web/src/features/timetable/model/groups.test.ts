@@ -83,7 +83,7 @@ const read: PupilGroups = {
 
 describe("saving divisions", () => {
   it("writes, adds and removes one and keeps the rest", () => {
-    const kept = draftOf(read.divisions[0]);
+    const kept = draftOf(read.divisions[0]!);
     expect(
       divisionsWith(read, "faith", { ...kept, of: { p1: "kristen" } })[0]?.groups[1],
     ).toMatchObject({
