@@ -12,6 +12,7 @@ import {
   shown,
   statusOf,
   toChanges,
+  withoutLevels,
 } from "./work";
 
 const pupil = (nis: string, saved: Partial<AssignmentPupil> = {}): AssignmentPupil => ({
@@ -119,6 +120,15 @@ const criteria = [
   { name: "A", levels: [level(20), level(50)] },
   { name: "B", levels: [level(20), level(50)] },
 ];
+
+it("levels picked on another rubric go, and the rest of the record stays", () => {
+  const drafts = setNote(setLevels({}, ani, criteria, [1, 0]), ani, "Rapi");
+  expect(withoutLevels(drafts, [ani])).toEqual({
+    s1: { state: "handed_in", score: "", note: "Rapi" },
+  });
+  const typed = setNote({}, ani, "Rapi");
+  expect(withoutLevels(typed, [ani])).toEqual(typed);
+});
 
 it("rubric levels give the score, and other levels with the same sum are still a change", () => {
   const judged = { studentId: "s1", state: "handed_in", score: 70, levels: [0, 1] } as never;

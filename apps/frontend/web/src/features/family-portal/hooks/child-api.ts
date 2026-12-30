@@ -68,6 +68,7 @@ import {
 } from "@cendekia/api-client/vocational";
 import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
+import { allPages } from "~/api/all-pages";
 import { ok } from "~/api/desk-requests";
 
 import { joinPages, orAbsent } from "../model/part";
@@ -376,9 +377,15 @@ export const childRubricsQuery = (child: string) =>
     queryKey: key(child, "rubrics"),
     queryFn: () =>
       orAbsent(async () => {
-        const result = await listChildRubricResults(about(child));
-        if (result.status !== 200) throw new Error("listChildRubricResults");
-        return result.data;
+        const items = await allPages(async (cursor) => {
+          const result = await listChildRubricResults(
+            { limit: 200, ...(cursor && { cursor }) },
+            about(child),
+          );
+          if (result.status !== 200) throw new Error("listChildRubricResults");
+          return result.data;
+        });
+        return { items };
       }),
   });
 

@@ -51,7 +51,7 @@ export function RubricForm({
       onSaved={onSaved}
       onClose={onClose}
     >
-      {(_, changed) => {
+      {(errors, changed) => {
         const set = (next: CriterionDraft[]) => {
           changed();
           setCriteria(next);
@@ -59,8 +59,9 @@ export function RubricForm({
         const most = rubricMost(fromDraft(criteria));
         return (
           <>
-            <Field label={m.rub_title()}>
+            <Field label={m.rub_title()} error={errors.title}>
               <Input
+                name="title"
                 required
                 maxLength={80}
                 value={title}
@@ -73,6 +74,7 @@ export function RubricForm({
                   key={criterion.key}
                   n={at + 1}
                   criterion={criterion}
+                  errors={errors}
                   onChange={(next) => set(criteria.with(at, next))}
                   onRemove={criteria.length > 1 ? () => set(criteria.toSpliced(at, 1)) : undefined}
                 />
@@ -98,11 +100,13 @@ export function RubricForm({
 function CriterionFields({
   n,
   criterion,
+  errors,
   onChange,
   onRemove,
 }: {
   n: number;
   criterion: CriterionDraft;
+  errors: Readonly<Record<string, string>>;
   onChange: (next: CriterionDraft) => void;
   onRemove?: () => void;
 }) {
@@ -110,8 +114,13 @@ function CriterionFields({
   return (
     <li className="flex flex-col gap-3 border-b pb-5">
       <div className="flex items-end gap-2">
-        <Field label={m.rub_criterion({ n })} className="min-w-0 flex-1">
+        <Field
+          label={m.rub_criterion({ n })}
+          error={errors[criterion.key]}
+          className="min-w-0 flex-1"
+        >
           <Input
+            name={criterion.key}
             required
             maxLength={80}
             placeholder={m.rub_criterion_example()}
@@ -134,16 +143,19 @@ function CriterionFields({
             aria-label={m.rub_level_of({ n: at + 1, criterion: n })}
             className="grid grid-cols-[1fr_5rem_auto] items-end gap-2"
           >
-            <Field label={m.rub_level({ n: at + 1 })}>
+            <Field label={m.rub_level({ n: at + 1 })} error={errors[level.key]}>
               <Input
+                name={level.key}
                 required
                 maxLength={40}
                 value={level.name}
                 onChange={(event) => set({ name: event.target.value })}
               />
             </Field>
-            <Field label={m.rub_points()}>
+            <Field label={m.rub_points()} error={errors[`${level.key}-points`]}>
               <Input
+                name={`${level.key}-points`}
+                title={m.rub_points_range()}
                 required
                 inputMode="numeric"
                 maxLength={3}

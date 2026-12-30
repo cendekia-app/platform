@@ -37,18 +37,23 @@ func (f *Family) Cards(ctx context.Context) ([]d.Card, error) {
 	return out, f.School.Seen(ctx, "listChildReportCards", []value.ID{child})
 }
 
-// Rubrics lists the levels of the child's grade book columns, published with the report cards.
-func (f *Family) Rubrics(ctx context.Context) ([]d.ChildResult, error) {
+// Rubrics lists a page of the levels of the child's grade book columns, published with the report cards, and whether
+// more follow.
+func (f *Family) Rubrics(ctx context.Context, before value.ID, limit int) ([]d.ChildResult, bool, error) {
 	child, err := f.School.Open(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var out []d.ChildResult
 	if err := f.Store.Within(ctx, false, func(tx Session) (err error) {
-		out, err = tx.Uses().Child(ctx, d.OnAssessment, nil)
+		out, err = tx.Uses().ChildPage(ctx, d.OnAssessment, before, limit+1)
 		return err
 	}); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return out, f.School.Seen(ctx, "listChildRubricResults", []value.ID{child})
+	more := len(out) > limit
+	if more {
+		out = out[:limit]
+	}
+	return out, more, f.School.Seen(ctx, "listChildRubricResults", []value.ID{child})
 }

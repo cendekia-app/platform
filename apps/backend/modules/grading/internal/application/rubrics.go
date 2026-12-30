@@ -56,11 +56,12 @@ func (s *Service) AddRubric(ctx context.Context, key string, r d.Rubric) (d.Rubr
 	r.ID, r.Author, r.Retired, r.Version = value.NewID(), me.Staff, false, 1
 	replay := false
 	err = s.Store.Within(ctx, true, func(tx Session) error {
-		held, added, err := tx.AddRubric(ctx, r, key)
+		first, added, err := tx.AddRubric(ctx, r, key)
 		if err != nil {
 			return err
 		}
-		r, replay = held, !added
+		// The first answer again, also when the rubric changed since.
+		r.ID, replay = first, !added
 		if replay {
 			return nil
 		}
@@ -169,18 +170,24 @@ func (s *Service) SetAssessmentRubric(ctx context.Context, teaching, semester va
 		if found.Source != nil {
 			return Change{}, d.ErrRubricSourced
 		}
-		scored := false
-		for _, r := range sheet.Rows {
-			scored = scored || r.Marks[assessment].Score != nil
+		// Every stored score counts, also of a pupil who left the class.
+		given, err := tx.Results(ctx, sheet.Book.ID)
+		if err != nil {
+			return Change{}, err
 		}
-		if err := tx.Uses().Put(ctx, d.Work{Kind: d.OnAssessment, ID: assessment}, rubric, d.MostPoints, "", scored); err != nil {
+		scored := false
+		for _, marks := range given.Marks {
+			scored = scored || marks[assessment].Score != nil
+		}
+		if err := tx.Uses().Put(ctx, d.Work{Kind: d.OnAssessment, ID: assessment}, rubric, d.MostPoints, scored); err != nil {
 			return Change{}, err
 		}
 		return Change{Action: "grading.gradebook.rubric", Fields: map[string]any{"attached": rubric != (value.ID{})}}, tx.SaveBook(ctx, &sheet.Book, d.Person{})
 	})
 }
 
-// publishRubrics freezes what families read about the rubric columns of a class that gets its report cards.
+// publishRubrics freezes what families read about the rubric columns of a class that gets its report cards. A pupil who
+// left the class before gets no card here, so nothing of theirs is published.
 func publishRubrics(ctx context.Context, tx Session, sheet ReportSheet) error {
 	heads := map[value.ID]d.Heading{}
 	var works []value.ID
@@ -197,8 +204,12 @@ func publishRubrics(ctx context.Context, tx Session, sheet ReportSheet) error {
 	if err != nil {
 		return err
 	}
+	pupils := make([]value.ID, len(sheet.Pupils))
+	for i, p := range sheet.Pupils {
+		pupils[i] = p.Pupil.ID
+	}
 	for _, u := range uses {
-		if err := tx.Uses().Publish(ctx, d.OnAssessment, u.ID, heads[u.ID]); err != nil {
+		if err := tx.Uses().Publish(ctx, d.OnAssessment, u.ID, d.Publication{Heading: heads[u.ID], Pupils: pupils}); err != nil {
 			return err
 		}
 	}

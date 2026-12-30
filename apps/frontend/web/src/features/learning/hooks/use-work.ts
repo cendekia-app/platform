@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import type { Unsaved } from "~/components/forms/save-bar";
+import { useWhenChanged } from "~/hooks/use-when-changed";
 
 import {
   allHandedIn,
@@ -16,6 +17,7 @@ import {
   setScore,
   setState,
   toChanges,
+  withoutLevels,
   type Drafts,
   type State,
 } from "../model/work";
@@ -25,6 +27,9 @@ import { keys, learningApi } from "./learning-api";
 export function useWork(unit: string, assignment: Assignment) {
   const client = useQueryClient();
   const [drafts, setDrafts] = useState<Drafts>({});
+  useWhenChanged(JSON.stringify(assignment.rubric), () =>
+    setDrafts((now) => withoutLevels(now, assignment.items)),
+  );
   const key = keys.assignment(unit, assignment.id);
   const reload = () => void client.invalidateQueries({ queryKey: key });
   const replace = (next: Assignment) => {

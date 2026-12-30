@@ -385,8 +385,12 @@ components:
           description: Newest column first.
           items:
             $ref: "#/components/schemas/ChildRubricResult"
-          maxItems: 500
+          maxItems: 200
           type: array
+        nextCursor:
+          maxLength: 36
+          pattern: ^[0-9a-f-]*$
+          type: string
       required:
         - items
       type: object
@@ -2576,9 +2580,29 @@ paths:
       x-scope: child
   /family/rubric-results:
     get:
-      description: "Grade book columns scored with a rubric, as published with the report cards. The read is audited. Problems: child-not-found Problems: grading-off, grading-no-staff-record, grading-unavailable."
+      description: "Grade book columns scored with a rubric, as published with the report cards, newest first. The read is audited. Problems: child-not-found Problems: grading-off, grading-no-staff-record, grading-unavailable."
       operationId: listChildRubricResults
       parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int64
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Token from the previous page.
+            format: uuid
+            maxLength: 36
+            type: string
         - description: The child the request is about, from listMyChildren.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
           in: header
@@ -2659,7 +2683,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Read the rubric levels of one's own child
+      summary: Baca hasil rubrik anak sendiri
       tags:
         - grading
       x-permission: grading.report_card.read
@@ -3039,7 +3063,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Score a column with a rubric
+      summary: Nilai kolom dengan rubrik
       tags:
         - grading
       x-permission: grading.gradebook.update
@@ -3831,7 +3855,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List rubrics
+      summary: Daftar rubrik
       tags:
         - grading
       x-permission: grading.gradebook.read
@@ -3949,13 +3973,13 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Write or copy a rubric
+      summary: Tulis atau salin rubrik
       tags:
         - grading
       x-permission: grading.gradebook.update
       x-scope: unit
   /rubrics/{rubricId}:
-    put:
+    patch:
       description: "Only the caller's own. Work that already carries it keeps its copy. Problems: grading-off, grading-no-staff-record, grading-unavailable, version-conflict."
       operationId: updateRubric
       parameters:
@@ -4082,7 +4106,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Change or retire a rubric
+      summary: Ubah atau pensiunkan rubrik
       tags:
         - grading
       x-permission: grading.gradebook.update

@@ -80,6 +80,15 @@ export const setLevels = (
   });
 };
 
+/** Levels picked on another wording of the rubric say nothing about this one. */
+export const withoutLevels = (drafts: Drafts, pupils: readonly AssignmentPupil[]) =>
+  pupils
+    .filter(({ studentId }) => drafts[studentId]?.levels)
+    .reduce((now, pupil) => {
+      const { levels: _, ...rest } = shown(pupil, now);
+      return put(now, pupil, { ...rest, score: "" });
+    }, drafts);
+
 export const setNote = (drafts: Drafts, pupil: AssignmentPupil, text: string) => {
   const { note: _, ...now } = shown(pupil, drafts);
   return put(drafts, pupil, { ...now, ...(text ? { note: text } : {}) });

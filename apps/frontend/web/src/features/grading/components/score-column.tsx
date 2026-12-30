@@ -14,8 +14,9 @@ export function ScoreColumn({ book, scores, editable, pupils, onPupil, onScore }
   const list = useRef<HTMLUListElement>(null);
   const [picked, pick] = useState<string>();
   const assessment = book.plan.find(({ id }) => id === picked) ?? book.plan[0];
-  const next = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter") return;
+  const next = (event: KeyboardEvent<HTMLElement>) => {
+    // Enter on the button of a rubric opens its levels.
+    if (event.key !== "Enter" || !(event.currentTarget instanceof HTMLInputElement)) return;
     event.preventDefault();
     const inputs = [...(list.current?.querySelectorAll<HTMLInputElement>("[data-cell]") ?? [])];
     const after = inputs[inputs.indexOf(event.currentTarget) + 1];

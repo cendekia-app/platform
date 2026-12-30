@@ -50,7 +50,8 @@ type ChildRubricResult struct {
 }
 
 type ChildRubricResults struct {
-	Items []ChildRubricResult `json:"items" maxItems:"500" doc:"Newest column first."`
+	Items      []ChildRubricResult `json:"items" maxItems:"200" doc:"Newest column first."`
+	NextCursor *string             `json:"nextCursor,omitempty" maxLength:"36" pattern:"^[0-9a-f-]*$" nullable:"false"`
 }
 
 type (
@@ -77,18 +78,18 @@ type (
 
 func (h Handler) rubricContracts(c app.Contracts) {
 	app.Handle[listRubricsInput, result[RubricList]](c, "unit", "grading.gradebook.read", huma.Operation{
-		OperationID: "listRubrics", Method: "GET", Path: "/rubrics", Summary: "List rubrics", Description: "Every rubric of the unit, newest first." + always + ".", Errors: []int{409},
+		OperationID: "listRubrics", Method: "GET", Path: "/rubrics", Summary: "Daftar rubrik", Description: "Every rubric of the unit, newest first." + always + ".", Errors: []int{409},
 	}, h.listRubrics)
 	app.Handle[addRubricInput, app.CreatedBody[Rubric]](c, "unit", "grading.gradebook.update", huma.Operation{
-		OperationID: "createRubric", Method: "POST", Path: "/rubrics", Summary: "Write or copy a rubric", DefaultStatus: 201, RequestBody: body("The criteria with their levels."),
+		OperationID: "createRubric", Method: "POST", Path: "/rubrics", Summary: "Tulis atau salin rubrik", DefaultStatus: 201, RequestBody: body("The criteria with their levels."),
 		Description: "The highest total is at most 100." + always + ", idempotency-key-reused.", Errors: []int{409},
 	}, h.addRubric)
 	app.Handle[saveRubricInput, result[Rubric]](c, "unit", "grading.gradebook.update", huma.Operation{
-		OperationID: "updateRubric", Method: "PUT", Path: "/rubrics/{rubricId}", Summary: "Change or retire a rubric", RequestBody: body("The whole rubric."),
+		OperationID: "updateRubric", Method: "PATCH", Path: "/rubrics/{rubricId}", Summary: "Ubah atau pensiunkan rubrik", RequestBody: body("The whole rubric."),
 		Description: "Only the caller's own. Work that already carries it keeps its copy." + always + changed + ".", Errors: []int{409, 412, 428},
 	}, h.saveRubric)
 	app.Handle[assessmentRubricInput, result[Gradebook]](c, "unit", "grading.gradebook.update", huma.Operation{
-		OperationID: "setAssessmentRubric", Method: "PUT", Path: books + "/assessments/{assessmentId}/rubric", Summary: "Score a column with a rubric", RequestBody: body("The rubric."),
+		OperationID: "setAssessmentRubric", Method: "PUT", Path: books + "/assessments/{assessmentId}/rubric", Summary: "Nilai kolom dengan rubrik", RequestBody: body("The rubric."),
 		Description: "Before the first score of the column; its highest total is 100." + always + changed + ", rubric-points, rubric-scored, rubric-retired, rubric-sourced, gradebook-locked, report-locked.", Errors: []int{409, 412, 428},
 	}, h.setAssessmentRubric)
 }
@@ -173,17 +174,20 @@ func (h Handler) setAssessmentRubric(ctx context.Context, in *assessmentRubricIn
 	})
 }
 
-func (h Handler) childRubrics(ctx context.Context, _ *struct{}) (*result[ChildRubricResults], error) {
+func (h Handler) childRubrics(ctx context.Context, in *listRubricsInput) (*result[ChildRubricResults], error) {
 	if h.family == nil {
 		return nil, errNoDatabase
 	}
-	rows, err := h.family.Rubrics(ctx)
+	rows, more, err := h.family.Rubrics(ctx, in.Cursor, in.Limit)
 	if err != nil {
 		return nil, problem(err)
 	}
 	out := ChildRubricResults{Items: make([]ChildRubricResult, len(rows))}
 	for i, r := range rows {
 		out.Items[i] = ChildRubricResult{AssessmentID: r.Work, PublishedLevels: r.Result}
+	}
+	if more {
+		out.NextCursor = new(rows[len(rows)-1].Work.String())
 	}
 	return private(out), nil
 }

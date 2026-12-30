@@ -5420,7 +5420,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Score an essay question with a rubric
+      summary: Nilai soal uraian dengan rubrik
       tags:
         - exam
       x-permission: exam.result.update

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -18,7 +19,7 @@ type Uses struct{ Tx pgx.Tx }
 
 // Put copies the rubric onto the work, or takes it off with a zero rubric. most is what the work is worth and scored
 // says the owner holds a score already. Either way it is refused once a score was given.
-func (u Uses) Put(ctx context.Context, work d.Work, rubric value.ID, most int32, label string, scored bool) error {
+func (u Uses) Put(ctx context.Context, work d.Work, rubric value.ID, most int32, scored bool) error {
 	var chosen bool
 	if err := u.Tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM grading.rubric_mark WHERE unit_id=tenancy.current_unit() AND kind=$1 AND work_id=$2 AND part_id=$3 AND levels IS NOT NULL)`,
 		work.Kind, work.ID, work.Part).Scan(&chosen); err != nil {
@@ -40,8 +41,8 @@ func (u Uses) Put(ctx context.Context, work d.Work, rubric value.ID, most int32,
 	case d.Most(r.Criteria) != most:
 		return d.ErrRubricPoints
 	}
-	_, err = u.Tx.Exec(ctx, `INSERT INTO grading.rubric_use(kind,work_id,part_id,label,criteria) VALUES($1,$2,$3,$4,$5)
- ON CONFLICT (unit_id,kind,work_id,part_id) DO UPDATE SET label=excluded.label,criteria=excluded.criteria`, work.Kind, work.ID, work.Part, label, r.Criteria)
+	_, err = u.Tx.Exec(ctx, `INSERT INTO grading.rubric_use(kind,work_id,part_id,criteria) VALUES($1,$2,$3,$4)
+ ON CONFLICT (unit_id,kind,work_id,part_id) DO UPDATE SET criteria=excluded.criteria`, work.Kind, work.ID, work.Part, r.Criteria)
 	return db.Doing("put rubric", err)
 }
 
@@ -50,7 +51,7 @@ const unit = "(SELECT coalesce(tenancy.current_unit(),(tenancy.readable_units())
 
 // On lists the rubrics on works of one kind, with the levels chosen per pupil.
 func (u Uses) On(ctx context.Context, kind string, works []value.ID) ([]d.RubricUse, error) {
-	rows, err := u.Tx.Query(ctx, `SELECT u.work_id,u.part_id,u.label,u.criteria,m.student_id,m.levels FROM grading.rubric_use u
+	rows, err := u.Tx.Query(ctx, `SELECT u.work_id,u.part_id,u.criteria,m.student_id,m.levels FROM grading.rubric_use u
  LEFT JOIN grading.rubric_mark m ON (m.unit_id,m.kind,m.work_id,m.part_id)=(u.unit_id,u.kind,u.work_id,u.part_id) AND m.levels IS NOT NULL
  WHERE u.unit_id=`+unit+` AND u.kind=$1 AND u.work_id=ANY($2::uuid[]) ORDER BY u.work_id,u.part_id`, kind, works)
 	if err != nil {
@@ -60,7 +61,7 @@ func (u Uses) On(ctx context.Context, kind string, works []value.ID) ([]d.Rubric
 	var use d.RubricUse
 	var student *value.ID
 	var levels []int32
-	_, err = pgx.ForEachRow(rows, []any{&use.ID, &use.Part, &use.Label, &use.Criteria, &student, &levels}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&use.ID, &use.Part, &use.Criteria, &student, &levels}, func() error {
 		if len(out) == 0 || out[len(out)-1].ID != use.ID || out[len(out)-1].Part != use.Part {
 			next := use
 			next.Kind, next.Levels = kind, map[value.ID][]int32{}
@@ -94,20 +95,20 @@ func (u Uses) Keep(ctx context.Context, work d.Work, levels map[value.ID][]int32
 	return nil
 }
 
-// Publish freezes what the family of each pupil reads about a work.
-func (u Uses) Publish(ctx context.Context, kind string, work value.ID, head d.Heading) error {
+// Publish freezes what the family of each pupil reads about a work. What other pupils' families read stays as it was.
+func (u Uses) Publish(ctx context.Context, kind string, work value.ID, p d.Publication) error {
 	uses, err := u.On(ctx, kind, []value.ID{work})
 	if err != nil || len(uses) == 0 {
 		return err
 	}
 	// A cleared score has nothing to read any more.
-	if _, err := u.Tx.Exec(ctx, `UPDATE grading.rubric_mark SET published=NULL WHERE unit_id=tenancy.current_unit() AND kind=$1 AND work_id=$2 AND levels IS NULL`, kind, work); err != nil {
+	if _, err := u.Tx.Exec(ctx, `UPDATE grading.rubric_mark SET published=NULL WHERE unit_id=tenancy.current_unit() AND kind=$1 AND work_id=$2 AND levels IS NULL AND ($3::uuid[] IS NULL OR student_id=ANY($3))`, kind, work, p.Pupils); err != nil {
 		return db.Doing("withdraw rubric levels", err)
 	}
 	for _, use := range uses {
 		for student := range use.Levels {
-			result, ok := use.Publish(student, head)
-			if !ok {
+			result, ok := use.Publish(student, p)
+			if !ok || p.Pupils != nil && !slices.Contains(p.Pupils, student) {
 				continue
 			}
 			if _, err := u.Tx.Exec(ctx, `UPDATE grading.rubric_mark SET published=$5 WHERE unit_id=tenancy.current_unit() AND kind=$1 AND work_id=$2 AND part_id=$3 AND student_id=$4`,
@@ -119,11 +120,19 @@ func (u Uses) Publish(ctx context.Context, kind string, work value.ID, head d.He
 	return nil
 }
 
-// Child reads under the family's role. A nil list of works means every one of that kind.
+// Child reads the results of these works under the family's role.
 func (u Uses) Child(ctx context.Context, kind string, works []value.ID) ([]d.ChildResult, error) {
+	return u.child(ctx, `kind=$1 AND work_id=ANY($2::uuid[]) ORDER BY work_id DESC,part_id`, kind, works)
+}
+
+// ChildPage reads at most limit results of a kind older than before, for work that has no parts.
+func (u Uses) ChildPage(ctx context.Context, kind string, before value.ID, limit int) ([]d.ChildResult, error) {
+	return u.child(ctx, `kind=$1 AND ($2::uuid='00000000-0000-0000-0000-000000000000' OR work_id<$2) ORDER BY work_id DESC LIMIT $3`, kind, before, limit)
+}
+
+func (u Uses) child(ctx context.Context, which string, args ...any) ([]d.ChildResult, error) {
 	rows, err := u.Tx.Query(ctx, `SELECT work_id,published FROM grading.rubric_mark
- WHERE unit_id=tenancy.family_unit() AND student_id=tenancy.family_child() AND kind=$1 AND published IS NOT NULL AND ($2::uuid[] IS NULL OR work_id=ANY($2::uuid[]))
- ORDER BY work_id DESC,part_id LIMIT 500`, kind, works)
+ WHERE unit_id=tenancy.family_unit() AND student_id=tenancy.family_child() AND published IS NOT NULL AND `+which, args...)
 	if err != nil {
 		return nil, db.Doing("read published rubrics", err)
 	}
@@ -177,20 +186,23 @@ func (s session) Rubric(ctx context.Context, id value.ID) (d.Rubric, error) {
 	return findRubric(ctx, s.tx, id, true)
 }
 
-func (s session) AddRubric(ctx context.Context, r d.Rubric, key string) (d.Rubric, bool, error) {
-	tag, err := s.tx.Exec(ctx, `INSERT INTO grading.rubric(id,author_id,title,criteria,submission_key) VALUES($1,$2,$3,$4,$5) ON CONFLICT (unit_id,author_id,submission_key) DO NOTHING`,
-		r.ID, r.Author, r.Title, r.Criteria, key)
-	if err != nil {
-		return r, false, failed("add rubric", err)
+func (s session) AddRubric(ctx context.Context, r d.Rubric, key string) (value.ID, bool, error) {
+	const submitted = `jsonb_build_object('title',$3::text,'criteria',$4::jsonb)`
+	tag, err := s.tx.Exec(ctx, `INSERT INTO grading.rubric(id,author_id,title,criteria,submission_key,submitted) VALUES($1,$2,$3,$4,$5,`+submitted+`)
+ ON CONFLICT (unit_id,author_id,submission_key) DO NOTHING`, r.ID, r.Author, r.Title, r.Criteria, key)
+	if err != nil || tag.RowsAffected() == 1 {
+		return r.ID, true, failed("add rubric", err)
 	}
-	if tag.RowsAffected() == 1 {
-		return r, true, nil
+	var first value.ID
+	var same bool
+	if err := s.tx.QueryRow(ctx, `SELECT id,submitted=`+submitted+` FROM grading.rubric WHERE unit_id=tenancy.current_unit() AND author_id=$1 AND submission_key=$2`,
+		r.Author, key, r.Title, r.Criteria).Scan(&first, &same); err != nil {
+		return r.ID, false, failed("find rubric of a key", err)
 	}
-	held, err := readRubrics(ctx, s.tx, ` AND author_id=$1 AND submission_key=$2`, r.Author, key)
-	if err != nil || len(held) != 1 {
-		return r, false, failed("find rubric of a key", errors.Join(err, d.ErrNotFound))
+	if !same {
+		return r.ID, false, d.ErrKeyReused
 	}
-	return held[0], false, nil
+	return first, false, nil
 }
 
 func (s session) SaveRubric(ctx context.Context, r *d.Rubric) error {

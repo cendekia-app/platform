@@ -215,7 +215,7 @@ func (h Handler) sittingContracts(c app.Contracts) {
 		Description: "What has a key is marked at once." + always + changed + ", exam-state.", Errors: []int{409, 412, 428},
 	}, h.saveAnswers)
 	app.Handle[rubricInput, app.PrivateBody[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
-		OperationID: "setExamItemRubric", Method: "PUT", Path: sittedAt + "/items/{number}/rubric", Summary: "Score an essay question with a rubric", RequestBody: body("The rubric."),
+		OperationID: "setExamItemRubric", Method: "PUT", Path: sittedAt + "/items/{number}/rubric", Summary: "Nilai soal uraian dengan rubrik", RequestBody: body("The rubric."),
 		Description: "For this class, before the first points; its highest total is the points of the question." + always + changed + ", exam-state, rubric-points, rubric-scored, rubric-retired.", Errors: []int{409, 412, 428},
 	}, h.setRubric)
 	app.Handle[sendInput, app.PrivateBody[ExamResultsSent]](c, "unit", "exam.result.update", huma.Operation{

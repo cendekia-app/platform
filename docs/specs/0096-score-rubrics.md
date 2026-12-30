@@ -57,7 +57,7 @@ score is the sum of the chosen levels, and nobody adds it up or types it a secon
 ## Business Rules
 
 - BR-001: A rubric has 1 to 10 criteria, each 2 to 6 levels. Points are whole numbers from 0 to 100, and the highest
-  total is from 1 to 100.
+  total is from 1 to 100. Two criteria of a rubric, or two levels of a criterion, never share a name.
 - BR-002: A grade book column and an assignment take a rubric whose highest total is 100. An essay takes one whose highest
   total is the points of the question.
 - BR-003: A retired rubric stays readable and can be copied, but cannot be put on new work.
@@ -73,7 +73,8 @@ score is the sum of the chosen levels, and nobody adds it up or types it a secon
 
 ## Contract
 
-Changes take `If-Match`; creations take `Idempotency-Key`. Everything stays behind `grading.report_cards`, and each
+Changes take `If-Match`; creations take `Idempotency-Key`. `listRubrics` and `listChildRubricResults` are paged, newest
+first. Everything stays behind `grading.report_cards`, and each
 caller behind its own flags.
 
 ### Operations (`grading`)
@@ -82,7 +83,7 @@ caller behind its own flags.
 | ------------------------ | --------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------- | ------------------------------ |
 | `listRubrics`            | GET /rubrics                                                                | `grading.gradebook.read`   | —                                                                    | FR-001                         |
 | `createRubric`           | POST /rubrics                                                               | `grading.gradebook.update` | `idempotency-key-reused`                                             | FR-001                         |
-| `updateRubric`           | PUT /rubrics/{rubricId}                                                     | `grading.gradebook.update` | `not-found`                                                          | FR-001, BR-003                 |
+| `updateRubric`           | PATCH /rubrics/{rubricId}                                                   | `grading.gradebook.update` | `not-found`                                                          | FR-001, BR-003                 |
 | `setAssessmentRubric`    | PUT /gradebooks/{teachingId}/{semesterId}/assessments/{assessmentId}/rubric | `grading.gradebook.update` | `rubric-points`, `rubric-scored`, `rubric-retired`, `rubric-sourced` | FR-002, FR-003, FR-004, FR-006 |
 | `listChildRubricResults` | GET /family/rubric-results                                                  | `grading.report_card.read` | `child-not-found`                                                    | FR-007, FR-008                 |
 
@@ -116,6 +117,23 @@ A level outside the rubric, a score that differs from its levels and levels with
 Grading offers `Rubrics` to exam and learning, each call inside the caller's tenant transaction: put a rubric on a part of
 their work or take it off, read the copy and the levels, turn levels into a score, publish, read what was published for a
 child, and forget what belonged to work that was thrown away.
+
+```go
+type RubricUses interface {
+	// Put copies the rubric onto the work, or takes it off with a zero rubric. scored: the owner holds a score already.
+	Put(ctx context.Context, work RubricWork, rubric value.ID, most int32, scored bool) error
+	On(ctx context.Context, kind string, works []value.ID) ([]RubricUse, error)
+	Keep(ctx context.Context, work RubricWork, levels map[value.ID][]int32) error
+	Publish(ctx context.Context, kind string, work value.ID, p RubricPublication) error
+	Forget(ctx context.Context, kind string, works []value.ID) error
+	Child(ctx context.Context, kind string, works []value.ID) ([]RubricResult, error)
+	ChildPage(ctx context.Context, kind string, before value.ID, limit int) ([]RubricResult, error)
+}
+```
+
+`scored` counts every stored score, also of a pupil who left the class. `Publish` names the question by its place on the
+paper at that moment, and publishes only the pupils it is given: a class's report cards publish nothing about a pupil who
+left it.
 
 ## Data
 

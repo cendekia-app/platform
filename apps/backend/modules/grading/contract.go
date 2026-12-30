@@ -178,15 +178,16 @@ func ReportMarks(ctx context.Context, tx db.TenantTx, student value.ID, class *v
 
 // What exam (0040) and learning (0041) see of a rubric (0096).
 type (
-	RubricWork      = domain.Work
-	RubricUse       = domain.RubricUse
-	RubricHeading   = domain.Heading
-	RubricResult    = domain.ChildResult
-	PublishedRubric = domain.PublishedLevels
-	Judged          = domain.Judged
-	Criterion       = domain.Criterion
-	Level           = domain.Level
-	RubricUses      = application.RubricUses
+	RubricWork        = domain.Work
+	RubricUse         = domain.RubricUse
+	RubricHeading     = domain.Heading
+	RubricPublication = domain.Publication
+	RubricResult      = domain.ChildResult
+	PublishedRubric   = domain.PublishedLevels
+	Judged            = domain.Judged
+	Criterion         = domain.Criterion
+	Level             = domain.Level
+	RubricUses        = application.RubricUses
 )
 
 // The work of another module that carries a rubric.

@@ -31,6 +31,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrRubricPoints:  fault(422, "rubric-points", "Skor tertinggi rubrik tidak cocok"),
 	domain.ErrRubricScored:  fault(409, "rubric-scored", "Sudah ada skor, rubrik tidak bisa diganti"),
 	domain.ErrRubricRetired: fault(409, "rubric-retired", "Rubrik ini sudah dipensiunkan"),
+	domain.ErrKeyReused:     fault(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
 	domain.ErrRubricSourced: fault(409, "rubric-sourced", "Kolom ini diisi dari tugas atau ujian"),
 	domain.ErrUnavailable:   fault(503, "grading-unavailable", "Data nilai belum bisa diperiksa"),
 }

@@ -46,5 +46,6 @@ var (
 	ErrRubricPoints  = errors.New("grading: the rubric's highest total differs from what the work is worth")
 	ErrRubricScored  = errors.New("grading: a score was already given on this work")
 	ErrRubricRetired = errors.New("grading: rubric is retired")
+	ErrKeyReused     = errors.New("grading: key was used for something else")
 	ErrRubricSourced = errors.New("grading: column is filled from an assignment or an exam")
 )

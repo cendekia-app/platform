@@ -4,6 +4,7 @@ package integration
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -66,10 +67,21 @@ func TestScoreRubrics(t *testing.T) {
 	edit := func(title string, retired bool) string {
 		return strings.TrimSuffix(rubric(title, 60, 40), "}") + fmt.Sprintf(`,"retired":%t}`, retired)
 	}
-	try(colleague, "PUT", projectAt, edit("Milik saya", false), 1, 404, "not-found")
+	try(colleague, "PATCH", projectAt, edit("Milik saya", false), 1, 404, "not-found")
 	copied := call(colleague, "POST", "/grading/rubrics", rubric("Salinan Proyek", 60, 40), 0)["id"].(string)
 	short := call(teacher, "POST", "/grading/rubrics", rubric("Esai", 1, 1), 0)["id"].(string)
 	on := func(id string) string { return fmt.Sprintf(`{"rubricId":"%s"}`, id) }
+
+	// The same key gives the first answer again, also after a change, and never takes another rubric.
+	keyed := func(body string) *httptest.ResponseRecorder {
+		return w.as(teacher, "POST", "/grading/rubrics", body, append(unit, "Idempotency-Key", "tulis-sekali")...)
+	}
+	first := must(keyed(rubric("Sekali", 60, 40)), 201)
+	call(teacher, "PATCH", "/grading/rubrics/"+first["id"].(string), edit("Sudah diubah", true), 1)
+	if again := must(keyed(rubric("Sekali", 60, 40)), 201); fmt.Sprint(again) != fmt.Sprint(first) {
+		t.Errorf("a retry answers %v, first %v", again, first)
+	}
+	wantProblem(t, keyed(rubric("Lain", 60, 40)), 422, "idempotency-key-reused")
 
 	// A column of the grade book: the score is the sum of the levels and no other number.
 	book := "/grading/gradebooks/" + w.teaching + "/" + w.semester
@@ -99,7 +111,7 @@ func TestScoreRubrics(t *testing.T) {
 	}
 
 	// Changing and retiring the rubric leaves the column as it was scored.
-	call(teacher, "PUT", projectAt, strings.ReplaceAll(edit("Proyek baru", true), "Kerapian", "Kebersihan"), 1)
+	call(teacher, "PATCH", projectAt, strings.ReplaceAll(edit("Proyek baru", true), "Kerapian", "Kebersihan"), 1)
 	read := call(teacher, "GET", book, "", 0)
 	if wording := fmt.Sprint(rows(read, "plan")[0]["rubric"]); strings.Contains(wording, "Kebersihan") || !strings.Contains(wording, "Kerapian") {
 		t.Errorf("the wording of given scores changed: %s", wording)
@@ -193,7 +205,11 @@ func TestScoreRubrics(t *testing.T) {
 		return fmt.Sprintf(`{"items":[{"studentId":"%s","absent":false,"answers":[{"number":3%s}]},{"studentId":"%s","absent":true,"answers":[]},{"studentId":"%s","absent":true,"answers":[]}]}`, w.students["a1"], rest, w.students["a2"], w.students["desk"])
 	}
 	try(teacher, "PATCH", at+"/answers", essay(`,"points":2`), 2, 422, "validation-failed")
-	done := call(teacher, "PATCH", at+"/answers", essay(`,"levels":[1,0]`), 2)
+	// Levels sent for a pupil who was away are not kept, so the rubric can still come off.
+	call(teacher, "PATCH", at+"/answers", fmt.Sprintf(`{"items":[{"studentId":"%s","absent":true,"answers":[{"number":3,"levels":[1,0]}]}]}`, w.students["a2"]), 2)
+	call(teacher, "PUT", at+"/items/3/rubric", `{}`, 3)
+	call(teacher, "PUT", at+"/items/3/rubric", on(short), 4)
+	done := call(teacher, "PATCH", at+"/answers", essay(`,"levels":[1,0]`), 5)
 	var earned map[string]any
 	for _, a := range rows(pupil(done, "a1"), "answers") {
 		if a["number"] == float64(3) {
@@ -204,7 +220,7 @@ func TestScoreRubrics(t *testing.T) {
 	if earned["points"] != float64(1) || fmt.Sprint(earned["levels"]) != "[1 0]" {
 		t.Errorf("essay %v", earned)
 	}
-	try(teacher, "PUT", at+"/items/3/rubric", `{}`, 3, 409, "rubric-scored")
+	try(teacher, "PUT", at+"/items/3/rubric", `{}`, 6, 409, "rubric-scored")
 	exam := func() map[string]any {
 		t.Helper()
 		return rows(must(w.child("murid", "a1", "GET", studentExams, ""), 200), "items")[0]
@@ -212,7 +228,7 @@ func TestScoreRubrics(t *testing.T) {
 	if got := exam(); got["rubrics"] != nil || got["mark"] != nil {
 		t.Errorf("before the marks are sent the pupil reads %v", got)
 	}
-	call(teacher, "POST", at+"/send", `{"title":"Ulangan 1","topic":"pecahan","kind":"topic","weight":1}`, 3)
+	call(teacher, "POST", at+"/send", `{"title":"Ulangan 1","topic":"pecahan","kind":"topic","weight":1}`, 6)
 	published := func() {
 		t.Helper()
 		got := rows(exam(), "rubrics")
@@ -222,13 +238,88 @@ func TestScoreRubrics(t *testing.T) {
 	}
 	published()
 	// A later change waits for the next sending.
-	call(teacher, "PATCH", at+"/answers", essay(`,"levels":[1,1]`), 4)
+	call(teacher, "PATCH", at+"/answers", essay(`,"levels":[1,1]`), 7)
 	published()
 
-	if n := w.count(`SELECT count(*) FROM audit.entry WHERE action IN ('grading.rubric.create','grading.rubric.update','grading.gradebook.rubric','learning.assignment.rubric','exam.sitting.rubric')`); n != 7 {
-		t.Errorf("%d audit entries for rubrics, want 7", n)
+	if n := w.count(`SELECT count(*) FROM audit.entry WHERE action IN ('grading.rubric.create','grading.rubric.update','grading.gradebook.rubric','learning.assignment.rubric','exam.sitting.rubric')`); n != 11 {
+		t.Errorf("%d audit entries for rubrics, want 11", n)
 	}
 	if n := w.count(`SELECT count(*) FROM audit.entry WHERE changes::text ~ 'Proyek|Kerapian|Baik'`); n != 0 {
 		t.Errorf("the trail holds %d texts", n)
+	}
+}
+
+// A pupil who left the class keeps the score that was given: the work cannot change how it is scored, and the class
+// they left publishes nothing about them.
+func TestRubricsOfAPupilWhoMoved(t *testing.T) {
+	t.Parallel()
+	w := newScreenWorld(t)
+	unit := []string{tenancy.Header, w.unit.String()}
+	ask := func(who, method, path, body string, version any) *httptest.ResponseRecorder {
+		return w.as(who, method, path, body, append(unit, "If-Match", fmt.Sprintf(`"%v"`, version), "Idempotency-Key", value.NewID().String())...)
+	}
+	call := func(who, method, path, body string, version any) map[string]any {
+		t.Helper()
+		return w.must(ask(who, method, path, body, version), 200)
+	}
+	teacher, homeroom := w.maths, w.subjects["homeroom_a"]
+	id := w.must(ask(teacher, "POST", "/grading/rubrics", rubric("Proyek", 60, 40), 0), 201)["id"].(string)
+	on := fmt.Sprintf(`{"rubricId":"%s"}`, id)
+
+	book := "/grading/gradebooks/" + w.teaching + "/" + w.semester
+	column := func(title string) string {
+		return fmt.Sprintf(`{"title":"%s","topic":"pecahan","kind":"topic","weight":1}`, title)
+	}
+	plan := rows(call(teacher, "PUT", book+"/plan", `{"method":"average","passing":75,"assessments":[`+column("Satu")+","+column("Dua")+","+column("Angka")+`]}`, 0), "plan")
+	at := func(n int) string { return book + "/assessments/" + plan[n]["id"].(string) + "/rubric" }
+	call(teacher, "PUT", at(0), on, 1)
+	call(teacher, "PUT", at(1), on, 2)
+	score := func(name string, n int, rest string) string {
+		return fmt.Sprintf(`{"studentId":"%s","assessmentId":"%s",%s}`, w.students[name], plan[n]["id"], rest)
+	}
+	call(teacher, "PATCH", book+"/scores", `{"scores":[`+strings.Join([]string{
+		score("a1", 0, `"levels":[1,1]`), score("a1", 1, `"levels":[1,1]`), score("a1", 2, `"score":70`),
+	}, ",")+`],"descriptions":[]}`, 3)
+	task := "/learning/assignments/" + rows(w.must(w.sends("POST", "/learning/assignments",
+		fmt.Sprintf(`{"title":"Poster","topic":"pecahan","instructions":"","givenOn":"2027-02-10","dueOn":"2027-02-12","scored":true,"semesterId":"%s","teachingIds":["%s"]}`, w.semester, w.teaching), 0), 201), "items")[0]["id"].(string)
+	call(teacher, "PATCH", task+"/work", fmt.Sprintf(`{"items":[{"studentId":"%s","state":"handed_in","score":80}]}`, w.students["a1"]), 1)
+
+	enrolment := ""
+	if err := w.db.Owner.QueryRow(t.Context(), `SELECT id::text FROM roster.enrolment WHERE unit_id=$1 AND student_id=$2`, w.unit, w.students["a1"]).Scan(&enrolment); err != nil {
+		t.Fatal(err)
+	}
+	w.must(w.as(w.subjects["operator"], "POST", "/roster/enrolments/"+enrolment+"/move",
+		fmt.Sprintf(`{"classGroupId":"%s","effectiveFrom":"2027-02-11"}`, w.classes["homeroom_b"]), append(unit, "If-Match", `"1"`)...), 200)
+
+	wantProblem(t, ask(teacher, "PUT", at(2), on, 4), 409, "rubric-scored")
+	wantProblem(t, ask(teacher, "PUT", task+"/rubric", on, 2), 409, "rubric-scored")
+	wantProblem(t, ask(teacher, "PUT", task, `{"title":"Poster","topic":"pecahan","instructions":"","givenOn":"2027-02-10","dueOn":"2027-02-12","scored":false}`, 2), 409, "learning-has-work")
+
+	// The class goes on without them and gets its report cards.
+	call(teacher, "PATCH", book+"/scores", `{"scores":[`+strings.Join([]string{
+		score("a2", 0, `"levels":[1,0]`), score("a2", 1, `"levels":[0,0]`), score("a2", 2, `"score":80`),
+		score("desk", 0, `"excused":true`), score("desk", 1, `"excused":true`), score("desk", 2, `"score":80`),
+	}, ",")+`],"descriptions":[]}`, 4)
+	call(teacher, "POST", book+"/submit", "", 5)
+	report := "/grading/class-reports/" + w.classes["homeroom_a"].String() + "/" + w.semester
+	entry := func(name string) string {
+		return fmt.Sprintf(`{"studentId":"%s","sick":0,"excused":0,"unexcused":0,"note":"","cocurricular":"","activities":[]}`, w.students[name])
+	}
+	call(homeroom, "PATCH", report, `{"items":[`+entry("a2")+","+entry("desk")+`]}`, 0)
+	call(homeroom, "POST", report+"/submit", "", 1)
+	call(w.principal("kepala"), "POST", report+"/publish", "", 2)
+	if got := rows(w.must(w.child("ibu", "a1", "GET", childRubrics, ""), 200), "items"); len(got) != 0 {
+		t.Errorf("the class a1 left publishes %v", got)
+	}
+
+	// The classmate reads both columns, a page at a time.
+	page := w.must(w.child("teman", "a2", "GET", childRubrics+"?limit=1", ""), 200)
+	next, _ := page["nextCursor"].(string)
+	if len(rows(page, "items")) != 1 || next == "" {
+		t.Fatalf("first page %v", page)
+	}
+	last := w.must(w.child("teman", "a2", "GET", childRubrics+"?limit=1&cursor="+next, ""), 200)
+	if got := rows(last, "items"); len(got) != 1 || last["nextCursor"] != nil || got[0]["assessmentId"] == rows(page, "items")[0]["assessmentId"] {
+		t.Errorf("last page %v", last)
 	}
 }

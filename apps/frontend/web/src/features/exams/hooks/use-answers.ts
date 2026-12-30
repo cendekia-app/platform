@@ -12,6 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import type { Unsaved } from "~/components/forms/save-bar";
+import { useWhenChanged } from "~/hooks/use-when-changed";
 
 import {
   invalidCount,
@@ -19,6 +20,7 @@ import {
   markAbsent,
   toChanges,
   typeCell,
+  withoutLevels,
   type Drafts,
 } from "../model/answers";
 import { examApi, keys } from "./exam-api";
@@ -29,6 +31,9 @@ export function useAnswers(unit: string, sitting: ExamSitting) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const key = keys.sitting(unit, sitting.id);
   const items = sitting.paper.items;
+  useWhenChanged(JSON.stringify(items.map(({ rubric }) => rubric)), () =>
+    setDrafts((now) => withoutLevels(now, sitting.items)),
+  );
   const reload = () => void client.invalidateQueries({ queryKey: key });
   const replace = (next: ExamSitting) => {
     client.setQueryData(key, next);

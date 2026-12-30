@@ -29,7 +29,7 @@ FROM grading.rubric WHERE unit_id = tenancy.current_unit() ORDER BY title, id`,
 		},
 		{
 			Name: "rubrik-dipakai", Title: "Rubrik pada pekerjaan", Tables: []string{"grading.rubric_use"},
-			SQL: `SELECT kind AS "Jenis pekerjaan", work_id AS "ID pekerjaan", part_id AS "ID soal", label AS "Label", criteria::text AS "Kriteria"
+			SQL: `SELECT kind AS "Jenis pekerjaan", work_id AS "ID pekerjaan", part_id AS "ID soal", criteria::text AS "Kriteria"
 FROM grading.rubric_use WHERE unit_id = tenancy.current_unit() ORDER BY kind, work_id, part_id`,
 		},
 		{

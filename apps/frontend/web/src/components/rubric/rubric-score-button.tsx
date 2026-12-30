@@ -2,7 +2,7 @@ import type { Criterion } from "@cendekia/api-client/grading";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { cn } from "@cendekia/ui/lib/utils";
-import { useState } from "react";
+import { useState, type KeyboardEventHandler } from "react";
 
 import { RubricScoreDialog } from "./rubric-score-dialog";
 
@@ -14,6 +14,7 @@ export function RubricScoreButton({
   score,
   disabled,
   onPick,
+  onKeyDown,
   className,
   "data-cell": cell,
 }: {
@@ -25,6 +26,8 @@ export function RubricScoreButton({
   score: string;
   disabled?: boolean;
   onPick: (levels: number[] | undefined) => void;
+  /** Moves between the cells of a table; Enter keeps opening the levels. */
+  onKeyDown?: KeyboardEventHandler<HTMLElement>;
   className?: string;
   "data-cell"?: string;
 }) {
@@ -36,6 +39,7 @@ export function RubricScoreButton({
         className={cn("w-20 tabular", className)}
         aria-label={m.rub_cell({ title, score: score || m.rub_score_none() })}
         disabled={disabled}
+        onKeyDown={onKeyDown}
         onClick={() => setOpen(true)}
       >
         {score || m.rub_cell_empty()}

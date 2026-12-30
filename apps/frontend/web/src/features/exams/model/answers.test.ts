@@ -12,6 +12,7 @@ import {
   shown,
   toChanges,
   typeCell,
+  withoutLevels,
 } from "./answers";
 import type { Kind } from "./question";
 
@@ -160,5 +161,7 @@ test("the levels of an essay rubric are sent in place of its points", () => {
     { number: 5, levels: [1, 0] },
   ]);
   expect(judgeCell(drafts, ayu, judged, undefined)).toEqual({});
+  // Another wording of the rubric: what was picked on the old one goes.
+  expect(withoutLevels(drafts, [ayu])).toEqual({});
   expect(markAbsent(drafts, ayu, true).a).toEqual({ absent: true, cells: {} });
 });

@@ -6,6 +6,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { useRef, type KeyboardEvent } from "react";
 
 import { RubricScoreButton } from "~/components/rubric/rubric-score-button";
+import { leaves } from "~/hooks/use-cell-keys";
 
 import type { Answers } from "../hooks/use-answers";
 import { isAbsent, isFull, levelsOf, readAnswer, shown, type Draft } from "../model/answers";
@@ -35,13 +36,13 @@ export function AnswerTable({ items, pupils, answers, editable }: EntryProps) {
     next?.focus();
     return !!next;
   };
-  function move(event: KeyboardEvent<HTMLInputElement>, row: number, column: number) {
+  function move(event: KeyboardEvent<HTMLElement>, row: number, column: number) {
     const step = steps[event.key];
     if (!step || event.nativeEvent.isComposing) return;
+    // Enter on the button of a rubric opens its levels.
+    if (event.key === "Enter" && !(event.currentTarget instanceof HTMLInputElement)) return;
     const [down, across] = step;
-    const { selectionStart: from, selectionEnd: to, value } = event.currentTarget;
-    const whole = from === 0 && to === value.length;
-    if (across && !whole && !(from === to && from === (across > 0 ? value.length : 0))) return;
+    if (across && !leaves(event.currentTarget, across)) return;
     event.preventDefault();
     // Absent pupils have no cells: go past them.
     if (across) focus(row, column + across);
@@ -148,7 +149,7 @@ function AnswerCell({
   editable: boolean;
   cell: string;
   onType: (text: string) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }) {
   const text = shown(item, pupil, draft);
   const { kind, options, key } = item.question;
@@ -166,6 +167,7 @@ function AnswerCell({
         chosen={levelsOf(item, pupil, draft)}
         score={text}
         onPick={onJudge}
+        onKeyDown={onKeyDown}
       />
     );
   return (

@@ -157,7 +157,7 @@ func (h Handler) assignmentContracts(c app.Contracts) {
 		Description: "A pupil without a state loses their record." + always + ", version-conflict, learning-unscored.", Errors: []int{409, 412, 428},
 	}, h.saveWork)
 	app.Handle[rubricInput, app.PrivateBody[Assignment]](c, "unit", "learning.assignment.update", huma.Operation{
-		OperationID: "setAssignmentRubric", Method: "PUT", Path: one + "/rubric", Summary: "Score an assignment with a rubric", RequestBody: body("The rubric."),
+		OperationID: "setAssignmentRubric", Method: "PUT", Path: one + "/rubric", Summary: "Nilai tugas dengan rubrik", RequestBody: body("The rubric."),
 		Description: "Before the first score; its highest total is 100." + always + ", version-conflict, learning-unscored, rubric-points, rubric-scored, rubric-retired.", Errors: []int{409, 412, 428},
 	}, h.setRubric)
 	app.Handle[sendInput, app.PrivateBody[AssignmentSent]](c, "unit", "learning.assignment.update", huma.Operation{

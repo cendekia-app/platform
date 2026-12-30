@@ -3507,6 +3507,7 @@
   "rub_level_add": "Tambah tingkat",
   "rub_level_remove": "Hapus tingkat {n} pada kriteria {criterion}",
   "rub_points": "Skor",
+  "rub_points_range": "Isi angka 0 sampai 100",
   "rub_description": "Penjelasan (boleh kosong)",
   "rub_most_is": "Skor tertinggi: {most}",
   "rub_most_hint": "Untuk tugas dan kolom nilai harus 100. Untuk soal uraian harus sama dengan skor soalnya.",

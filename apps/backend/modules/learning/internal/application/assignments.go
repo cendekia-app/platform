@@ -261,8 +261,15 @@ func (s *Service) write(ctx context.Context, id value.ID, version int32, fn func
 	return sheet, err
 }
 
-func recorded(rows []PupilRow, is func(d.Work) bool) bool {
-	return slices.ContainsFunc(rows, func(r PupilRow) bool { return is(r.Work) })
+// scored reports whether any pupil has a score here, also one who left the class since.
+func scored(ctx context.Context, tx Session, assignment value.ID) (bool, error) {
+	work, err := tx.Work(ctx, assignment)
+	for _, w := range work {
+		if w.Score != nil {
+			return true, err
+		}
+	}
+	return false, err
 }
 
 // SaveAssignment changes the text and the days. An assignment with scores stays one that is scored.
@@ -275,8 +282,14 @@ func (s *Service) SaveAssignment(ctx context.Context, version int32, a d.Assignm
 		if err != nil {
 			return Change{}, err
 		}
-		if sheet.Scored && !next.Scored && recorded(sheet.Rows, func(w d.Work) bool { return w.Score != nil }) {
-			return Change{}, d.ErrHasWork
+		if sheet.Scored && !next.Scored {
+			given, err := scored(ctx, tx, sheet.ID)
+			if err != nil {
+				return Change{}, err
+			}
+			if given {
+				return Change{}, d.ErrHasWork
+			}
 		}
 		if sheet.OnScreen && !next.OnScreen && slices.ContainsFunc(sheet.Rows, func(r PupilRow) bool { return r.Answer != nil }) {
 			return Change{}, d.ErrHasWork
@@ -312,8 +325,11 @@ func (s *Service) SetRubric(ctx context.Context, id value.ID, version int32, rub
 		if !sheet.Scored {
 			return Change{}, d.ErrUnscored
 		}
-		scored := recorded(sheet.Rows, func(w d.Work) bool { return w.Score != nil })
-		if err := tx.Rubrics().Put(ctx, grading.RubricWork{Kind: grading.OnAssignment, ID: id}, rubric, grading.MostPoints, "", scored); err != nil {
+		given, err := scored(ctx, tx, id)
+		if err != nil {
+			return Change{}, err
+		}
+		if err := tx.Rubrics().Put(ctx, grading.RubricWork{Kind: grading.OnAssignment, ID: id}, rubric, grading.MostPoints, given); err != nil {
 			return Change{}, err
 		}
 		return Change{Action: "learning.assignment.rubric", Fields: map[string]any{"attached": rubric != (value.ID{})}}, tx.SaveAssignment(ctx, &sheet.Assignment)
@@ -353,7 +369,7 @@ func (s *Service) SaveWork(ctx context.Context, id value.ID, version int32, rows
 				return Change{}, err
 			}
 			// A record is what the family reads at once.
-			if err := tx.Rubrics().Publish(ctx, grading.OnAssignment, id, grading.RubricHeading{Title: sheet.Title}); err != nil {
+			if err := tx.Rubrics().Publish(ctx, grading.OnAssignment, id, grading.RubricPublication{Heading: grading.RubricHeading{Title: sheet.Title}}); err != nil {
 				return Change{}, err
 			}
 		}

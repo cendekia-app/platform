@@ -1840,7 +1840,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Score an assignment with a rubric
+      summary: Nilai tugas dengan rubrik
       tags:
         - learning
       x-permission: learning.assignment.update

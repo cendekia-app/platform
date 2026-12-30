@@ -12,16 +12,22 @@ function JudgedScore({
   title,
   text,
   low,
+  cell,
+  onKeyDown,
   onScore,
 }: {
   title: string;
   text: string;
   low: boolean;
+  cell: string;
+  onKeyDown: KeyboardEventHandler<HTMLElement>;
   onScore: () => void;
 }) {
   return (
     <Button
+      data-cell={cell}
       className="w-16 tabular"
+      onKeyDown={onKeyDown}
       aria-label={m.rub_cell({ title, score: text || m.rub_score_none() })}
       onClick={onScore}
     >
@@ -50,7 +56,7 @@ export function ScoreCell({
   /** Its place, for moving with the keyboard. */
   cell: string;
   onType: (text: string) => void;
-  onKeyDown: KeyboardEventHandler<HTMLInputElement>;
+  onKeyDown: KeyboardEventHandler<HTMLElement>;
   /** Opens the rubric of the column, whose levels give the score. */
   onScore: () => void;
 }) {
@@ -67,6 +73,8 @@ export function ScoreCell({
           title={m.grd_cell({ title: assessment.title, name: pupil.name })}
           text={text}
           low={low}
+          cell={cell}
+          onKeyDown={onKeyDown}
           onScore={onScore}
         />
       ) : editable ? (

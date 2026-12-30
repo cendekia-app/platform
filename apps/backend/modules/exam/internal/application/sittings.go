@@ -181,7 +181,9 @@ func (sheet *AnswerSheet) load(ctx context.Context, tx Session, me Person, pupil
 	sheet.Rubrics = make(map[value.ID]grading.RubricUse, len(uses))
 	for _, u := range uses {
 		// A copy of a question that changed or left the paper since no longer applies.
-		if at := slices.IndexFunc(paper.Items, func(i d.Item) bool { return i.ID == u.Part }); at >= 0 && grading.RubricMost(u.Criteria) == paper.Items[at].Most() {
+		if slices.ContainsFunc(paper.Items, func(i d.Item) bool {
+			return i.ID == u.Part && i.Question.Kind == d.Essay && i.Most() == grading.RubricMost(u.Criteria)
+		}) {
 			sheet.Rubrics[u.Part] = u
 		}
 	}
@@ -319,11 +321,6 @@ func pointsOnly(p d.Paper, c PupilChange) bool {
 
 func accept(p d.Paper, rubrics map[value.ID]grading.RubricUse, c PupilChange) (PupilAnswers, error) {
 	out := PupilAnswers{Student: c.Student, Absent: c.Absent, Levels: map[value.ID][]int32{}}
-	if c.Absent {
-		for item := range rubrics {
-			out.Levels[item] = nil
-		}
-	}
 	seen := map[int]bool{}
 	for _, a := range c.Answers {
 		if a.Item < 1 || a.Item > len(p.Items) || seen[a.Item] {
@@ -343,6 +340,11 @@ func accept(p d.Paper, rubrics map[value.ID]grading.RubricUse, c PupilChange) (P
 			return out, err
 		}
 		out.Save = append(out.Save, r)
+	}
+	if c.Absent { // Nothing a pupil who was away has stays, whatever came along.
+		for item := range rubrics {
+			out.Levels[item] = nil
+		}
 	}
 	return out, nil
 }
@@ -439,7 +441,7 @@ func (s *Service) SetRubric(ctx context.Context, id value.ID, version int32, num
 			scored = scored || ok
 		}
 		work := grading.RubricWork{Kind: grading.OnQuestion, ID: id, Part: item.ID}
-		if err := tx.Rubrics().Put(ctx, work, rubric, item.Most(), "Soal "+strconv.Itoa(number), scored); err != nil {
+		if err := tx.Rubrics().Put(ctx, work, rubric, item.Most(), scored); err != nil {
 			return Change{}, err
 		}
 		if err := tx.SaveSitting(ctx, &sheet.Sitting); err != nil {
@@ -500,7 +502,12 @@ func (s *Service) Send(ctx context.Context, id value.ID, version int32, m Marks)
 		}
 		// The essay levels reach a family with the marks, not before.
 		if len(sheet.Rubrics) > 0 {
-			if err := tx.Rubrics().Publish(ctx, grading.OnQuestion, id, grading.RubricHeading{Title: sheet.Paper.Title}); err != nil {
+			labels := make(map[value.ID]string, len(sheet.Paper.Items))
+			for i, item := range sheet.Paper.Items {
+				labels[item.ID] = "Soal " + strconv.Itoa(i+1)
+			}
+			p := grading.RubricPublication{Heading: grading.RubricHeading{Title: sheet.Paper.Title}, Labels: labels, Pupils: seen}
+			if err := tx.Rubrics().Publish(ctx, grading.OnQuestion, id, p); err != nil {
 				return Change{}, err
 			}
 		}

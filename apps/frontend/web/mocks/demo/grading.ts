@@ -486,7 +486,7 @@ export const demoGradingHandlers = [
     open(request).rubrics.unshift(rubric);
     return HttpResponse.json(rubric, { status: 201 });
   }),
-  http.put(`${grading}/rubrics/:id`, async ({ request, params }) => {
+  http.patch(`${grading}/rubrics/:id`, async ({ request, params }) => {
     const rubric = open(request).rubrics.find(({ id }) => id === params.id);
     if (!rubric) return missing();
     const body = (await request.json()) as RubricUpdate;

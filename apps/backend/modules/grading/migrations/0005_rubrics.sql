@@ -8,6 +8,7 @@ CREATE TABLE rubric (
     criteria       jsonb NOT NULL CHECK (jsonb_typeof(criteria) = 'array' AND jsonb_array_length(criteria) BETWEEN 1 AND 10),
     retired        boolean NOT NULL DEFAULT false,
     submission_key text NOT NULL,
+    submitted      jsonb NOT NULL,  -- what the key was first used for
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     UNIQUE (unit_id, id),
     UNIQUE (unit_id, author_id, submission_key)
@@ -20,7 +21,6 @@ CREATE TABLE rubric_use (
     kind     text NOT NULL CHECK (kind IN ('assessment', 'assignment', 'question')),
     work_id  uuid NOT NULL,
     part_id  uuid NOT NULL,  -- the question of a sitting, otherwise zero
-    label    text NOT NULL DEFAULT '' CHECK (length(label) <= 40),
     criteria jsonb NOT NULL CHECK (jsonb_typeof(criteria) = 'array'),
     PRIMARY KEY (unit_id, kind, work_id, part_id)
 );
@@ -49,6 +49,8 @@ BEGIN
         EXECUTE format('CREATE POLICY %I ON %I USING (unit_id = (SELECT tenancy.current_unit())
             OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
             WITH CHECK (unit_id = (SELECT tenancy.current_unit()))', t || '_tenant', t);
+        EXECUTE format('CREATE POLICY %I ON %I AS RESTRICTIVE FOR DELETE
+            USING (unit_id = (SELECT tenancy.current_unit()))', t || '_delete', t);
     END LOOP;
 END
 $$;
@@ -56,7 +58,7 @@ $$;
 
 GRANT SELECT, INSERT ON rubric, rubric_use, rubric_mark TO cendekia_app;
 GRANT UPDATE (title, criteria, retired, version) ON rubric TO cendekia_app;
-GRANT UPDATE (label, criteria), DELETE ON rubric_use TO cendekia_app;
+GRANT UPDATE (criteria), DELETE ON rubric_use TO cendekia_app;
 GRANT UPDATE (levels, published), DELETE ON rubric_mark TO cendekia_app;
 
 -- A family reads only what was published about its own child.

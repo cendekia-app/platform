@@ -57,6 +57,16 @@ export function judgeCell(
   return keep(drafts, pupil, { ...draft, cells, levels });
 }
 
+/** Levels picked on another wording of a rubric say nothing about this one. */
+export const withoutLevels = (drafts: Drafts, pupils: readonly ExamPupil[]): Drafts =>
+  pupils
+    .filter(({ studentId }) => drafts[studentId]?.levels)
+    .reduce((now, pupil) => {
+      const { levels, cells, ...rest } = now[pupil.studentId] ?? { cells: {} };
+      const typed = Object.entries(cells).filter(([number]) => !levels?.[Number(number)]);
+      return keep(now, pupil, { ...rest, cells: Object.fromEntries(typed) });
+    }, drafts);
+
 export const isAbsent = (pupil: ExamPupil, draft?: Draft) => draft?.absent ?? pupil.absent;
 
 /** Brings a typed answer to the form it is saved in; undefined when the question has no such answer. */

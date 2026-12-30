@@ -63,6 +63,15 @@ async function letGuardianIn(
   return page;
 }
 
+/** Opens the page again and gives the levels of grade book columns the family gets. */
+async function publishedTo(page: Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/grading/family/rubric-results") && r.ok()),
+    page.reload(),
+  ]);
+  return ((await response.json()) as { items: unknown[] }).items;
+}
+
 /** The level picked on each criterion: 50 and 30 of 50 each. */
 async function judge(page: Page, submit: string) {
   const dialog = page.getByRole("dialog").filter({ has: page.getByRole("radiogroup") });
@@ -308,9 +317,12 @@ for (const { width, group, homeroom, student, guardian } of journeys) {
     await shot("09-murid-tugas", reader);
     await reader.keyboard.press("Escape");
     const results = reader.getByRole("region", { name: "Penilaian rubrik" });
+    expect(await publishedTo(reader)).toEqual([]);
+    await expect(tasks).toBeVisible();
     await expect(results).toHaveCount(0);
     const parent = await letGuardianIn(browser, guardian, pupils[0]!, width);
     const theirs = parent.getByRole("region", { name: "Penilaian rubrik" });
+    expect(await publishedTo(parent)).toEqual([]);
     await expect(parent.getByRole("region", { name: "Tugas" })).toBeVisible();
     await expect(theirs).toHaveCount(0);
 

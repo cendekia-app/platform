@@ -93,6 +93,9 @@ func (r Rubric) Clean() (Rubric, error) {
 		if err != nil {
 			return r, err
 		}
+		if slices.ContainsFunc(criteria[:i], func(o Criterion) bool { return strings.EqualFold(o.Name, clean.Name) }) {
+			return r, &FieldError{"body.criteria", "Nama kriteria tidak boleh sama"}
+		}
 		criteria[i] = clean
 	}
 	r.Criteria = criteria
@@ -122,6 +125,9 @@ func (c Criterion) clean() (Criterion, error) {
 		if l.Points < 0 || l.Points > MostPoints {
 			return c, &FieldError{"body.criteria", "Skor tiap tingkat antara 0 dan 100"}
 		}
+		if slices.ContainsFunc(c.Levels[:n], func(o Level) bool { return strings.EqualFold(o.Name, l.Name) }) {
+			return c, &FieldError{"body.criteria", "Nama tingkat dalam satu kriteria tidak boleh sama"}
+		}
 		c.Levels[n] = l
 	}
 	return c, nil
@@ -136,7 +142,6 @@ type Work struct {
 // RubricUse is the copy of a rubric on one work, with the levels chosen per pupil.
 type RubricUse struct {
 	Work
-	Label    string
 	Criteria []Criterion
 	Levels   map[value.ID][]int32
 }
@@ -215,8 +220,15 @@ type ChildResult struct {
 	Result PublishedLevels
 }
 
+// Publication says what families read about one work.
+type Publication struct {
+	Heading
+	Labels map[value.ID]string // the question each part is now, for the work of a sitting
+	Pupils []value.ID          // nil publishes everybody's
+}
+
 // Publish is the result of one pupil under this use, or false when they have no levels.
-func (u RubricUse) Publish(student value.ID, head Heading) (PublishedLevels, bool) {
+func (u RubricUse) Publish(student value.ID, p Publication) (PublishedLevels, bool) {
 	rows := judged(u.Criteria, u.Levels[student])
-	return PublishedLevels{Heading: head, Label: u.Label, Criteria: rows}, rows != nil
+	return PublishedLevels{Heading: p.Heading, Label: p.Labels[u.Part], Criteria: rows}, rows != nil
 }
