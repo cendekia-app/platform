@@ -86,3 +86,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0085   | [School events](0085-school-events.md)                                                         | v1.0.0         | EP-70                      | Adopted  |
 | 0086   | [School meals](0086-school-meals.md)                                                           | v1.0.0         | EP-70                      | Adopted  |
 | 0095   | [Release acceptance](0095-release-acceptance.md)                                               | v1.0.0         | EP-72                      | Adopted  |
+| 0096   | [Score rubrics](0096-score-rubrics.md)                                                         | v0.6.0         | EP-40                      | Adopted  |

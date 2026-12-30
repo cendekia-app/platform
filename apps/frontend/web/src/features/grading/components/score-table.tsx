@@ -1,4 +1,4 @@
-import type { Gradebook, GradebookPupil } from "@cendekia/api-client/grading";
+import type { Gradebook, GradebookAssessment, GradebookPupil } from "@cendekia/api-client/grading";
 import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
 
@@ -16,10 +16,12 @@ export type EntryProps = {
   pupils: GradebookPupil[];
   /** Opens one pupil for remedial scores, excusing and the description. */
   onPupil?: (pupil: GradebookPupil) => void;
+  /** Scores one cell of a column with a rubric. */
+  onScore: (pupil: GradebookPupil, assessment: GradebookAssessment) => void;
 };
 
 /** Every assessment of every pupil. Enter and the arrow keys move between cells, as in a spreadsheet. */
-export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryProps) {
+export function ScoreTable({ book, scores, editable, pupils, onPupil, onScore }: EntryProps) {
   const { table, move } = useCellKeys(pupils.length, book.plan.length);
   const weighted = book.method === "weighted";
 
@@ -36,6 +38,9 @@ export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryPro
               {book.plan.map((a) => (
                 <th key={a.id} scope="col" className="w-28 min-w-24 text-center" title={a.topic}>
                   <span className="line-clamp-2">{a.title}</span>
+                  {a.rubric && (
+                    <span className="block font-normal text-faint-foreground">{m.rub_tag()}</span>
+                  )}
                   {weighted && (
                     <span className="block font-normal text-faint-foreground">
                       {m.grd_weight_of({ weight: a.weight })}
@@ -68,6 +73,7 @@ export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryPro
                         cell={`${row}:${column}`}
                         onType={(text) => scores.type(pupil, assessment.id, text)}
                         onKeyDown={move}
+                        onScore={() => onScore(pupil, assessment)}
                       />
                     </td>
                   ))}

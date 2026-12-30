@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import {
   invalidCount,
   isFull,
+  judgeCell,
   markAbsent,
   missingCount,
   readAnswer,
@@ -11,6 +12,7 @@ import {
   shown,
   toChanges,
   typeCell,
+  withoutLevels,
 } from "./answers";
 import type { Kind } from "./question";
 
@@ -141,4 +143,25 @@ test("a row without answers or without NIS changes nobody", () => {
   const found = readTable("NIS\tNama\t1\n1002\tBudi\t\n\tAyu\tA\n", items, [unnumbered, budi]);
   expect(found.drafts).toEqual({});
   expect(found.unknown).toEqual([]);
+});
+
+const level = (points: number) => ({ name: String(points), description: "", points });
+
+test("the levels of an essay rubric are sent in place of its points", () => {
+  const judged = {
+    ...essay,
+    rubric: [
+      { name: "A", levels: [level(2), level(5)] },
+      { name: "B", levels: [level(2), level(5)] },
+    ],
+  };
+  const drafts = judgeCell({}, ayu, judged, [1, 0]);
+  expect(shown(judged, ayu, drafts.a)).toBe("7");
+  expect(toChanges([judged], [ayu], drafts).items[0]?.answers).toEqual([
+    { number: 5, levels: [1, 0] },
+  ]);
+  expect(judgeCell(drafts, ayu, judged, undefined)).toEqual({});
+  // Another wording of the rubric: what was picked on the old one goes.
+  expect(withoutLevels(drafts, [ayu])).toEqual({});
+  expect(markAbsent(drafts, ayu, true).a).toEqual({ absent: true, cells: {} });
 });

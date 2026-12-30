@@ -21,14 +21,19 @@ var errNoDatabase = fault(501, "not-implemented", "Fitur ini belum tersedia")
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	domain.ErrOff:          fault(403, "grading-off", "Nilai dan rapor belum dibuka untuk sekolah ini"),
-	domain.ErrNoStaff:      fault(409, "grading-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
-	domain.ErrNotFound:     fault(404, "not-found", "Data tidak ditemukan"),
-	domain.ErrLocked:       fault(409, "gradebook-locked", "Nilai sudah dikirim dan tidak bisa diubah"),
-	domain.ErrNotHandedIn:  fault(409, "gradebook-not-handed-in", "Nilai ini belum dikirim"),
-	domain.ErrReportLocked: fault(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
-	domain.ErrReportState:  fault(409, "report-state", "Status rapor sudah berubah"),
-	domain.ErrUnavailable:  fault(503, "grading-unavailable", "Data nilai belum bisa diperiksa"),
+	domain.ErrOff:           fault(403, "grading-off", "Nilai dan rapor belum dibuka untuk sekolah ini"),
+	domain.ErrNoStaff:       fault(409, "grading-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
+	domain.ErrNotFound:      fault(404, "not-found", "Data tidak ditemukan"),
+	domain.ErrLocked:        fault(409, "gradebook-locked", "Nilai sudah dikirim dan tidak bisa diubah"),
+	domain.ErrNotHandedIn:   fault(409, "gradebook-not-handed-in", "Nilai ini belum dikirim"),
+	domain.ErrReportLocked:  fault(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
+	domain.ErrReportState:   fault(409, "report-state", "Status rapor sudah berubah"),
+	domain.ErrRubricPoints:  fault(422, "rubric-points", "Skor tertinggi rubrik tidak cocok"),
+	domain.ErrRubricScored:  fault(409, "rubric-scored", "Sudah ada skor, rubrik tidak bisa diganti"),
+	domain.ErrRubricRetired: fault(409, "rubric-retired", "Rubrik ini sudah dipensiunkan"),
+	domain.ErrKeyReused:     fault(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	domain.ErrRubricSourced: fault(409, "rubric-sourced", "Kolom ini diisi dari tugas atau ujian"),
+	domain.ErrUnavailable:   fault(503, "grading-unavailable", "Data nilai belum bisa diperiksa"),
 }
 
 func problem(err error) error {
@@ -160,8 +165,9 @@ func (h Handler) savePlan(ctx context.Context, in *planInput) (*result[Gradebook
 }
 
 func (h Handler) saveScores(ctx context.Context, in *scoresInput) (*result[Gradebook], error) {
-	marks := make([]domain.Mark, len(in.Body.Scores))
+	marks, levels := make([]domain.Mark, len(in.Body.Scores)), make([][]int32, len(in.Body.Scores))
 	for i, s := range in.Body.Scores {
+		levels[i] = s.Levels
 		marks[i] = domain.Mark{Student: s.StudentID, Assessment: s.AssessmentID, Score: s.Score, Remedial: s.Remedial, Excused: s.Excused}
 	}
 	texts := make(map[value.ID]string, len(in.Body.Descriptions))
@@ -169,7 +175,7 @@ func (h Handler) saveScores(ctx context.Context, in *scoresInput) (*result[Grade
 		texts[d.StudentID] = d.Description
 	}
 	return h.book(ctx, func() (application.Sheet, error) {
-		return h.service.SaveScores(ctx, in.Teaching, in.Semester, version(in.Match), marks, texts)
+		return h.service.SaveScores(ctx, in.Teaching, in.Semester, version(in.Match), marks, levels, texts)
 	})
 }
 

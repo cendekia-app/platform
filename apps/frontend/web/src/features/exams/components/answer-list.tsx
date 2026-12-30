@@ -15,8 +15,9 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
+import { RubricScoreButton } from "~/components/rubric/rubric-score-button";
 
-import { isAbsent, missingCount, shown, tapLetter, tapLine } from "../model/answers";
+import { isAbsent, levelsOf, missingCount, shown, tapLetter, tapLine } from "../model/answers";
 import { canType, isWorking } from "../model/progress";
 import { hasKey, letter } from "../model/question";
 import type { EntryProps } from "./answer-table";
@@ -73,12 +74,24 @@ export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
                       <span className="w-6 shrink-0 pt-2.5 text-sm font-semibold tabular">
                         {item.number}
                       </span>
-                      <TapAnswer
-                        item={item}
-                        value={shown(item, pupil, answers.drafts[pupil.studentId])}
-                        disabled={!editable || !canType(item, pupil)}
-                        onChange={(text) => answers.type(pupil, item, text)}
-                      />
+                      {item.rubric ? (
+                        <RubricScoreButton
+                          className="w-24"
+                          title={m.exm_points_for({ number: item.number })}
+                          criteria={item.rubric}
+                          chosen={levelsOf(item, pupil, answers.drafts[pupil.studentId])}
+                          score={shown(item, pupil, answers.drafts[pupil.studentId])}
+                          disabled={!editable || !canType(item, pupil)}
+                          onPick={(levels) => answers.judge(pupil, item, levels)}
+                        />
+                      ) : (
+                        <TapAnswer
+                          item={item}
+                          value={shown(item, pupil, answers.drafts[pupil.studentId])}
+                          disabled={!editable || !canType(item, pupil)}
+                          onChange={(text) => answers.type(pupil, item, text)}
+                        />
+                      )}
                     </li>
                   ))}
                 </ol>

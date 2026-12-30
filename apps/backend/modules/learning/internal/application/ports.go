@@ -95,6 +95,8 @@ type Progress struct {
 type Session interface {
 	// Send puts the marks in the grade book in this transaction and returns how many it took.
 	Send(ctx context.Context, m Marks) (int, error)
+	// Rubrics are kept by grading, in this transaction (0096).
+	Rubrics() grading.RubricUses
 	Plans(ctx context.Context, f PlanFilter) ([]d.Plan, error)
 	// AddPlan reports false when the key was used before.
 	AddPlan(ctx context.Context, p d.Plan, key string) (bool, error)

@@ -76,6 +76,11 @@ type (
 		app.ReadVersion
 		Body AssignmentWork
 	}
+	rubricInput struct {
+		AssignmentPath
+		app.ReadVersion
+		Body AssignmentRubric
+	}
 	sendInput struct {
 		AssignmentPath
 		app.ReadVersion
@@ -151,6 +156,10 @@ func (h Handler) assignmentContracts(c app.Contracts) {
 		OperationID: "saveAssignmentWork", Method: "PATCH", Path: one + "/work", Summary: "Record who handed in what, and scores", RequestBody: body("Only pupils whose record changes."),
 		Description: "A pupil without a state loses their record." + always + ", version-conflict, learning-unscored.", Errors: []int{409, 412, 428},
 	}, h.saveWork)
+	app.Handle[rubricInput, app.PrivateBody[Assignment]](c, "unit", "learning.assignment.update", huma.Operation{
+		OperationID: "setAssignmentRubric", Method: "PUT", Path: one + "/rubric", Summary: "Nilai tugas dengan rubrik", RequestBody: body("The rubric."),
+		Description: "Before the first score; its highest total is 100." + always + ", version-conflict, learning-unscored, rubric-points, rubric-scored, rubric-retired.", Errors: []int{409, 412, 428},
+	}, h.setRubric)
 	app.Handle[sendInput, app.PrivateBody[AssignmentSent]](c, "unit", "learning.assignment.update", huma.Operation{
 		OperationID: "sendAssignmentScores", Method: "POST", Path: one + "/send", Summary: "Send the scores to the grade book", DefaultStatus: 200, RequestBody: body("How the assessment counts there."),
 		Description: "Sending again updates the name, topic and scores of the same assessment; its kind and weight in the grade book and remedial scores stay." + always + ", version-conflict, learning-incomplete, learning-unscored, gradebook-locked, report-locked, gradebook-narrative, gradebook-full.", Errors: []int{409, 412, 428},

@@ -5,6 +5,8 @@ import { Select } from "@cendekia/ui/components/select";
 import { cn } from "@cendekia/ui/lib/utils";
 import type { KeyboardEvent } from "react";
 
+import { RubricScoreButton } from "~/components/rubric/rubric-score-button";
+
 import type { Work } from "../hooks/use-work";
 import { isScore, shown, stateName, states, type State } from "../model/work";
 
@@ -35,7 +37,19 @@ export function ScoreInput({
   editable,
   onKeyDown,
 }: Props & { onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void }) {
-  const { state, score } = shown(pupil, work.drafts);
+  const { state, score, levels } = shown(pupil, work.drafts);
+  if (work.rubric)
+    return (
+      <RubricScoreButton
+        title={m.lrn_score_of({ name: pupil.name })}
+        className={cn(state === "excused" && "invisible")}
+        criteria={work.rubric}
+        chosen={levels}
+        score={score}
+        disabled={!editable || state === "excused"}
+        onPick={(next) => work.judge(pupil, next)}
+      />
+    );
   return (
     <Input
       aria-label={m.lrn_score_of({ name: pupil.name })}

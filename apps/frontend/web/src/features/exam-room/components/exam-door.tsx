@@ -19,6 +19,7 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 
 import { useCommand } from "~/components/forms/use-command";
 import { Words } from "~/components/questions/words";
+import { RubricLevels } from "~/components/rubric/rubric-levels";
 import { readExamDraft } from "~/lib/exam-drafts";
 import { deviceZone } from "~/lib/zoned-time";
 
@@ -130,7 +131,7 @@ function Rules({ exam: { guard, held } }: Pick<Props, "exam">) {
 
 /** How it ended: the mark once there is one, and until then that everything arrived. */
 function Ending({ child, exam }: Pick<Props, "child" | "exam">) {
-  const { id, title, subjectName, state, mark, finishedAt, endsAt, closesAt } = exam;
+  const { id, title, subjectName, state, mark, rubrics, finishedAt, endsAt, closesAt } = exam;
   const [left, count] = useState(0);
   useEffect(() => {
     void readExamDraft(child, id).then(({ waiting }) => count(Object.keys(waiting).length));
@@ -181,6 +182,12 @@ function Ending({ child, exam }: Pick<Props, "child" | "exam">) {
           </p>
         )}
       </div>
+      {rubrics?.map((one) => (
+        <section key={one.label} className="w-full max-w-md border-t pt-4 text-left">
+          <h2 className="mb-2 font-semibold">{one.label}</h2>
+          <RubricLevels criteria={one.criteria} />
+        </section>
+      ))}
       {inLockedBrowser() && (
         <Button asChild className="min-h-11">
           <a href="/my-children?seb=quit">{m.exr_browser_quit()}</a>

@@ -1,4 +1,4 @@
-import type { Gradebook, GradebookPupil } from "@cendekia/api-client/grading";
+import type { Gradebook, GradebookAssessment, GradebookPupil } from "@cendekia/api-client/grading";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
@@ -9,7 +9,7 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
-import { ListChecksIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
+import { ListChecksIcon, RowsIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -31,6 +31,7 @@ import { type Beside, NarrativeList } from "./narrative-list";
 import { PlanSheet } from "./plan-sheet";
 import { PupilSheet } from "./pupil-sheet";
 import { ScoreColumn } from "./score-column";
+import { ColumnRubric, type Judging, JudgeCell } from "./score-rubric";
 import { ScoreTable } from "./score-table";
 
 export type ScoreAccess = { update: boolean; submit: boolean; back: boolean };
@@ -76,7 +77,7 @@ export function ScorePage(props: Props) {
   );
 }
 
-type Asking = "plan" | "submit" | "short" | "return" | GradebookPupil;
+type Asking = "plan" | "rubric" | "submit" | "short" | "return" | Judging | GradebookPupil;
 
 /** What this person may do with the book as it stands. */
 function movesOf(book: Gradebook, can: ScoreAccess) {
@@ -88,9 +89,36 @@ function movesOf(book: Gradebook, can: ScoreAccess) {
     editable,
     planned,
     plan: editable && !narrative && planned,
+    rubric: editable && !narrative && book.plan.some((assessment) => !assessment.sourced),
     submit: editable && can.submit && planned && book.items.length > 0,
     giveBack: can.back && book.canReturn && book.status === "submitted",
   };
+}
+
+/** How the book is scored: its assessments, and the rubric of a column. */
+function SetUp({
+  rubric,
+  dirty,
+  onAsk,
+}: {
+  rubric: boolean;
+  dirty: boolean;
+  onAsk: (asking: "plan" | "rubric") => void;
+}) {
+  return (
+    <>
+      <Button onClick={() => onAsk("plan")} disabled={dirty}>
+        <SlidersHorizontalIcon aria-hidden />
+        {m.grd_plan()}
+      </Button>
+      {rubric && (
+        <Button onClick={() => onAsk("rubric")} disabled={dirty}>
+          <RowsIcon aria-hidden />
+          {m.rub_name()}
+        </Button>
+      )}
+    </>
+  );
 }
 
 function Book({ unit, semester, book, can, beside, onDirty, onBack }: Props & { book: Gradebook }) {
@@ -113,12 +141,8 @@ function Book({ unit, semester, book, can, beside, onDirty, onBack }: Props & { 
   const giveBack = moves.giveBack && (
     <Button onClick={() => ask("return")}>{m.grd_return()}</Button>
   );
-  const plan = moves.plan && (
-    <Button onClick={() => ask("plan")} disabled={dirty}>
-      <SlidersHorizontalIcon aria-hidden />
-      {m.grd_plan()}
-    </Button>
-  );
+  // A rubric goes on an assessment, so only where there is a plan to change.
+  const setUp = moves.plan && <SetUp rubric={moves.rubric} dirty={dirty} onAsk={ask} />;
   const state = bookState(book);
   const close = () => ask(undefined);
   return (
@@ -137,9 +161,9 @@ function Book({ unit, semester, book, can, beside, onDirty, onBack }: Props & { 
           ...(book.mine || !book.staffName ? [] : [book.staffName]),
         ]}
         actions={
-          (plan || submit || giveBack) && (
+          (setUp || submit || giveBack) && (
             <>
-              {plan}
+              {setUp}
               {giveBack}
               {submit && <span className="contents max-sm:hidden">{submit}</span>}
             </>
@@ -149,7 +173,16 @@ function Book({ unit, semester, book, can, beside, onDirty, onBack }: Props & { 
       <Standing book={book} />
       <Block className="flex flex-1 flex-col gap-3">
         {planned ? (
-          <Entry book={book} scores={scores} editable={editable} beside={beside} onPupil={ask} />
+          <Entry
+            book={book}
+            scores={scores}
+            editable={editable}
+            beside={beside}
+            onPupil={ask}
+            onScore={(pupil, assessment) =>
+              ask({ studentId: pupil.studentId, assessmentId: assessment.id })
+            }
+          />
         ) : (
           <NoPlan editable={editable} onPlan={() => ask("plan")} />
         )}
@@ -258,7 +291,30 @@ function Asked({
           }}
         />
       )}
-      {typeof asking === "object" && (
+      {asking === "rubric" && (
+        <ColumnRubric
+          unit={unit}
+          book={book}
+          onSaved={done(m.rub_attached())}
+          onClose={() => {
+            close();
+            scores.reload();
+          }}
+        />
+      )}
+      {typeof asking === "object" && "assessmentId" in asking && (
+        <JudgeCell
+          unit={unit}
+          book={book}
+          cell={asking}
+          onSaved={done(m.grd_saved())}
+          onClose={() => {
+            close();
+            scores.reload();
+          }}
+        />
+      )}
+      {typeof asking === "object" && "name" in asking && (
         <PupilSheet
           unit={unit}
           book={book}
@@ -290,12 +346,14 @@ function Entry({
   editable,
   beside,
   onPupil,
+  onScore,
 }: {
   book: Gradebook;
   scores: Scores;
   editable: boolean;
   beside?: Beside;
   onPupil: (pupil: GradebookPupil) => void;
+  onScore: (pupil: GradebookPupil, assessment: GradebookAssessment) => void;
 }) {
   const wide = useMediaQuery("(min-width: 768px)");
   const [term, search] = useState("");
@@ -310,7 +368,14 @@ function Entry({
       (!left || left.has(pupil.studentId)) &&
       `${pupil.name} ${pupil.nis}`.toLowerCase().includes(term.trim().toLowerCase()),
   );
-  const shared = { book, scores, editable, pupils, onPupil: editable ? onPupil : undefined };
+  const shared = {
+    book,
+    scores,
+    editable,
+    pupils,
+    onPupil: editable ? onPupil : undefined,
+    onScore,
+  };
   const Sheet = wide ? ScoreTable : ScoreColumn;
   return (
     <Card>

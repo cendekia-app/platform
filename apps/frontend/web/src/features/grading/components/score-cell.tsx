@@ -1,10 +1,40 @@
 import type { GradebookAssessment, GradebookPupil } from "@cendekia/api-client/grading";
 import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
 import { Input } from "@cendekia/ui/components/input";
 import { cn } from "@cendekia/ui/lib/utils";
 import type { KeyboardEventHandler } from "react";
 
 import { markOf, parseScore, shownText, type PupilDraft } from "../model/scores";
+
+/** A score from a rubric is not typed: the cell opens the levels. */
+function JudgedScore({
+  title,
+  text,
+  low,
+  cell,
+  onKeyDown,
+  onScore,
+}: {
+  title: string;
+  text: string;
+  low: boolean;
+  cell: string;
+  onKeyDown: KeyboardEventHandler<HTMLElement>;
+  onScore: () => void;
+}) {
+  return (
+    <Button
+      data-cell={cell}
+      className="w-16 tabular"
+      onKeyDown={onKeyDown}
+      aria-label={m.rub_cell({ title, score: text || m.rub_score_none() })}
+      onClick={onScore}
+    >
+      <span className={cn(low && "text-warning-ink")}>{text || m.rub_cell_empty()}</span>
+    </Button>
+  );
+}
 
 /** One score: a field while the subject is open, otherwise the number. Below the score to reach it is amber. */
 export function ScoreCell({
@@ -16,6 +46,7 @@ export function ScoreCell({
   cell,
   onType,
   onKeyDown,
+  onScore,
 }: {
   pupil: GradebookPupil;
   assessment: GradebookAssessment;
@@ -25,7 +56,9 @@ export function ScoreCell({
   /** Its place, for moving with the keyboard. */
   cell: string;
   onType: (text: string) => void;
-  onKeyDown: KeyboardEventHandler<HTMLInputElement>;
+  onKeyDown: KeyboardEventHandler<HTMLElement>;
+  /** Opens the rubric of the column, whose levels give the score. */
+  onScore: () => void;
 }) {
   const mark = markOf(pupil, assessment.id);
   if (mark?.excused)
@@ -35,7 +68,16 @@ export function ScoreCell({
   const low = typeof score === "number" && Math.max(score, mark?.remedial ?? 0) < passing;
   return (
     <span className="inline-flex flex-col items-center gap-0.5">
-      {editable ? (
+      {editable && assessment.rubric ? (
+        <JudgedScore
+          title={m.grd_cell({ title: assessment.title, name: pupil.name })}
+          text={text}
+          low={low}
+          cell={cell}
+          onKeyDown={onKeyDown}
+          onScore={onScore}
+        />
+      ) : editable ? (
         <Input
           data-cell={cell}
           aria-label={m.grd_cell({ title: assessment.title, name: pupil.name })}

@@ -37,6 +37,8 @@ type Sheet struct {
 	Term   Term
 	Rows   []Row
 	Report d.Report
+	// Rubrics are those on the assessments, by assessment.
+	Rubrics map[value.ID]d.RubricUse
 	// CanReturn means the caller may open a submitted book again.
 	CanReturn bool
 }
@@ -222,7 +224,8 @@ func (sheet *Sheet) load(ctx context.Context, tx Session, pupils []Pupil) error 
 	}
 	sheet.Pupils = len(pupils)
 	sheet.Rows, sheet.Done = rows(sheet.Teaching, sheet.Book, pupils, r)
-	return nil
+	sheet.Rubrics, err = assessmentRubrics(ctx, tx, sheet.Book)
+	return err
 }
 
 // Book opens one subject of a class.
@@ -333,19 +336,24 @@ func (s *Service) SavePlan(ctx context.Context, teaching, semester value.ID, ver
 // longest are the texts a teacher may write: a few sentences beside a score, a page without one.
 const longest, longestNarrative = 1000, 4000
 
-// SaveScores saves the marks and descriptions that changed. An empty text returns to the composed description.
-func (s *Service) SaveScores(ctx context.Context, teaching, semester value.ID, version int32, marks []d.Mark, texts map[value.ID]string) (Sheet, error) {
-	for _, m := range marks {
-		if err := m.Check(); err != nil {
-			return Sheet{}, err
-		}
-	}
+// SaveScores saves the marks and descriptions that changed. An empty text returns to the composed description. levels
+// holds the rubric levels picked for the mark at the same place; the score then follows from them.
+func (s *Service) SaveScores(ctx context.Context, teaching, semester value.ID, version int32, marks []d.Mark, levels [][]int32, texts map[value.ID]string) (Sheet, error) {
 	return s.change(ctx, teaching, semester, version, true, func(tx Session, sheet *Sheet) (Change, error) {
 		if sheet.Book.Status != d.Open {
 			return Change{}, d.ErrLocked
 		}
 		if err := sheet.accept(marks, texts); err != nil {
 			return Change{}, err
+		}
+		keep, err := sheet.judge(marks, levels)
+		if err != nil {
+			return Change{}, err
+		}
+		for work, chosen := range keep {
+			if err := tx.Uses().Keep(ctx, work, chosen); err != nil {
+				return Change{}, err
+			}
 		}
 		if err := tx.SaveBook(ctx, &sheet.Book, d.Person{}); err != nil {
 			return Change{}, err

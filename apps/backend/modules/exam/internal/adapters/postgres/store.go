@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	a "github.com/cendekia-app/platform/apps/backend/modules/exam/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 )
 
 // Trail records a write in the caller's transaction.
@@ -32,6 +33,8 @@ type session struct {
 	Store
 	tx db.TenantTx
 }
+
+func (s session) Rubrics() grading.RubricUses { return grading.Rubrics(s.tx) }
 
 func (s session) Send(ctx context.Context, m a.Marks) (int, error) {
 	return s.SendMarks(ctx, s.tx, m)

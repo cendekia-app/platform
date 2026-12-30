@@ -14,11 +14,15 @@ import type {
   ReportCard,
   ReportEntry,
   ReportPupil,
+  Rubric,
+  RubricForm,
+  RubricUpdate,
   ScoreChanges,
 } from "@cendekia/api-client/grading";
 import { http, HttpResponse } from "msw";
 
 import { finalScore, isComplete } from "~/features/grading/model/scores";
+import { rubricMost, rubricScore } from "~/lib/rubric";
 
 import { familyNames, femaleNames, maleNames } from "./names";
 
@@ -53,6 +57,7 @@ type State = {
   books: Book[];
   reports: Omit<ClassReport, "books" | "subjects" | "subjectsHandedIn">[];
   cards: ReportCard[];
+  rubrics: Rubric[];
 };
 const units = new Map<string, State>();
 
@@ -127,6 +132,7 @@ function seed(): State {
               topic,
               kind: n === 2 ? ("semester" as const) : ("topic" as const),
               weight: n + 1,
+              sourced: false,
             }));
       const book: Book = {
         teachingId: post.id,
@@ -187,7 +193,26 @@ function seed(): State {
       ),
     }),
   );
-  return { subjects, teaching, books, reports, cards: [] };
+  return { subjects, teaching, books, reports, cards: [], rubrics: [sampleRubric()] };
+}
+
+function sampleRubric(): Rubric {
+  const levels = [
+    { name: "Perlu bimbingan", description: "", points: 20 },
+    { name: "Cukup", description: "", points: 35 },
+    { name: "Sangat baik", description: "", points: 50 },
+  ];
+  const criteria = ["Ketepatan", "Penjelasan"].map((name) => ({ name, levels }));
+  return {
+    id: "demo-rubric-1",
+    title: "Proyek matematika",
+    criteria,
+    most: rubricMost(criteria),
+    retired: false,
+    mine: true,
+    authorName: "Rina Lestari",
+    version: 1,
+  };
 }
 
 function open(request: Request): State {
@@ -292,14 +317,19 @@ const classPath = `${grading}/class-reports/:classGroup/:semester`;
 const onBook = (
   path: string,
   method: "put" | "patch" | "post",
-  change: (book: Book, body: unknown, state: State) => Response | undefined,
+  change: (
+    book: Book,
+    body: unknown,
+    state: State,
+    params: Record<string, unknown>,
+  ) => Response | undefined,
 ) =>
   http[method](bookPath + path, async ({ request, params }) => {
     const state = open(request);
     const book = state.books.find(({ teachingId }) => teachingId === params.teaching);
     if (!book) return missing();
     const text = await request.text();
-    const refusal = change(book, text ? JSON.parse(text) : undefined, state);
+    const refusal = change(book, text ? JSON.parse(text) : undefined, state, params);
     if (refusal) return refusal;
     book.version += 1;
     book.items = book.items.map((pupil) => describe(book, pupil));
@@ -392,16 +422,24 @@ export const demoGradingHandlers = [
     const plan = body as GradebookPlan;
     book.method = plan.method;
     book.passing = plan.passing;
+    const before = new Map(book.plan.map((a) => [a.id, a.rubric]));
     book.plan = plan.assessments.map((a) =>
-      Object.assign({}, a, { id: a.id ?? crypto.randomUUID() }),
+      Object.assign({}, a, {
+        id: a.id ?? crypto.randomUUID(),
+        sourced: false,
+        rubric: before.get(a.id ?? ""),
+      }),
     );
     return undefined;
   }),
   onBook("/scores", "patch", (book, body) => {
     const { scores, descriptions } = body as ScoreChanges;
-    for (const { studentId, assessmentId, score, remedial, excused = false } of scores) {
+    for (const change of scores) {
+      const { studentId, assessmentId, levels, remedial, excused = false } = change;
       const pupil = book.items.find((p) => p.studentId === studentId);
       if (!pupil) continue;
+      const rubric = book.plan.find(({ id }) => id === assessmentId)?.rubric;
+      const score = levels && rubric ? rubricScore(rubric, levels) : change.score;
       pupil.scores = pupil.scores.filter((s) => s.assessmentId !== assessmentId);
       if (score !== undefined || excused)
         pupil.scores.push({
@@ -409,6 +447,7 @@ export const demoGradingHandlers = [
           excused,
           ...(score === undefined ? {} : { score }),
           ...(remedial === undefined ? {} : { remedial }),
+          ...(levels ? { levels } : {}),
         });
     }
     for (const { studentId, description } of descriptions) {
@@ -427,6 +466,40 @@ export const demoGradingHandlers = [
   onBook("/return", "post", (book, body) => {
     book.status = "open";
     book.returnReason = (body as { reason: string }).reason;
+    return undefined;
+  }),
+
+  http.get(`${grading}/rubrics`, ({ request }) =>
+    HttpResponse.json({ items: open(request).rubrics }),
+  ),
+  http.post(`${grading}/rubrics`, async ({ request }) => {
+    const body = (await request.json()) as RubricForm;
+    const rubric: Rubric = {
+      ...body,
+      id: crypto.randomUUID(),
+      most: rubricMost(body.criteria),
+      retired: false,
+      mine: true,
+      authorName: "Rina Lestari",
+      version: 1,
+    };
+    open(request).rubrics.unshift(rubric);
+    return HttpResponse.json(rubric, { status: 201 });
+  }),
+  http.patch(`${grading}/rubrics/:id`, async ({ request, params }) => {
+    const rubric = open(request).rubrics.find(({ id }) => id === params.id);
+    if (!rubric) return missing();
+    const body = (await request.json()) as RubricUpdate;
+    Object.assign(rubric, body, { most: rubricMost(body.criteria), version: rubric.version + 1 });
+    return HttpResponse.json(rubric);
+  }),
+  onBook("/assessments/:assessment/rubric", "put", (book, body, state, params) => {
+    const column = book.plan.find(({ id }) => id === params.assessment);
+    if (!column) return missing();
+    if (book.items.some((p) => p.scores.some((s) => s.assessmentId === column.id)))
+      return problem("rubric-scored", "Sudah ada skor, rubrik tidak bisa diganti");
+    const { rubricId } = body as { rubricId?: string };
+    column.rubric = state.rubrics.find(({ id }) => id === rubricId)?.criteria;
     return undefined;
   }),
 
