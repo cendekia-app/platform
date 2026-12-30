@@ -60,7 +60,11 @@ export function JournalSheet({
     >
       {(errors, changed) => (
         <>
-          {lesson.task && <p className="wrap-anywhere whitespace-pre-line">{lesson.task}</p>}
+          {lesson.task && (
+            <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
+              {m.cv_assignment({ task: lesson.task })}
+            </p>
+          )}
           <Field label={m.jrn_outcome()}>
             <ChoiceGroup
               value={outcome}

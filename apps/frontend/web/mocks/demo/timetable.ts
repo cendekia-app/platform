@@ -334,10 +334,28 @@ export const demoTimetableHandlers = [
     const change = (await request.json()) as CoverForm;
     const key = coverKey(change.slot);
     const version = (state.cover.get(key)?.version ?? 0) + 1;
+    const previous = state.cover.get(key);
+    if (previous?.status === "swap" && previous.partner) {
+      const other = coverKey(previous.partner);
+      if (
+        change.status !== "regular" ||
+        previous.partner.day < today() ||
+        state.journal.has(other) ||
+        state.journal.has(key)
+      )
+        return refusal("validation-failed", "Pertukaran tidak bisa dibatalkan");
+      state.cover.set(other, {
+        slot: previous.partner,
+        status: "regular",
+        task: "",
+        version: (state.cover.get(other)?.version ?? 0) + 1,
+      });
+    }
     if (change.partner) {
       const partner = change.partner;
       state.cover.set(coverKey(partner), {
         slot: partner,
+        partner: change.slot,
         status: "swap",
         replacement: change.slot.staffId,
         task: "",

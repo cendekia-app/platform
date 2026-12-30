@@ -1,5 +1,5 @@
 import type { Timetable } from "@cendekia/api-client/academic";
-import { formatNumber } from "@cendekia/i18n";
+import { formatNumber, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
@@ -21,6 +21,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
 import { YearState } from "~/components/states/year-state";
 import { useSchoolYear } from "~/hooks/use-school-year";
+import { validDay } from "~/lib/week";
 
 import { usePupilGroups, useTimetable } from "../hooks/timetable-api";
 import { classSheet, teacherSheet, teachersOf, type WeekSheet } from "../model/schedule";
@@ -32,6 +33,8 @@ import { YearSelect } from "./year-frame";
 
 const views = ["guru", "rombel"] as const;
 const parameters = {
+  tab: parseAsStringLiteral(["kelas", "pengganti"] as const),
+  tanggal: parseAsString,
   tahun: parseAsString,
   lihat: parseAsStringLiteral(views),
   rombel: parseAsString,
@@ -68,6 +71,23 @@ export function SchedulePage({
   );
 }
 
+/** The tabs of the page: the class week, or the day's substitutes. */
+function Views({ cover, onTab }: { cover: boolean; onTab: (tab: "kelas" | "pengganti") => void }) {
+  return (
+    <Toolbar<"kelas" | "pengganti">
+      status={{
+        label: m.nav_schedule(),
+        value: cover ? "pengganti" : "kelas",
+        onChange: onTab,
+        options: [
+          { value: "kelas", label: m.cv_class() },
+          { value: "pengganti", label: m.cv_title() },
+        ],
+      }}
+    />
+  );
+}
+
 function Schedule({
   unit,
   canSave,
@@ -84,7 +104,9 @@ function Schedule({
 }) {
   const client = useQueryClient();
   const [asked, ask] = useQueryStates(parameters);
-  const [cover, showCover] = useState(false);
+  const cover = canSave && asked.tab === "pengganti";
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const day = validDay(asked.tanggal) ? asked.tanggal : today;
   const [editing, edit] = useState(false);
   const [printing, print] = useState<readonly WeekSheet[]>();
   const years = useSchoolYear(unit, asked.tahun);
@@ -103,11 +125,6 @@ function Schedule({
           disabled={editing}
           onChange={(tahun) => void ask({ tahun, rombel: null })}
         />
-        {managing && timetable && (
-          <Button aria-pressed={cover} onClick={() => showCover(!cover)}>
-            {cover ? m.tt_back() : m.cv_title()}
-          </Button>
-        )}
         {!cover && !editing && timetable && !!sheet?.tiles.size && (
           <PrintMenu timetable={timetable} sheet={sheet} onPrint={print} />
         )}
@@ -125,6 +142,7 @@ function Schedule({
       <YearState years={years}>
         {({ id }) => (
           <>
+            {managing && <Views cover={cover} onTab={(tab) => void ask({ tab, tanggal: day })} />}
             {!cover && groupsLink && view === "rombel" && row && (
               <Ungrouped unit={unit} year={id} row={row} link={groupsLink(row.classGroupId)} />
             )}
@@ -135,8 +153,15 @@ function Schedule({
                 empty={timetable && nothing(timetable, canSave, hoursLink)}
               >
                 {(shown) =>
-                  canSave && cover ? (
-                    <CoverPanel key={id} unit={unit} year={id} timetable={shown} />
+                  cover ? (
+                    <CoverPanel
+                      key={id}
+                      unit={unit}
+                      year={id}
+                      timetable={shown}
+                      day={day}
+                      onDay={(tanggal) => void ask({ tanggal })}
+                    />
                   ) : editing && row ? (
                     <ScheduleEditor
                       unit={unit}

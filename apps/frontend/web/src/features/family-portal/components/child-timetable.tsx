@@ -32,9 +32,11 @@ export function ChildTimetable({ child }: { child: string }) {
                           lesson.groupName,
                           lesson.room,
                           lesson.change &&
-                            { vacant: m.cv_vacant, substitute: m.cv_substitute, swap: m.cv_swap }[
-                              lesson.change
-                            ](),
+                            {
+                              vacant: m.cv_family_vacant,
+                              substitute: m.cv_substitute,
+                              swap: m.cv_family_swap,
+                            }[lesson.change](),
                         ]
                           .filter(Boolean)
                           .join(" · ")}

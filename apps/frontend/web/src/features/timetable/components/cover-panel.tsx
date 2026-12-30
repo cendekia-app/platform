@@ -1,6 +1,7 @@
 import type { CoverBlock, CoverForm, CoverSlot, Timetable } from "@cendekia/api-client/academic";
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
@@ -44,9 +45,9 @@ function useCover({ unit, year }: Desk, day: string, enabled = true) {
   });
 }
 
-export function CoverPanel(props: Desk) {
+export function CoverPanel(props: Desk & { day: string; onDay: (day: string) => void }) {
   const [today] = useState(() => formatIsoDate(new Date()));
-  const [day, setDay] = useState(today);
+  const { day, onDay } = props;
   const [editing, edit] = useState<CoverBlock>();
   const query = useCover(props, day);
   const client = useQueryClient();
@@ -54,7 +55,7 @@ export function CoverPanel(props: Desk) {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <h2 className="font-medium">{m.cv_title()}</h2>
-        <DatePicker label={m.ld_day()} value={day} today={today} onChange={setDay} />
+        <DatePicker label={m.ld_day()} value={day} today={today} onChange={onDay} />
       </div>
       <ListState
         query={query}
@@ -74,33 +75,19 @@ export function CoverPanel(props: Desk) {
                   a.slot.firstHour - b.slot.firstHour,
               )
               .map((row) => (
-                <li key={key(row.slot)} className="flex flex-wrap items-center gap-3 py-3">
-                  <div className="min-w-40 flex-1">
-                    <p className="font-medium">{describe(props.timetable, row.slot)}</p>
-                    <p
-                      className={
-                        row.status === "vacant" ? "text-warning-ink" : "text-muted-foreground"
-                      }
-                    >
-                      {[
-                        labels[row.status](),
-                        row.free.find((t) => t.id === row.replacement)?.name,
-                        row.written ? m.jrn_written() : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                  {day >= today && !row.written && row.status !== "swap" && (
-                    <Button onClick={() => edit(row)}>{m.cv_edit()}</Button>
-                  )}
-                </li>
+                <CoverRow
+                  key={key(row.slot)}
+                  row={row}
+                  table={props.timetable}
+                  today={today}
+                  edit={() => edit(row)}
+                />
               ))}
           </ul>
         )}
       </ListState>
       {editing && (
-        <CoverDialog
+        <Arrange
           {...props}
           row={editing}
           onClose={() => edit(undefined)}
@@ -115,7 +102,87 @@ export function CoverPanel(props: Desk) {
   );
 }
 
-function CoverDialog(props: Desk & { row: CoverBlock; onSaved: () => void; onClose: () => void }) {
+/** Nothing for a lesson that runs as scheduled. */
+function State({ status, name }: { status: CoverBlock["status"]; name: string }) {
+  if (status === "regular") return null;
+  return (
+    <Badge wrap className="mt-2" tone={status === "vacant" ? "warning" : "info"}>
+      {status === "vacant"
+        ? m.cv_vacant()
+        : status === "swap"
+          ? m.cv_exchange({ name })
+          : m.cv_replacement({ name })}
+    </Badge>
+  );
+}
+
+function CoverRow({
+  row,
+  table,
+  today,
+  edit,
+}: {
+  row: CoverBlock;
+  table: Timetable;
+  today: string;
+  edit: () => void;
+}) {
+  const item = itemsOf(table).get(keyOf(row.slot));
+  const group = table.classes.find((c) => c.classGroupId === item?.classGroupId);
+  const name = row.free.find((t) => t.id === row.replacement)?.name ?? m.tch_gone();
+  const swapped = row.status === "swap";
+  const title = [group?.classGroupName, item?.subjectName, item?.group?.name]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <li className="flex flex-col items-start gap-3 py-4 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        <p className="font-medium">{title}</p>
+        <p className="text-muted-foreground">
+          {[lessonHours(row.slot), item?.staffName ?? m.tch_gone()].join(" · ")}
+        </p>
+        <State status={row.status} name={name} />
+      </div>
+      {row.written ? (
+        <span className="text-muted-foreground">{m.jrn_written()}</span>
+      ) : (
+        row.slot.day >= today && (
+          <Button onClick={edit}>{swapped ? m.cv_undo() : m.cv_edit()}</Button>
+        )
+      )}
+    </li>
+  );
+}
+
+type Editing = Desk & { row: CoverBlock; onSaved: () => void; onClose: () => void };
+
+/** A saved exchange can only be undone; anything else is arranged. */
+function Arrange(props: Editing) {
+  return props.row.status === "swap" ? <UndoDialog {...props} /> : <CoverDialog {...props} />;
+}
+
+function UndoDialog({ unit, year, row, timetable, onSaved, onClose }: Editing) {
+  return (
+    <FormDialog
+      title={m.cv_undo()}
+      description={describe(timetable, row.slot)}
+      submit={m.cv_undo()}
+      onClose={onClose}
+      onSaved={onSaved}
+      send={() =>
+        timetableApi.saveCover(unit, year, row.version, {
+          slot: row.slot,
+          status: "regular",
+          task: "",
+        })
+      }
+    >
+      {() => <p>{m.cv_restore()}</p>}
+    </FormDialog>
+  );
+}
+
+function CoverDialog(props: Editing) {
   const { unit, year, row, timetable, onSaved, onClose } = props;
   const [status, setStatus] = useState<CoverForm["status"]>(
     row.status === "regular" ? "vacant" : row.status,
