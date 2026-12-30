@@ -1,5 +1,5 @@
 import type { Timetable } from "@cendekia/api-client/academic";
-import { formatNumber } from "@cendekia/i18n";
+import { formatNumber, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
@@ -21,9 +21,11 @@ import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
 import { YearState } from "~/components/states/year-state";
 import { useSchoolYear } from "~/hooks/use-school-year";
+import { validDay } from "~/lib/week";
 
 import { usePupilGroups, useTimetable } from "../hooks/timetable-api";
 import { classSheet, teacherSheet, teachersOf, type WeekSheet } from "../model/schedule";
+import { CoverPanel } from "./cover-panel";
 import { ScheduleEditor } from "./schedule-editor";
 import { SchedulePrint } from "./schedule-print";
 import { WeekTable } from "./week-table";
@@ -31,6 +33,8 @@ import { YearSelect } from "./year-frame";
 
 const views = ["guru", "rombel"] as const;
 const parameters = {
+  tab: parseAsStringLiteral(["kelas", "pengganti"] as const),
+  tanggal: parseAsString,
   tahun: parseAsString,
   lihat: parseAsStringLiteral(views),
   rombel: parseAsString,
@@ -67,6 +71,23 @@ export function SchedulePage({
   );
 }
 
+/** The tabs of the page: the class week, or the day's substitutes. */
+function Views({ cover, onTab }: { cover: boolean; onTab: (tab: "kelas" | "pengganti") => void }) {
+  return (
+    <Toolbar<"kelas" | "pengganti">
+      status={{
+        label: m.nav_schedule(),
+        value: cover ? "pengganti" : "kelas",
+        onChange: onTab,
+        options: [
+          { value: "kelas", label: m.cv_class() },
+          { value: "pengganti", label: m.cv_title() },
+        ],
+      }}
+    />
+  );
+}
+
 function Schedule({
   unit,
   canSave,
@@ -83,6 +104,9 @@ function Schedule({
 }) {
   const client = useQueryClient();
   const [asked, ask] = useQueryStates(parameters);
+  const cover = canSave && asked.tab === "pengganti";
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const day = validDay(asked.tanggal) ? asked.tanggal : today;
   const [editing, edit] = useState(false);
   const [printing, print] = useState<readonly WeekSheet[]>();
   const years = useSchoolYear(unit, asked.tahun);
@@ -91,36 +115,35 @@ function Schedule({
   const timetable = query.data;
   const { teachers, teacher, view, row, sheet } = shownOf(timetable, asked, canSave);
   const refresh = () => client.invalidateQueries({ queryKey: ["academic", unit] });
+  const managing = canSave && !editing;
+  const actions = () =>
+    year && (
+      <>
+        <YearSelect
+          items={items}
+          value={year.id}
+          disabled={editing}
+          onChange={(tahun) => void ask({ tahun, rombel: null })}
+        />
+        {!cover && !editing && timetable && !!sheet?.tiles.size && (
+          <PrintMenu timetable={timetable} sheet={sheet} onPrint={print} />
+        )}
+        {!cover && managing && view === "rombel" && hasHours(timetable) && (
+          <Button variant="primary" onClick={() => edit(true)}>
+            <PencilSimpleIcon />
+            {m.tt_edit_schedule()}
+          </Button>
+        )}
+      </>
+    );
   return (
     <Page className="wrap-anywhere">
-      <PageHeader
-        title={m.nav_schedule()}
-        actions={
-          year && (
-            <>
-              <YearSelect
-                items={items}
-                value={year.id}
-                disabled={editing}
-                onChange={(tahun) => void ask({ tahun, rombel: null })}
-              />
-              {!editing && timetable && !!sheet?.tiles.size && (
-                <PrintMenu timetable={timetable} sheet={sheet} onPrint={print} />
-              )}
-              {canSave && !editing && view === "rombel" && hasHours(timetable) && (
-                <Button variant="primary" onClick={() => edit(true)}>
-                  <PencilSimpleIcon />
-                  {m.tt_edit_schedule()}
-                </Button>
-              )}
-            </>
-          )
-        }
-      />
+      <PageHeader title={m.nav_schedule()} actions={actions()} />
       <YearState years={years}>
         {({ id }) => (
           <>
-            {groupsLink && view === "rombel" && row && (
+            {managing && <Views cover={cover} onTab={(tab) => void ask({ tab, tanggal: day })} />}
+            {!cover && groupsLink && view === "rombel" && row && (
               <Ungrouped unit={unit} year={id} row={row} link={groupsLink(row.classGroupId)} />
             )}
             <Block>
@@ -130,7 +153,16 @@ function Schedule({
                 empty={timetable && nothing(timetable, canSave, hoursLink)}
               >
                 {(shown) =>
-                  editing && row ? (
+                  cover ? (
+                    <CoverPanel
+                      key={id}
+                      unit={unit}
+                      year={id}
+                      timetable={shown}
+                      day={day}
+                      onDay={(tanggal) => void ask({ tanggal })}
+                    />
+                  ) : editing && row ? (
                     <ScheduleEditor
                       unit={unit}
                       year={id}

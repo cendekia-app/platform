@@ -110,9 +110,9 @@ func optional(id value.ID) *value.ID {
 func (s session) Teaching(ctx context.Context, f a.Filter) ([]d.Teaching, error) {
 	rows, err := s.tx.Query(ctx, `SELECT t.id,t.school_year_id,t.class_group_id,t.staff_id,s.id,s.code,s.name,s.name_ar,s.name_en,s.scale,s.grade_limits,s.category,s.reporting,s.position,s.archived_at IS NOT NULL,s.version
  FROM academic.teaching t JOIN academic.subject s ON (s.unit_id,s.id)=(t.unit_id,t.subject_id)
- WHERE t.unit_id=`+readable+` AND t.active AND ($1::uuid IS NULL OR t.id=$1) AND ($2::uuid IS NULL OR t.school_year_id=$2)
+ WHERE t.unit_id=`+readable+` AND (t.active OR $5) AND ($1::uuid IS NULL OR t.id=$1) AND ($2::uuid IS NULL OR t.school_year_id=$2)
  AND ($3::uuid IS NULL OR t.class_group_id=$3) AND ($4::uuid IS NULL OR t.staff_id=$4) ORDER BY t.class_group_id,s.position,s.name,s.id`,
-		optional(f.ID), optional(f.Year), optional(f.Class), optional(f.Staff))
+		optional(f.ID), optional(f.Year), optional(f.Class), optional(f.Staff), f.IncludeInactive)
 	if err != nil {
 		return nil, failed("list teaching", err)
 	}

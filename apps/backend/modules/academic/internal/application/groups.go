@@ -127,7 +127,7 @@ func (s *Service) SaveGroups(ctx context.Context, year, class value.ID, version 
 		if err != nil {
 			return err
 		}
-		if err := noClash(ctx, tx, year); err != nil {
+		if err := noClash(ctx, tx, year, s.School.Today()); err != nil {
 			return err
 		}
 		if err := tx.KeepLoad(ctx, year, s.School.Today()); err != nil {

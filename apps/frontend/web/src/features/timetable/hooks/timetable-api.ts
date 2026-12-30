@@ -1,4 +1,8 @@
 import {
+  getLessonCover,
+  saveLessonCover,
+  type CoverDay,
+  type CoverForm,
   getPupilGroups,
   getTeachingLoad,
   getTimetable,
@@ -44,6 +48,10 @@ export const keys = {
 };
 
 export const timetableApi = {
+  cover: (unit: string, year: string, day: string) =>
+    ok<CoverDay>(getLessonCover(year, day, json(unit))),
+  saveCover: (unit: string, year: string, version: number, body: CoverForm) =>
+    ok<CoverDay>(saveLessonCover(year, body.slot.day, body, atVersion(unit, version))),
   read: (unit: string, year: string) => ok<Timetable>(getTimetable(year, json(unit))),
   saveHours: (unit: string, year: string, version: number, days: SchoolDayForm[]) =>
     ok<LessonHours>(saveLessonHours(year, { days }, atVersion(unit, version))),

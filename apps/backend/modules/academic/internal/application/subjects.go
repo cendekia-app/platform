@@ -17,6 +17,7 @@ type Class struct {
 
 // School is what academic asks of the modules that own units, classes and staff.
 type School interface {
+	Teachers(ctx context.Context, year value.ID, on value.Date) ([]Teacher, error)
 	// Open is nil when the unit uses academics, or ErrOff.
 	Open(ctx context.Context) error
 	Level(ctx context.Context) (string, error)
@@ -60,7 +61,10 @@ type Session interface {
 	GroupSession
 }
 
-type Filter struct{ ID, Year, Class, Staff value.ID }
+type Filter struct {
+	ID, Year, Class, Staff value.ID
+	IncludeInactive        bool
+}
 
 type Store interface {
 	Within(ctx context.Context, write bool, fn func(Session) error) error
@@ -238,7 +242,7 @@ func (s *Service) SaveTeaching(ctx context.Context, year, class value.ID, versio
 		if err := tx.SavePlan(ctx, out.Class, posts); err != nil {
 			return err
 		}
-		if err := noClash(ctx, tx, year); err != nil {
+		if err := noClash(ctx, tx, year, s.School.Today()); err != nil {
 			return err
 		}
 		if err := tx.KeepLoad(ctx, year, s.School.Today()); err != nil {
