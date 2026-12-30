@@ -876,6 +876,16 @@ export const sections: readonly Section[] = [
         classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
+      {
+        key: "aid",
+        label: m.nav_aid,
+        icon: HandCoinsIcon,
+        route: "/student-affairs/aid",
+        permission: "affairs.aid",
+        flag: "affairs.student_life",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
     ],
   },
   {

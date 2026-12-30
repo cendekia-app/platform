@@ -94,13 +94,16 @@ the school can open.
 - FR-016: An operator shall record one proposal per pupil, source and period with its ground and date. The operator
   records the official decision, date and awarded rupiah verbatim. Activation and receipt each have an independent
   optional date. Leave unreported events blank. No action moves money or changes school accounts.
-- FR-017: For Kemendikdasmen only, warn on an unconfirmed Indonesian citizenship, active Dapodik status or age
-  from five until before 22 at proposal. Accept the disability exception within the same age answer. Never store
-  the answers or block saving. Cite article 9. Keep Kemenag separate.
+- FR-017: For Kemendikdasmen only, the screen warns about article 9 while a decision is awaited: an age outside five
+  until before 22 on the day of the proposal, read from the birth date in the pupil's biodata; a pupil who is not active
+  in Cendekia; and Indonesian citizenship or active Dapodik status that the operator has not confirmed. The age warning says
+  that the limit does not apply to a pupil with a disability, and nothing asks or records whether one applies. A warning
+  never blocks saving, and no confirmation is stored. Keep Kemenag separate.
 - FR-018: Only operators and principals shall read the register. Log reads and audit writes by record ID alone.
   Require a separate transaction setting and current unit. Exclude aid from pupil pages, searches, exports and notices.
-- FR-019: Before saving pasted decisions, preview matches against proposals by exact NISN within one source and
-  period (0008 preview principle). Reject invalid, duplicate, ambiguous and unmatched rows. Show failures on save.
+- FR-019: Before saving a pasted official result (columns NISN and Nominal, awarded pupils only), preview matches against
+  proposals by exact NISN within one source and period (0008 preview principle). Reject invalid, duplicate, ambiguous,
+  unmatched and already decided rows. Show failures on save.
 
 ## Business Rules
 
@@ -225,7 +228,8 @@ of `affairs` makes.
 
 - AC-009 (FR-016): both sources retain independent dates. A grant requires an exact positive whole rupiah amount.
   A refusal has no amount. Retry creates once and stale edits fail.
-- AC-010 (FR-017): article 9 warns without blocking. An age exception passes without disclosure. Kemenag has no check.
+- AC-010 (FR-017): article 9 warns without blocking. The age limit's exception is named without asking who it applies to.
+  Kemenag has no check.
 - AC-011 (FR-018): operator writes and principal reads. A teacher, board and another unit see nothing.
   Check the restrictive policy and audit targets and exercise the register and refusal at both widths.
 - AC-012 (FR-019): preview preserves leading zeroes, identifies bad rows and changes nothing until confirmation.
@@ -233,7 +237,8 @@ of `affairs` makes.
 ## Open Questions
 
 - For Fariz, who edits and when? Built with operator edits only, principal read access and the student life switch.
-- For Fariz, how to check eligibility? Built with private manual checks because local enrolment cannot prove Dapodik status.
+- For Fariz, how to check eligibility? Built as: age and pupil status from the biodata; citizenship and Dapodik status ticked by
+  the operator, because Cendekia holds neither.
 - For Fariz, how to handle a partial import? Built with one versioned save per matched proposal and explicit results.
 - For Fariz, how long to keep records? Built without automatic removal.
 

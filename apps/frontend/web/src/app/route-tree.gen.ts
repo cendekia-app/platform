@@ -151,6 +151,7 @@ import { Route as SavingsTasksRouteImport } from "./routes/savings/tasks";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
 import { Route as SecurityBookRouteImport } from "./routes/security/book";
 import { Route as StudentAffairsAchievementsRouteImport } from "./routes/student-affairs/achievements";
+import { Route as StudentAffairsAidRouteImport } from "./routes/student-affairs/aid";
 import { Route as StudentAffairsConductRouteImport } from "./routes/student-affairs/conduct";
 import { Route as StudentAffairsExtracurricularRouteImport } from "./routes/student-affairs/extracurricular";
 import { Route as StudentAffairsRulesRouteImport } from "./routes/student-affairs/rules";
@@ -889,6 +890,11 @@ const StudentAffairsAchievementsRoute =
     path: "/student-affairs/achievements",
     getParentRoute: () => rootRouteImport,
   } as any);
+const StudentAffairsAidRoute = StudentAffairsAidRouteImport.update({
+  id: "/student-affairs/aid",
+  path: "/student-affairs/aid",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const StudentAffairsConductRoute = StudentAffairsConductRouteImport.update({
   id: "/student-affairs/conduct",
   path: "/student-affairs/conduct",
@@ -1115,6 +1121,7 @@ export interface FileRoutesByFullPath {
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
   "/security/book": typeof SecurityBookRoute;
   "/student-affairs/achievements": typeof StudentAffairsAchievementsRoute;
+  "/student-affairs/aid": typeof StudentAffairsAidRoute;
   "/student-affairs/conduct": typeof StudentAffairsConductRoute;
   "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
   "/student-affairs/rules": typeof StudentAffairsRulesRoute;
@@ -1275,6 +1282,7 @@ export interface FileRoutesByTo {
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
   "/security/book": typeof SecurityBookRoute;
   "/student-affairs/achievements": typeof StudentAffairsAchievementsRoute;
+  "/student-affairs/aid": typeof StudentAffairsAidRoute;
   "/student-affairs/conduct": typeof StudentAffairsConductRoute;
   "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
   "/student-affairs/rules": typeof StudentAffairsRulesRoute;
@@ -1436,6 +1444,7 @@ export interface FileRoutesById {
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
   "/security/book": typeof SecurityBookRoute;
   "/student-affairs/achievements": typeof StudentAffairsAchievementsRoute;
+  "/student-affairs/aid": typeof StudentAffairsAidRoute;
   "/student-affairs/conduct": typeof StudentAffairsConductRoute;
   "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
   "/student-affairs/rules": typeof StudentAffairsRulesRoute;
@@ -1598,6 +1607,7 @@ export interface FileRouteTypes {
     | "/savings/withdrawals"
     | "/security/book"
     | "/student-affairs/achievements"
+    | "/student-affairs/aid"
     | "/student-affairs/conduct"
     | "/student-affairs/extracurricular"
     | "/student-affairs/rules"
@@ -1758,6 +1768,7 @@ export interface FileRouteTypes {
     | "/savings/withdrawals"
     | "/security/book"
     | "/student-affairs/achievements"
+    | "/student-affairs/aid"
     | "/student-affairs/conduct"
     | "/student-affairs/extracurricular"
     | "/student-affairs/rules"
@@ -1918,6 +1929,7 @@ export interface FileRouteTypes {
     | "/savings/withdrawals"
     | "/security/book"
     | "/student-affairs/achievements"
+    | "/student-affairs/aid"
     | "/student-affairs/conduct"
     | "/student-affairs/extracurricular"
     | "/student-affairs/rules"
@@ -2079,6 +2091,7 @@ export interface RootRouteChildren {
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
   SecurityBookRoute: typeof SecurityBookRoute;
   StudentAffairsAchievementsRoute: typeof StudentAffairsAchievementsRoute;
+  StudentAffairsAidRoute: typeof StudentAffairsAidRoute;
   StudentAffairsConductRoute: typeof StudentAffairsConductRoute;
   StudentAffairsExtracurricularRoute: typeof StudentAffairsExtracurricularRoute;
   StudentAffairsRulesRoute: typeof StudentAffairsRulesRoute;
@@ -3093,6 +3106,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof StudentAffairsAchievementsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/student-affairs/aid": {
+      id: "/student-affairs/aid";
+      path: "/student-affairs/aid";
+      fullPath: "/student-affairs/aid";
+      preLoaderRoute: typeof StudentAffairsAidRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/student-affairs/conduct": {
       id: "/student-affairs/conduct";
       path: "/student-affairs/conduct";
@@ -3351,6 +3371,7 @@ const rootRouteChildren: RootRouteChildren = {
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
   SecurityBookRoute: SecurityBookRoute,
   StudentAffairsAchievementsRoute: StudentAffairsAchievementsRoute,
+  StudentAffairsAidRoute: StudentAffairsAidRoute,
   StudentAffairsConductRoute: StudentAffairsConductRoute,
   StudentAffairsExtracurricularRoute: StudentAffairsExtracurricularRoute,
   StudentAffairsRulesRoute: StudentAffairsRulesRoute,
