@@ -18,7 +18,7 @@ import { YearState } from "~/components/states/year-state";
 import { useSchoolYear } from "~/hooks/use-school-year";
 import { dayName, weekdays } from "~/lib/week";
 
-import { keys, useTimetable } from "../hooks/timetable-api";
+import { useTimetable } from "../hooks/timetable-api";
 import { dayGroups, daysName, planOf, shown, usualDay } from "../model/hours";
 import { lessonsIn } from "../model/schedule";
 import { HoursSheet, type HoursDraft } from "./hours-sheet";
@@ -45,7 +45,7 @@ function Hours({ unit, canSave }: { unit: string; canSave: boolean }) {
       plan: last ? planOf(last.day) : usualDay(),
     });
   };
-  const refresh = () => void client.invalidateQueries({ queryKey: keys.timetable(unit, year?.id) });
+  const refresh = () => void client.invalidateQueries({ queryKey: ["academic", unit] });
   return (
     <Page className="wrap-anywhere">
       <PageHeader

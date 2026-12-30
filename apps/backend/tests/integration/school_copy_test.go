@@ -24,7 +24,9 @@ import (
 // leftOut are the tables a school's copy does not carry, each with its reason. A new tenant table fails the
 // test until its module adds it to a dataset or somebody writes the reason here.
 var leftOut = map[string]string{
+	"academic.class_grouping":            "a version counter; the groups are copied",
 	"academic.class_plan":                "a version counter",
+	"academic.load_snapshot":             "teaching load added up from the copied timetable",
 	"academic.school_week":               "a version counter",
 	"academic.timetable":                 "a version counter; the lessons are copied",
 	"boarding.health_visit":              "health data, for the keepers of the health post and the guardian only (spec 0063)",

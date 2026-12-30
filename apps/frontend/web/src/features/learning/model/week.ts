@@ -36,23 +36,28 @@ export function meetingsOf(
       subjectName: lesson?.subjectName ?? "",
     };
   };
-  const timetable = week.items
-    .filter(({ planned, day }) => planned && isSchoolDay(week, day))
-    .map((item): Meeting => {
-      const plan = planAt.get(at(item));
-      const meeting: Meeting = {
-        day: item.day,
-        teachingId: item.teachingId,
-        subjectId: place(item.teachingId).subjectId,
-        staffId: item.staffId,
-        className: item.classGroupName,
-        subjectName: item.subjectName,
-        hours: [item.firstHour, item.lastHour],
-      };
-      if (item.staffName) meeting.staffName = item.staffName;
-      if (plan) meeting.plan = plan;
-      return meeting;
-    });
+  // Groups of one subject share its plan: one meeting for the hour, the subject teacher's own when they take a group.
+  const hours = new Map<string, JournalLesson>();
+  for (const item of week.items) {
+    if (!item.planned || !isSchoolDay(week, item.day)) continue;
+    const key = `${at(item)} ${item.firstHour}`;
+    if (!hours.has(key) || item.staffId === place(item.teachingId).staffId) hours.set(key, item);
+  }
+  const timetable = [...hours.values()].map((item): Meeting => {
+    const plan = planAt.get(at(item));
+    const meeting: Meeting = {
+      day: item.day,
+      teachingId: item.teachingId,
+      subjectId: place(item.teachingId).subjectId,
+      staffId: item.staffId,
+      className: item.classGroupName,
+      subjectName: item.subjectName,
+      hours: [item.firstHour, item.lastHour],
+    };
+    if (item.staffName) meeting.staffName = item.staffName;
+    if (plan) meeting.plan = plan;
+    return meeting;
+  });
   const taught = new Set(timetable.map(at));
   const loose = plans
     .filter((plan) => !taught.has(at(plan)))

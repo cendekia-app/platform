@@ -5,6 +5,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
+import { Notice } from "@cendekia/ui/components/notice";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
@@ -21,7 +22,7 @@ import { PickUnit } from "~/components/states/pick-unit";
 import { YearState } from "~/components/states/year-state";
 import { useSchoolYear } from "~/hooks/use-school-year";
 
-import { keys, useTimetable } from "../hooks/timetable-api";
+import { usePupilGroups, useTimetable } from "../hooks/timetable-api";
 import { classSheet, teacherSheet, teachersOf, type WeekSheet } from "../model/schedule";
 import { ScheduleEditor } from "./schedule-editor";
 import { SchedulePrint } from "./schedule-print";
@@ -42,6 +43,7 @@ export function SchedulePage({
   canSave,
   school,
   hoursLink,
+  groupsLink,
 }: {
   unit: string | null;
   canSave: boolean;
@@ -49,9 +51,17 @@ export function SchedulePage({
   school: string;
   /** Where to set the lesson hours, for who may. */
   hoursLink?: ReactNode;
+  /** To the pupil groups of a class, for who may read them. */
+  groupsLink?: (classGroupId: string) => ReactNode;
 }) {
   return unit ? (
-    <Schedule unit={unit} canSave={canSave} school={school} hoursLink={hoursLink} />
+    <Schedule
+      unit={unit}
+      canSave={canSave}
+      school={school}
+      hoursLink={hoursLink}
+      {...(groupsLink ? { groupsLink } : {})}
+    />
   ) : (
     <PickUnit title={m.nav_schedule()} />
   );
@@ -62,12 +72,14 @@ function Schedule({
   canSave,
   school,
   hoursLink,
+  groupsLink,
 }: {
   unit: string;
   canSave: boolean;
   /** The school's name, for the printed sheet. */
   school: string;
   hoursLink: ReactNode;
+  groupsLink?: (classGroupId: string) => ReactNode;
 }) {
   const client = useQueryClient();
   const [asked, ask] = useQueryStates(parameters);
@@ -78,7 +90,7 @@ function Schedule({
   const query = useTimetable(unit, year?.id);
   const timetable = query.data;
   const { teachers, teacher, view, row, sheet } = shownOf(timetable, asked, canSave);
-  const refresh = () => client.invalidateQueries({ queryKey: keys.timetable(unit, year?.id) });
+  const refresh = () => client.invalidateQueries({ queryKey: ["academic", unit] });
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -107,42 +119,47 @@ function Schedule({
       />
       <YearState years={years}>
         {({ id }) => (
-          <Block>
-            <ListState
-              query={query}
-              explain={errorMessage}
-              empty={timetable && nothing(timetable, canSave, hoursLink)}
-            >
-              {(shown) =>
-                editing && row ? (
-                  <ScheduleEditor
-                    unit={unit}
-                    year={id}
-                    timetable={shown}
-                    row={row}
-                    onSaved={(saved) => {
-                      toast.success(m.tt_saved({ name: saved.classGroupName }));
-                      void refresh().then(() => edit(false));
-                    }}
-                    onCancel={() => {
-                      edit(false);
-                      void refresh();
-                    }}
-                  />
-                ) : (
-                  <Shown
-                    timetable={shown}
-                    view={view}
-                    row={row}
-                    teacher={teacher}
-                    teachers={teachers}
-                    sheet={sheet}
-                    onAsk={(next) => void ask(next)}
-                  />
-                )
-              }
-            </ListState>
-          </Block>
+          <>
+            {groupsLink && view === "rombel" && row && (
+              <Ungrouped unit={unit} year={id} row={row} link={groupsLink(row.classGroupId)} />
+            )}
+            <Block>
+              <ListState
+                query={query}
+                explain={errorMessage}
+                empty={timetable && nothing(timetable, canSave, hoursLink)}
+              >
+                {(shown) =>
+                  editing && row ? (
+                    <ScheduleEditor
+                      unit={unit}
+                      year={id}
+                      timetable={shown}
+                      row={row}
+                      onSaved={(saved) => {
+                        toast.success(m.tt_saved({ name: saved.classGroupName }));
+                        void refresh().then(() => edit(false));
+                      }}
+                      onCancel={() => {
+                        edit(false);
+                        void refresh();
+                      }}
+                    />
+                  ) : (
+                    <Shown
+                      timetable={shown}
+                      view={view}
+                      row={row}
+                      teacher={teacher}
+                      teachers={teachers}
+                      sheet={sheet}
+                      onAsk={(next) => void ask(next)}
+                    />
+                  )
+                }
+              </ListState>
+            </Block>
+          </>
         )}
       </YearState>
       {printing && timetable && year && (
@@ -155,6 +172,46 @@ function Schedule({
         />
       )}
     </Page>
+  );
+}
+
+/** A pupil in none of a division's groups has no lesson in that hour; the school is told (spec 0035 FR-010). */
+function Ungrouped({
+  unit,
+  year,
+  row,
+  link,
+}: {
+  unit: string;
+  year: string;
+  row: Timetable["classes"][number];
+  link: ReactNode;
+}) {
+  const query = usePupilGroups(unit, row.classGroupId, year);
+  return (
+    <ListState query={query} explain={errorMessage}>
+      {({ divisions }) => (
+        <MissingPupils
+          ids={divisions.flatMap((division) => division.withoutStudentIds)}
+          name={row.classGroupName}
+          link={link}
+        />
+      )}
+    </ListState>
+  );
+}
+
+function MissingPupils({ ids, name, link }: { ids: string[]; name: string; link: ReactNode }) {
+  const left = new Set(ids);
+  if (!left.size) return null;
+  return (
+    <Notice
+      tone="warning"
+      title={m.tt_ungrouped({ count: formatNumber(left.size), name })}
+      action={link}
+    >
+      {m.tt_ungrouped_hint()}
+    </Notice>
   );
 }
 

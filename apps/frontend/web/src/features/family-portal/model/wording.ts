@@ -42,7 +42,7 @@ export const leaveKind = { sakit: m.presence_sakit, izin: m.presence_izin };
 export const leaveLine = ({ kind, firstDay, lastDay }: Omit<NewLeaveNotice, "reason">) =>
   m.leave_line({ kind: leaveKind[kind](), days: daySpan(firstDay, lastDay) });
 
-const clock = (time: string) => time.replace(":", ".");
+export const clock = (time: string) => time.replace(":", ".");
 
 export const hoursText = ({ days, opensAt, closesAt, timeZone }: ServiceHours) =>
   m.msg_hours({

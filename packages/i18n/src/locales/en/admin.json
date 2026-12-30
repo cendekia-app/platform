@@ -310,5 +310,6 @@
   "console_question_last": "Last message",
   "console_question_last_hint": "5 to 500 characters. The person who asked reads this message, and the question is then solved.",
   "console_question_newest": "Newest message from the school",
-  "console_question_newer": "The person who asked has just written. Read the newest message, then solve it again if it is answered."
+  "console_question_newer": "The person who asked has just written. Read the newest message, then solve it again if it is answered.",
+  "audit_action_academic_groups": "Changed pupil groups"
 }

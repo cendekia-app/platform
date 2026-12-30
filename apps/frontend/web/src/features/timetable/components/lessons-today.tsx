@@ -12,7 +12,7 @@ import { useJournalWeek } from "~/hooks/use-journal-week";
 import { mondayOf } from "~/lib/week";
 
 import { ownWeek } from "../model/journal";
-import { JournalSheet, lessonHours } from "./journal-sheet";
+import { JournalSheet, lessonHours, subjectOf } from "./journal-sheet";
 
 const icon = <ChalkboardTeacherIcon />;
 
@@ -50,12 +50,12 @@ export function LessonsToday({ unit, canWrite }: { unit: string; canWrite: boole
         <ul className="flex flex-col divide-y px-5 pb-2 text-sm">
           {own.lessons.map((lesson) => (
             <li
-              key={`${lesson.teachingId}-${lesson.firstHour}`}
+              key={`${lesson.teachingId}-${lesson.groupId}-${lesson.firstHour}`}
               className="flex min-h-14 items-center gap-3 py-2"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
-                  {lesson.classGroupName} · {lesson.subjectName}
+                  {lesson.classGroupName} · {subjectOf(lesson)}
                 </p>
                 <p className="text-muted-foreground tabular">{lessonHours(lesson)}</p>
               </div>
@@ -67,7 +67,7 @@ export function LessonsToday({ unit, canWrite }: { unit: string; canWrite: boole
                     size="sm"
                     variant="secondary"
                     aria-label={m.jrn_write_of({
-                      name: `${lesson.classGroupName}, ${lesson.subjectName}, ${lessonHours(lesson)}`,
+                      name: `${lesson.classGroupName}, ${subjectOf(lesson)}, ${lessonHours(lesson)}`,
                     })}
                     onClick={() => write(lesson)}
                   >

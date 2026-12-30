@@ -21,7 +21,7 @@ type TimetableSession interface {
 	Clashes(ctx context.Context, year value.ID) ([]d.Clash, error)
 	Entries(ctx context.Context, year value.ID, first, last value.Date, staff value.ID) ([]d.Entry, error)
 	// Entry returns nil when nothing is written yet, and locks what is.
-	Entry(ctx context.Context, teaching value.ID, on value.Date, first int32) (*d.Entry, error)
+	Entry(ctx context.Context, teaching, group value.ID, on value.Date, first int32) (*d.Entry, error)
 	SaveEntry(ctx context.Context, e d.Entry) error
 	// LessonsTaught adds up the hours each teacher recorded as taught.
 	LessonsTaught(ctx context.Context, first, last value.Date) (map[value.ID]int32, error)
@@ -48,6 +48,7 @@ type YearLessons struct {
 	Version  int32
 	Classes  []ClassLessons
 	Teaching map[value.ID]d.Teaching
+	Groups   []d.Group
 }
 
 func (s *Service) timetable(ctx context.Context, write bool, fn func(Session) error) error {
@@ -104,7 +105,13 @@ func (s *Service) Timetable(ctx context.Context, year value.ID) (YearLessons, er
 		for i, c := range classes {
 			out.Classes[i] = ClassLessons{Class: c, Version: states[c.ID].Version, Lessons: byClass[c.ID]}
 		}
-		out.Teaching, e = tx.Taught(ctx, year)
+		if out.Teaching, e = tx.Taught(ctx, year); e != nil {
+			return e
+		}
+		groups, e := tx.Groups(ctx, value.ID{})
+		out.Groups = slices.DeleteFunc(groups, func(g d.Group) bool {
+			return !g.Standing || !slices.ContainsFunc(classes, func(c Class) bool { return c.ID == g.Class })
+		})
 		return e
 	})
 	return out, err
@@ -140,6 +147,9 @@ func (s *Service) SaveHours(ctx context.Context, year value.ID, version int32, i
 		if err := tx.SaveWeek(ctx, year, week); err != nil {
 			return err
 		}
+		if err := tx.KeepLoad(ctx, year, s.School.Today()); err != nil {
+			return err
+		}
 		return tx.Record(ctx, Change{Action: "academic.lesson_hour.update", Target: "roster.school_year", ID: year, Fields: map[string]any{"days": len(week)}})
 	})
 	return week, version + 1, err
@@ -167,17 +177,8 @@ func (s *Service) SaveLessons(ctx context.Context, year, class value.ID, version
 		if err != nil {
 			return err
 		}
-		if err := d.CheckLessons(week, lessons); err != nil {
+		if err := checkClassLessons(ctx, tx, class, week, lessons); err != nil {
 			return err
-		}
-		teaching, err := tx.Teaching(ctx, Filter{Class: class})
-		if err != nil {
-			return err
-		}
-		for _, l := range lessons {
-			if !slices.ContainsFunc(teaching, func(t d.Teaching) bool { return t.ID == l.Teaching }) {
-				return d.ErrTeaching
-			}
 		}
 		if err := tx.SaveLessons(ctx, out.Class, s.School.Today(), lessons); err != nil {
 			return err
@@ -185,8 +186,36 @@ func (s *Service) SaveLessons(ctx context.Context, year, class value.ID, version
 		if err := noClash(ctx, tx, year); err != nil {
 			return err
 		}
+		if err := tx.KeepLoad(ctx, year, s.School.Today()); err != nil {
+			return err
+		}
 		out.Version = version + 1
 		return tx.Record(ctx, Change{Action: "academic.timetable.update", Target: "roster.class_group", ID: class, Fields: map[string]any{"lessons": len(lessons)}})
 	})
 	return out, err
+}
+
+// checkClassLessons refuses a subject or group the class does not have, and an hour held twice.
+func checkClassLessons(ctx context.Context, tx Session, class value.ID, week d.Week, lessons []d.Lesson) error {
+	teaching, err := tx.Teaching(ctx, Filter{Class: class})
+	if err != nil {
+		return err
+	}
+	groups, err := tx.Groups(ctx, class)
+	if err != nil {
+		return err
+	}
+	division := map[value.ID]value.ID{}
+	for _, g := range groups {
+		division[g.ID] = g.Division
+	}
+	for _, l := range lessons {
+		if !slices.ContainsFunc(teaching, func(t d.Teaching) bool { return t.ID == l.Teaching }) {
+			return d.ErrTeaching
+		}
+		if l.Group != (value.ID{}) && !slices.ContainsFunc(groups, func(g d.Group) bool { return g.ID == l.Group && g.Standing && g.Teaching == l.Teaching }) {
+			return d.ErrTeaching
+		}
+	}
+	return d.CheckLessons(week, lessons, division)
 }

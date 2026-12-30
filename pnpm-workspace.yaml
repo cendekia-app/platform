@@ -20,8 +20,8 @@ linkWorkspacePackages: true
 
 # Security fixes for transitive dependencies a direct dependency pins. Remove each once its parent ships the fix.
 overrides:
-  # GHSA-3924-r96c-gp9w (low), pulled in by nx and @nx/devkit.
-  "minimatch@>=11.0.6 <11.0.10": "11.0.10"
+  # GHSA-3924-r96c-gp9w (low) and GHSA-p9q2-3w37-w9wr (moderate), pulled in by nx and @nx/devkit.
+  "minimatch@>=11.0.0 <11.0.25": "11.0.27"
   # GHSA-rfgr-cjwv-66j6 (moderate), pinned by nx 24.1.
   "semver@>=7.0.0 <7.8.6": "7.8.6"
   # GHSA-238p-pmpm-9mq7 (low), pulled in by mermaid 11, which the diagram lint uses only to parse.
