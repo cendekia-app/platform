@@ -24,13 +24,23 @@ FROM academic.lesson_hour WHERE unit_id = tenancy.current_unit() ORDER BY school
 		},
 		{
 			Name: "jadwal", Title: "Jadwal pelajaran", Tables: []string{"academic.lesson"},
-			SQL: `SELECT school_year_id AS "ID tahun ajaran", class_group_id AS "ID kelas", weekday AS "Hari ke", number AS "Jam ke", teaching_id AS "ID pengampu"
-FROM academic.lesson WHERE unit_id = tenancy.current_unit() ORDER BY school_year_id, class_group_id, weekday, number`,
+			SQL: `SELECT school_year_id AS "ID tahun ajaran", class_group_id AS "ID kelas", weekday AS "Hari ke", number AS "Jam ke", teaching_id AS "ID pengampu", group_id AS "ID kelompok"
+FROM academic.lesson WHERE unit_id = tenancy.current_unit() ORDER BY school_year_id, class_group_id, weekday, number, group_id`,
+		},
+		{
+			Name: "kelompok-siswa", Title: "Kelompok siswa", Tables: []string{"academic.pupil_group"},
+			SQL: `SELECT id AS "ID kelompok", class_group_id AS "ID kelas", division_id AS "ID pembagian", division AS "Pembagian", name AS "Kelompok", teaching_id AS "ID pengampu", staff_id AS "ID pegawai", active AS "Aktif"
+FROM academic.pupil_group WHERE unit_id = tenancy.current_unit() ORDER BY class_group_id, division_id, id`,
+		},
+		{
+			Name: "anggota-kelompok", Title: "Anggota kelompok siswa", Tables: []string{"academic.group_member"},
+			SQL: `SELECT group_id AS "ID kelompok", student_id AS "ID siswa"
+FROM academic.group_member WHERE unit_id = tenancy.current_unit() ORDER BY group_id, student_id`,
 		},
 		{
 			Name: "jurnal-mengajar", Title: "Jurnal mengajar", Tables: []string{"academic.journal_entry"},
 			SQL: `SELECT id AS "ID", teaching_id AS "ID pengampu", staff_id AS "ID pegawai", taught_on AS "Tanggal", first_hour AS "Jam pertama", last_hour AS "Jam terakhir",
- outcome AS "Keterlaksanaan", topic AS "Materi", note AS "Catatan"
+ outcome AS "Keterlaksanaan", topic AS "Materi", note AS "Catatan", group_id AS "ID kelompok"
 FROM academic.journal_entry WHERE unit_id = tenancy.current_unit() ORDER BY taught_on, first_hour, id`,
 		},
 	}

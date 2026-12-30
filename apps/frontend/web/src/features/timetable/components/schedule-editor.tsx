@@ -16,11 +16,14 @@ import {
   cellsOf,
   elsewhere,
   hoursPer,
+  itemsOf,
+  keysIn,
   lessonsOf,
   placed,
   sameCells,
+  tilesOf,
   toneBySubject,
-  type Tile,
+  type Item,
 } from "../model/schedule";
 import { TileText, tileClass, WeekTable, type Cell } from "./week-table";
 
@@ -45,23 +48,24 @@ export function ScheduleEditor({
 }) {
   const [before] = useState(() => cellsOf(row.lessons));
   const [cells, setCells] = useState(before);
-  const names = new Map(timetable.teaching.map((t) => [t.id, t]));
-  const subjects = timetable.teaching
+  const items = itemsOf(timetable);
+  // A subject taught in groups is placed by its groups; the whole class can still take it.
+  const choices = [...items.values()]
     .filter(({ classGroupId }) => classGroupId === row.classGroupId)
-    .toSorted((a, b) => a.subjectName.localeCompare(b.subjectName, "id"));
-  const [picked, pick] = useState(subjects[0]?.id ?? "");
+    .toSorted((a, b) => a.title.localeCompare(b.title, "id"));
+  const [picked, pick] = useState(choices[0]?.key ?? "");
   const command = useCommand({
-    send: () => timetableApi.saveClass(unit, year, row, lessonsOf(cells)),
+    send: () => timetableApi.saveClass(unit, year, row, lessonsOf(cells, timetable.groups)),
     done: onSaved,
   });
   const tones = toneBySubject(timetable);
-  const brush = names.get(picked);
+  const brush = items.get(picked);
   const busy = brush
     ? elsewhere(timetable, brush.staffId, row.classGroupId)
     : new Map<string, never>();
   const dirty = !sameCells(before, cells);
-  const tiles = tilesOf(cells, names, tones);
-  if (!subjects.length)
+  const tiles = tilesOf(timetable, cells);
+  if (!choices.length)
     return (
       <Card>
         <EmptyState
@@ -71,42 +75,40 @@ export function ScheduleEditor({
         />
       </Card>
     );
-  const cell = ({ key, day, hour, tile }: Cell) => {
+  const cell = ({ key, day, hour, tiles: shown }: Cell) => {
+    const held = keysIn(cells[key]);
+    const mine = held.includes(picked);
     const other = busy.get(key)?.[0];
-    const mine = cells[key] === picked;
-    const blocked = !!other && !mine;
-    const place = m.tt_cell({ day: dayName(day.weekday), number: formatNumber(hour.number) });
+    // The same teacher may not take a second group of the hour.
+    const twice =
+      !mine &&
+      !!brush?.group &&
+      held.some((id) => {
+        const there = items.get(id);
+        return (
+          there?.group?.divisionId === brush.group?.divisionId && there?.staffId === brush.staffId
+        );
+      });
+    const reason = mine
+      ? undefined
+      : other
+        ? m.tt_busy({ name: other.row.classGroupName })
+        : twice
+          ? m.tt_busy_group()
+          : undefined;
     return (
-      <button
-        type="button"
-        disabled={blocked || command.busy}
-        aria-pressed={mine}
-        aria-label={[
-          place,
-          tile ? `${tile.title}, ${tile.sub}` : m.tt_free(),
-          blocked && m.tt_busy({ name: other.row.classGroupName }),
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        onClick={() => {
+      <HourButton
+        day={day}
+        hour={hour}
+        shown={shown}
+        reason={reason}
+        busy={command.busy}
+        mine={mine}
+        onPlace={() => {
           command.changed();
-          setCells(placed(cells, key, picked));
+          setCells(placed(cells, key, picked, timetable.groups));
         }}
-        className={cn(
-          "min-h-14 w-full flex-1 rounded-md px-2.5 py-2 text-left outline-none focus-visible:shadow-focus",
-          tileClass(tile?.tone),
-          mine && "shadow-selected",
-          blocked ? "cursor-not-allowed bg-hatch opacity-70" : "hover:shadow-control-hover",
-        )}
-      >
-        {tile && <TileText tile={tile} />}
-        {!tile && !blocked && <span className="text-xs">{m.tt_free()}</span>}
-        {blocked && (
-          <span className="block text-xs text-muted-foreground">
-            {m.tt_busy({ name: other.row.classGroupName })}
-          </span>
-        )}
-      </button>
+      />
     );
   };
   return (
@@ -123,7 +125,7 @@ export function ScheduleEditor({
         <CardHeader icon={false} title={m.tt_editing({ name: row.classGroupName })} />
         <p className="px-5 pt-1 pb-2 text-sm text-muted-foreground">{m.tt_how()}</p>
         <Subjects
-          subjects={subjects}
+          choices={choices}
           tones={tones}
           tally={hoursPer(cells)}
           picked={picked}
@@ -145,37 +147,19 @@ export function ScheduleEditor({
   );
 }
 
-function tilesOf(
-  cells: ReturnType<typeof cellsOf>,
-  names: ReadonlyMap<string, Timetable["teaching"][number]>,
-  tones: ReturnType<typeof toneBySubject>,
-) {
-  const tiles = new Map<string, Tile>();
-  for (const [key, id] of Object.entries(cells)) {
-    const subject = names.get(id);
-    if (subject)
-      tiles.set(key, {
-        title: subject.subjectName,
-        sub: subject.staffName ?? m.tch_gone(),
-        tone: tones.get(subject.subjectId) ?? "blue",
-      });
-  }
-  return tiles;
-}
-
-/** The subjects of the class to pick from, each with the hours it has so far. */
+/** The subjects and groups of the class to pick from, each with the hours it has so far. */
 function Subjects({
-  subjects,
+  choices,
   tones,
   tally,
   picked,
   onPick: pick,
 }: {
-  subjects: Timetable["teaching"];
+  choices: readonly Item[];
   tones: ReturnType<typeof toneBySubject>;
   tally: ReturnType<typeof hoursPer>;
   picked: string;
-  onPick: (teaching: string) => void;
+  onPick: (key: string) => void;
 }) {
   return (
     <div
@@ -183,29 +167,29 @@ function Subjects({
       aria-label={m.tch_subjects()}
       className="flex gap-2 overflow-x-auto px-5 pt-2 pb-4 @3xl:flex-wrap"
     >
-      {subjects.map((subject) => (
+      {choices.map((choice) => (
         <label
-          key={subject.id}
+          key={choice.key}
           className={cn(
             "flex min-h-11 shrink-0 cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm has-focus-visible:shadow-focus",
-            tileClass(tones.get(subject.subjectId)),
-            subject.id === picked && "shadow-selected",
+            tileClass(tones.get(choice.subjectId)),
+            choice.key === picked && "shadow-selected",
           )}
         >
           <input
             type="radio"
             name="subject"
             className="sr-only"
-            checked={subject.id === picked}
-            onChange={() => pick(subject.id)}
+            checked={choice.key === picked}
+            onChange={() => pick(choice.key)}
           />
           <span className="font-medium">
-            {subject.subjectName}{" "}
+            {choice.title}{" "}
             <span className="font-normal tabular">
-              {m.tt_hours_short({ count: formatNumber(tally.get(subject.id) ?? 0) })}
+              {m.tt_hours_short({ count: formatNumber(tally.get(choice.key) ?? 0) })}
             </span>
           </span>
-          <span className="text-xs">{subject.staffName ?? m.tch_gone()}</span>
+          <span className="text-xs">{choice.staffName ?? m.tch_gone()}</span>
         </label>
       ))}
     </div>
@@ -248,5 +232,55 @@ function SaveBar({
         </Button>
       </div>
     </div>
+  );
+}
+
+function HourButton({
+  day,
+  hour,
+  shown,
+  reason,
+  busy,
+  mine,
+  onPlace,
+}: Pick<Cell, "day" | "hour"> & {
+  shown: Cell["tiles"];
+  reason: string | undefined;
+  busy: boolean;
+  mine: boolean;
+  onPlace: () => void;
+}) {
+  const place = m.tt_cell({ day: dayName(day.weekday), number: formatNumber(hour.number) });
+  return (
+    <button
+      type="button"
+      disabled={!!reason || busy}
+      aria-pressed={mine}
+      aria-label={[
+        place,
+        shown.length ? shown.map((t) => `${t.title}, ${t.sub}`).join(", ") : m.tt_free(),
+        reason,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      onClick={onPlace}
+      className={cn(
+        "min-h-14 w-full flex-1 rounded-md text-left outline-none focus-visible:shadow-focus",
+        shown.length ? "flex flex-col gap-0.5" : cn("px-2.5 py-2", tileClass(undefined)),
+        mine && "shadow-selected",
+        reason ? "cursor-not-allowed bg-hatch opacity-70" : "hover:shadow-control-hover",
+      )}
+    >
+      {shown.map((tile) => (
+        <span
+          key={`${tile.title} ${tile.sub}`}
+          className={cn("block flex-1 rounded-md px-2.5 py-2", tileClass(tile.tone))}
+        >
+          <TileText tile={tile} />
+        </span>
+      ))}
+      {!shown.length && !reason && <span className="text-xs">{m.tt_free()}</span>}
+      {reason && <span className="block px-2.5 text-xs text-muted-foreground">{reason}</span>}
+    </button>
   );
 }

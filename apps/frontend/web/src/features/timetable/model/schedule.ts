@@ -1,30 +1,65 @@
 import type {
   ClassTimetable,
+  LessonGroup,
   LessonHour,
   LessonPost,
-  TaughtSubject,
   Timetable,
 } from "@cendekia/api-client/academic";
 import { m } from "@cendekia/i18n/messages";
 
-/** Teaching IDs by lesson hour of the week. */
+/** What is in each lesson hour of the week: a teaching ID, or the group IDs of one divided hour with spaces between. */
 export type Cells = Readonly<Record<string, string>>;
 
 export const slot = (weekday: number, hour: number) => `${weekday}-${hour}`;
 
-export const cellsOf = (lessons: readonly LessonPost[]): Cells =>
-  Object.fromEntries(lessons.map((l) => [slot(l.weekday, l.hour), l.teachingId]));
+/** A lesson names its group, else the whole class's subject. */
+export const keyOf = (lesson: Pick<LessonPost, "teachingId" | "groupId">) =>
+  lesson.groupId ?? lesson.teachingId;
 
-export const lessonsOf = (cells: Cells): LessonPost[] =>
-  Object.entries(cells).map(([key, teachingId]) => {
-    const [weekday = 0, hour = 0] = key.split("-").map(Number);
-    return { weekday, hour, teachingId };
+export const keysIn = (cell: string | undefined) => (cell ? cell.split(" ") : []);
+
+export function cellsOf(lessons: readonly LessonPost[]): Cells {
+  const cells: Record<string, string> = {};
+  for (const lesson of lessons) {
+    const key = slot(lesson.weekday, lesson.hour);
+    cells[key] = [...keysIn(cells[key]), keyOf(lesson)].toSorted().join(" ");
+  }
+  return cells;
+}
+
+export const lessonsOf = (cells: Cells, groups: readonly LessonGroup[] = []): LessonPost[] => {
+  const grouped = new Map(groups.map((g) => [g.id, g]));
+  return Object.entries(cells).flatMap(([at, cell]) => {
+    const [weekday = 0, hour = 0] = at.split("-").map(Number);
+    return keysIn(cell).map((key) => {
+      const group = grouped.get(key);
+      return group
+        ? { weekday, hour, teachingId: group.teachingId, groupId: key }
+        : { weekday, hour, teachingId: key };
+    });
   });
+};
 
-/** Puts a subject in an hour; the same subject again takes it out. */
-export function placed(cells: Cells, key: string, teachingId: string): Cells {
-  const { [key]: now, ...rest } = cells;
-  return now === teachingId || !teachingId ? rest : { ...rest, [key]: teachingId };
+/**
+ * Puts a subject or a group in an hour; the same one again takes it out. Groups of one division share an hour, anything
+ * else takes its place.
+ */
+export function placed(
+  cells: Cells,
+  at: string,
+  key: string,
+  groups: readonly LessonGroup[] = [],
+): Cells {
+  const { [at]: now, ...rest } = cells;
+  const held = keysIn(now);
+  const division = (id: string) => groups.find((g) => g.id === id)?.divisionId;
+  const own = division(key);
+  const next = held.includes(key)
+    ? held.filter((other) => other !== key)
+    : own && held.every((other) => division(other) === own)
+      ? [...held, key]
+      : [key];
+  return key && next.length ? { ...rest, [at]: next.toSorted().join(" ") } : rest;
 }
 
 export const sameCells = (a: Cells, b: Cells) => {
@@ -32,26 +67,59 @@ export const sameCells = (a: Cells, b: Cells) => {
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 };
 
-/** Hours a week per teaching. */
+/** Hours a week per subject or group. */
 export function hoursPer(cells: Cells) {
   const out = new Map<string, number>();
-  for (const id of Object.values(cells)) out.set(id, (out.get(id) ?? 0) + 1);
+  for (const key of Object.values(cells).flatMap(keysIn)) out.set(key, (out.get(key) ?? 0) + 1);
   return out;
 }
 
-const taught = (timetable: Timetable) => new Map(timetable.teaching.map((t) => [t.id, t]));
+/** A subject of the whole class, or one group of it, as a lesson hour shows it. */
+export type Item = {
+  key: string;
+  classGroupId: string;
+  subjectId: string;
+  subjectName: string;
+  /** The subject, with the group after it. */
+  title: string;
+  group?: LessonGroup;
+  staffId: string;
+  staffName?: string | undefined;
+};
+
+export function itemsOf(timetable: Timetable): ReadonlyMap<string, Item> {
+  const subjects = new Map(timetable.teaching.map((t) => [t.id, t]));
+  const items = new Map<string, Item>(
+    timetable.teaching.map((t) => [t.id, { ...t, key: t.id, title: t.subjectName }]),
+  );
+  for (const group of timetable.groups) {
+    const subject = subjects.get(group.teachingId);
+    if (subject)
+      items.set(group.id, {
+        key: group.id,
+        classGroupId: group.classGroupId,
+        subjectId: subject.subjectId,
+        subjectName: subject.subjectName,
+        title: `${subject.subjectName} · ${group.name}`,
+        group,
+        staffId: group.staffId,
+        staffName: group.staffName,
+      });
+  }
+  return items;
+}
 
 /** Where a teacher already is, by lesson hour, leaving out one class. */
 export function elsewhere(timetable: Timetable, staffId: string, exceptClass?: string) {
-  const subjects = taught(timetable);
-  const out = new Map<string, { row: ClassTimetable; subject: TaughtSubject }[]>();
+  const items = itemsOf(timetable);
+  const out = new Map<string, { row: ClassTimetable; item: Item }[]>();
   for (const row of timetable.classes) {
     if (row.classGroupId === exceptClass) continue;
     for (const lesson of row.lessons) {
-      const subject = subjects.get(lesson.teachingId);
-      if (subject?.staffId !== staffId) continue;
+      const item = items.get(keyOf(lesson));
+      if (item?.staffId !== staffId) continue;
       const key = slot(lesson.weekday, lesson.hour);
-      out.set(key, [...(out.get(key) ?? []), { row, subject }]);
+      out.set(key, [...(out.get(key) ?? []), { row, item }]);
     }
   }
   return out;
@@ -59,20 +127,18 @@ export function elsewhere(timetable: Timetable, staffId: string, exceptClass?: s
 
 /** Everyone with a lesson, by name. */
 export function teachersOf(timetable: Timetable) {
-  const subjects = taught(timetable);
+  const items = itemsOf(timetable);
   const hours = new Map<string, { id: string; name?: string | undefined; hours: number }>();
-  for (const { teachingId } of timetable.classes.flatMap(({ lessons }) => lessons)) {
-    const subject = subjects.get(teachingId);
-    if (!subject) continue;
-    const person = hours.get(subject.staffId) ?? {
-      id: subject.staffId,
-      name: subject.staffName,
-      hours: 0,
-    };
+  for (const lesson of timetable.classes.flatMap(({ lessons }) => lessons)) {
+    const item = items.get(keyOf(lesson));
+    if (!item) continue;
+    const person = hours.get(item.staffId) ?? { id: item.staffId, name: item.staffName, hours: 0 };
     person.hours += 1;
-    hours.set(subject.staffId, person);
+    hours.set(item.staffId, person);
   }
-  return [...hours.values()].toSorted((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "id"));
+  return [...hours.values()].toSorted(
+    (a, b) => (a.name ?? "").localeCompare(b.name ?? "", "id") || a.id.localeCompare(b.id),
+  );
 }
 
 export type Lesson = LessonHour & { number: number };
@@ -107,23 +173,36 @@ export function toneBySubject(timetable: Timetable) {
 }
 
 export type Tile = { title: string; sub: string; tone: Tone };
-export type WeekSheet = { key: string; name: string; tiles: ReadonlyMap<string, Tile> };
+/** A divided hour has one tile per group. */
+export type Tiles = ReadonlyMap<string, readonly Tile[]>;
+export type WeekSheet = { key: string; name: string; tiles: Tiles };
+
+/** The tiles of a class's hours, groups by name. */
+export function tilesOf(timetable: Timetable, cells: Cells): Tiles {
+  const items = itemsOf(timetable);
+  const colours = toneBySubject(timetable);
+  return new Map(
+    Object.entries(cells).map(([at, cell]) => [
+      at,
+      keysIn(cell)
+        .flatMap((key) => items.get(key) ?? [])
+        .toSorted((a, b) => a.title.localeCompare(b.title, "id"))
+        .map((item) => ({
+          title: item.title,
+          sub: item.staffName ?? m.tch_gone(),
+          tone: colours.get(item.subjectId) ?? "blue",
+        })),
+    ]),
+  );
+}
 
 /** What a class has in each hour. */
 export function classSheet(timetable: Timetable, row: ClassTimetable): WeekSheet {
-  const subjects = taught(timetable);
-  const colours = toneBySubject(timetable);
-  const tiles = new Map<string, Tile>();
-  for (const { weekday, hour, teachingId } of row.lessons) {
-    const subject = subjects.get(teachingId);
-    if (subject)
-      tiles.set(slot(weekday, hour), {
-        title: subject.subjectName,
-        sub: subject.staffName ?? m.tch_gone(),
-        tone: colours.get(subject.subjectId) ?? "blue",
-      });
-  }
-  return { key: row.classGroupId, name: row.classGroupName, tiles };
+  return {
+    key: row.classGroupId,
+    name: row.classGroupName,
+    tiles: tilesOf(timetable, cellsOf(row.lessons)),
+  };
 }
 
 /** Which class a teacher has in each hour. */
@@ -132,13 +211,15 @@ export function teacherSheet(
   teacher: { id: string; name?: string | undefined },
 ): WeekSheet {
   const colours = toneBySubject(timetable);
-  const tiles = new Map<string, Tile>();
-  for (const [key, [first]] of elsewhere(timetable, teacher.id))
-    if (first)
-      tiles.set(key, {
-        title: first.row.classGroupName,
-        sub: first.subject.subjectName,
-        tone: colours.get(first.subject.subjectId) ?? "blue",
-      });
+  const tiles = new Map<string, Tile[]>();
+  for (const [key, held] of elsewhere(timetable, teacher.id))
+    tiles.set(
+      key,
+      held.map(({ row, item }) => ({
+        title: row.classGroupName,
+        sub: item.title,
+        tone: colours.get(item.subjectId) ?? "blue",
+      })),
+    );
   return { key: teacher.id, name: teacher.name ?? m.tch_gone(), tiles };
 }
