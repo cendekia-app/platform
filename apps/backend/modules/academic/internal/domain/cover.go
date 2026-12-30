@@ -12,6 +12,7 @@ type Cover struct {
 	Day          value.Date
 	Status, Task string
 	Replacement  value.ID
+	Swap         value.ID // shared by the two halves of an exchange
 	Version      int32
 }
 

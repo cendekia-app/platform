@@ -107,8 +107,8 @@ func choices(ctx context.Context, tx Session, year value.ID, day value.Date, blo
 func selected(rows []Choice, c d.Cover) (Choice, error) {
 	for _, r := range rows {
 		if r.Matches(c) {
-			if r.Written || r.Status == "swap" {
-				return Choice{}, &d.FieldError{Field: "body.slot", Message: "Pelajaran sudah ditukar atau jurnal sudah diisi"}
+			if r.Written {
+				return Choice{}, &d.FieldError{Field: "body.slot", Message: "Jurnal pelajaran ini sudah diisi"}
 			}
 			return r, nil
 		}
@@ -123,6 +123,9 @@ func arrange(ctx context.Context, tx Session, year value.ID, rows []Choice, bloc
 	}
 	if row.Version != in.Version {
 		return &d.VersionError{Current: row.Version}
+	}
+	if row.Status == "swap" {
+		return undo(ctx, tx, year, blocks, row.Cover, in, today)
 	}
 	c := row.Cover
 	c.Status, c.Task, c.Replacement = in.Status, strings.TrimSpace(in.Task), in.Replacement
@@ -162,12 +165,42 @@ func exchange(ctx context.Context, tx Session, year value.ID, blocks []d.Block, 
 	if partner.Status != "regular" || !free(row, partner.Staff) || !free(partner, c.Staff) {
 		return invalid
 	}
-	c.Replacement = partner.Staff
-	partner.Status, partner.Replacement = "swap", c.Staff
+	c.Replacement, c.Swap = partner.Staff, value.NewID()
+	partner.Status, partner.Replacement, partner.Swap = "swap", c.Staff, c.Swap
 	if err := recordCover(ctx, tx, year, partner.Cover); err != nil {
 		return err
 	}
 	return recordCover(ctx, tx, year, c)
+}
+
+// undo restores both halves. A half whose day has passed is not found from today on.
+func undo(ctx context.Context, tx Session, year value.ID, blocks []d.Block, c d.Cover, in Arrangement, today value.Date) error {
+	if in.Status != "regular" || in.Partner != nil || in.Replacement != (value.ID{}) {
+		return &d.FieldError{Field: "body.status", Message: "Batalkan pertukaran terlebih dahulu"}
+	}
+	changes, err := tx.Covers(ctx, year, today, value.Date{})
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(changes, func(o d.Cover) bool { return o.Swap == c.Swap && !o.Matches(c) })
+	if i < 0 {
+		return &d.FieldError{Field: "body.slot", Message: "Hari pelajaran pasangannya sudah lewat"}
+	}
+	rows, err := choices(ctx, tx, year, changes[i].Day, blocks, nil)
+	if err != nil {
+		return err
+	}
+	other, err := selected(rows, changes[i])
+	if err != nil {
+		return err
+	}
+	for _, half := range []d.Cover{c, other.Cover} {
+		half.Status, half.Task, half.Replacement, half.Swap = "regular", "", value.ID{}, value.ID{}
+		if err := recordCover(ctx, tx, year, half); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func free(row Choice, id value.ID) bool {

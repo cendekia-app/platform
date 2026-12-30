@@ -14,9 +14,11 @@ CREATE TABLE lesson_cover (
     last_hour smallint NOT NULL CHECK (last_hour BETWEEN first_hour AND 16),
     status text NOT NULL CHECK (status IN ('regular','vacant','substitute','swap')),
     replacement_id uuid,
+    swap_id uuid,
     task text NOT NULL CHECK (length(task)<=300),
     version integer NOT NULL DEFAULT 1 CHECK (version>0),
     CHECK ((status IN ('substitute','swap')) = (replacement_id IS NOT NULL)),
+    CHECK ((status = 'swap') = (swap_id IS NOT NULL)),
     CHECK (staff_id <> replacement_id),
     UNIQUE NULLS NOT DISTINCT (unit_id,teaching_id,group_id,lesson_day,first_hour),
     id         uuid PRIMARY KEY,
@@ -31,7 +33,7 @@ CREATE POLICY lesson_cover_tenant ON lesson_cover
     USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
 GRANT SELECT, INSERT ON lesson_cover TO cendekia_app;
-GRANT UPDATE (staff_id,last_hour,status,replacement_id,task,version) ON lesson_cover TO cendekia_app;
+GRANT UPDATE (staff_id,last_hour,status,replacement_id,swap_id,task,version) ON lesson_cover TO cendekia_app;
 GRANT SELECT (unit_id,teaching_id,group_id,lesson_day,first_hour,last_hour,status) ON lesson_cover TO cendekia_family;
 CREATE POLICY lesson_cover_family ON lesson_cover FOR SELECT TO cendekia_family
     USING (unit_id = (SELECT tenancy.family_unit()) AND class_group_id = (SELECT tenancy.family_class())

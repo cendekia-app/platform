@@ -104,4 +104,38 @@ func TestLessonCover(t *testing.T) {
 		t.Fatalf("audit count %d", n)
 	}
 	keptApart(t, w.db, w.unit, pgx.Identifier{"academic", "lesson_cover"})
+
+	// Undo from the later day, including the other teacher and both audit entries.
+	reset := func(day, id string) string { return form(get(day, id)["slot"], `"status":"regular"`) }
+	undo := reset(second, inA[1])
+	w.must(w.call(w.operator, "PUT", path+second, undo, "If-Match", `"1"`), 200)
+	for _, item := range []map[string]any{get(first, inA[0]), get(second, inA[1])} {
+		if item["status"] != "regular" || item["replacement"] != nil || item["task"] != "" || item["version"] != float64(2) {
+			t.Fatal("incomplete swap undo")
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM audit.entry WHERE action='academic.lesson_cover.update'`); n != 6 {
+		t.Fatalf("undo audit count %d", n)
+	}
+	w.must(w.call(w.operator, "PUT", path+first, strings.ReplaceAll(assign("cover"), today, first), "If-Match", `"2"`), 200)
+	w.must(w.call(w.head, "PUT", path+first, reset(first, inA[0]), "If-Match", `"3"`), 200)
+	w.must(w.call(w.head, "PUT", path+first, swap, "If-Match", `"4"`), 200)
+	w.refused(w.call(w.operator, "PUT", path+second, undo, "If-Match", `"1"`), 412, "version-conflict")
+	w.clock.now = w.clock.now.AddDate(0, 0, 7)
+	w.must(w.call(other, "PUT", strings.Replace(entry, today, first, 1), body, "If-Match", `"0"`), 200)
+	w.refused(w.call(w.operator, "PUT", path+second, undo, "If-Match", `"3"`), 422, "validation-failed")
+	w.refused(w.call(w.head, "PUT", path+first, reset(first, inA[0]), "If-Match", `"5"`), 422, "validation-failed")
+	if get(first, inA[0])["status"] != "swap" || get(second, inA[1])["status"] != "swap" {
+		t.Fatal("journal refusal split the swap")
+	}
+	// A separate exchange with no journal is also final once its first date passes.
+	later, last := "2027-03-05", "2027-03-12"
+	nextSwap := strings.ReplaceAll(strings.ReplaceAll(swap, first, later), second, last)
+	w.must(w.call(w.head, "PUT", path+later, nextSwap, "If-Match", `"0"`), 200)
+	w.clock.now = w.clock.now.AddDate(0, 0, 15)
+	w.refused(w.call(w.head, "PUT", path+last, reset(last, inA[1]), "If-Match", `"1"`), 422, "validation-failed")
+	if get(later, inA[0])["status"] != "swap" || get(last, inA[1])["status"] != "swap" {
+		t.Fatal("past date refusal split the swap")
+	}
+
 }
