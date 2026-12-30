@@ -52,12 +52,7 @@ func (s *Service) calendarDays(ctx context.Context, first, last value.Date) ([]d
 		if !cal.Open(day) {
 			continue
 		}
-		rosters := map[value.ID][]value.ID{}
-		for _, p := range placed {
-			if !day.Before(p.From) && !day.After(p.To) {
-				rosters[p.Class] = append(rosters[p.Class], p.Student)
-			}
-		}
+		rosters := rostersOn(day, placed)
 		if len(rosters) == 0 {
 			continue
 		}
@@ -71,6 +66,17 @@ func (s *Service) calendarDays(ctx context.Context, first, last value.Date) ([]d
 		days = append(days, d.SchoolDay{Date: day, Semester: term.ID, Open: true, Rosters: rosters})
 	}
 	return days, placed, confirmed, nil
+}
+
+// rostersOn is who each class held on a day.
+func rostersOn(day value.Date, placed []Placement) map[value.ID][]value.ID {
+	rosters := map[value.ID][]value.ID{}
+	for _, p := range placed {
+		if !day.Before(p.From) && !day.After(p.To) {
+			rosters[p.Class] = append(rosters[p.Class], p.Student)
+		}
+	}
+	return rosters
 }
 
 // tally counts every pupil of the unit over a period.
