@@ -122,6 +122,8 @@ const records = new Map<string, StaffCredential[]>([
     ],
   ],
 ]);
+const leadsTo = (from: string, to: string): boolean =>
+  from === to || (records.get(from) ?? []).some((r) => r.superiorId && leadsTo(r.superiorId, to));
 const numbers = new Map([["demo-health", "DEMO1001"]]);
 export const demoHrHandlers = [
   http.get(`${base}/chart`, ({ request }) => {
@@ -156,6 +158,11 @@ export const demoHrHandlers = [
   http.put(`${base}/employees/:id/credentials`, async ({ request, params }) => {
     const key = String(params.id);
     const { number, ...body } = (await request.json()) as StaffCredentialForm;
+    if (body.superiorId && leadsTo(body.superiorId, key))
+      return HttpResponse.json(
+        { status: 409, title: "Atasan membentuk lingkaran", code: "hr-circle" },
+        { status: 409 },
+      );
     const list = records.get(key) ?? [];
     const old = list.find((r) => r.kind === body.kind && r.startsOn === body.startsOn);
     const id = old?.id ?? crypto.randomUUID();

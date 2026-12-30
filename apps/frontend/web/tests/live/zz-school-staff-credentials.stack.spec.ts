@@ -130,7 +130,11 @@ for (const width of [360, 1280]) {
     await expect(view.main.getByRole("button", { name: /Jabatan pada tanggal/ })).toHaveCount(0);
     await view.shot("teacher-qualifications");
     await gap.press("Enter");
-    await expect(view.button("Kembali ke pegawai")).toBeVisible();
+    await view.button("Kembali ke pegawai").click();
+    await expect(view.main.getByRole("tab", { name: /Sertifikasi/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await principal.context().close();
 
     const staff = await asRole(browser, "teacher", { width });

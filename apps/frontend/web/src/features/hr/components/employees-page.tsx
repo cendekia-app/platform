@@ -9,7 +9,7 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { useQuery } from "@tanstack/react-query";
-import { parseAsString, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
@@ -39,12 +39,15 @@ export function EmployeesPage({ unit, canEdit }: { unit: string | null; canEdit:
   return <Employees key={unit} unit={unit} onOpen={(staff) => void open(staff)} />;
 }
 
-type View = "check" | "all" | "chart" | "certification";
+const views = ["check", "all", "certification", "chart"] as const;
+type View = (typeof views)[number];
 
 function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => void }) {
-  const [chosen, choose] = useState<View>();
+  // In the address, so both are still there after opening somebody's file.
+  const [chosen, choose] = useQueryState("tampilan", parseAsStringLiteral(views));
   const [search, type] = useState("");
-  const [on, selectDate] = useState(() => formatIsoDate(new Date()));
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const [on, selectDate] = useQueryState("tanggal", parseAsString.withDefault(today));
   const query = useQuery({
     queryKey: keys.employees(unit),
     queryFn: () => hrApi.employees(unit),
@@ -80,7 +83,7 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
                       required
                       value={on}
                       onChange={(next) => {
-                        if (next) selectDate(next);
+                        if (next) void selectDate(next);
                       }}
                       className="w-48"
                     />
@@ -91,7 +94,7 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
             status={{
               label: m.nav_staff(),
               value: view,
-              onChange: choose,
+              onChange: (next) => void choose(next),
               options: [
                 { value: "check", label: m.hr_to_check(), count: count(waiting) },
                 { value: "all", label: m.hr_all(), count: count(everybody) },

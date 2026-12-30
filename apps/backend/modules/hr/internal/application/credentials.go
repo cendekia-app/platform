@@ -2,7 +2,9 @@ package application
 
 import (
 	"context"
+	"errors"
 	"regexp"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/hr/internal/domain"
@@ -147,11 +149,14 @@ func (s *Service) SaveCredential(ctx context.Context, c d.Credential, number str
 	if _, err = s.colleague(ctx, me, c.Staff); err != nil {
 		return c, err
 	}
+	var gone error // the superior no longer works here, which only an existing line may keep
 	if c.Kind == d.Superior {
 		if number != "" || c.SuperiorID == (value.ID{}) {
 			return c, &d.FieldError{Field: "superiorId", Message: "Pilih atasan tanpa nomor BPJS"}
 		}
-		if _, err = s.colleague(ctx, me, c.SuperiorID); err != nil {
+		if _, err = s.colleague(ctx, me, c.SuperiorID); errors.Is(err, d.ErrNotFound) {
+			gone = err
+		} else if err != nil {
 			return c, err
 		}
 	} else if c.SuperiorID != (value.ID{}) || (c.Kind != "health" && c.Kind != "employment") {
@@ -169,6 +174,9 @@ func (s *Service) SaveCredential(ctx context.Context, c d.Credential, number str
 		rows, err := tx.Credentials(ctx, lock, value.ID{})
 		if err != nil {
 			return err
+		}
+		if gone != nil && !slices.ContainsFunc(rows, c.SameLine) {
+			return gone
 		}
 		if err := s.prepareCredential(ctx, &c, rows, number); err != nil {
 			return err

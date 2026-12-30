@@ -71,6 +71,21 @@ func TestStaffCredentials(t *testing.T) {
 	}
 }
 
+// AC-008: the office can close a line after the superior has left, and cannot give anyone that superior again.
+func TestClosingTheLineOfASuperiorWhoLeft(t *testing.T) {
+	t.Parallel()
+	w := newStaffOffice(t)
+	left := w.staff["homeroom_a"]
+	path := "/hr/employees/" + w.staff["maths"].String() + "/credentials"
+	line := func(more string) string {
+		return fmt.Sprintf(`{"kind":"superior","superiorId":"%s",%s}`, left, more)
+	}
+	w.must(w.call(w.put(w.operator, path, 1, line(`"startsOn":"2027-01-04"`))), 200)
+	w.exec(`UPDATE people.staff_assignment SET ends_on=starts_on WHERE staff_id=$1`, left)
+	w.must(w.call(w.put(w.operator, path, 2, line(`"startsOn":"2027-01-04","endsOn":"2027-01-29"`))), 200)
+	w.refused(w.call(w.put(w.operator, path, 1, line(`"startsOn":"2027-02-01"`))), 404, "not-found")
+}
+
 func TestStaffCredentialRace(t *testing.T) {
 	t.Parallel()
 	w := newStaffOffice(t)

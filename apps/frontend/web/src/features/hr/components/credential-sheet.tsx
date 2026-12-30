@@ -38,6 +38,12 @@ export function CredentialSheet({
     queryFn: () => hrApi.employees(unit),
     enabled: kind === "superior",
   });
+  const choices = (people.data?.items ?? [])
+    .filter((p) => p.staffId !== staffId)
+    .map((p) => ({ value: p.staffId, label: p.name }));
+  // A superior who has left is not in the list, but the line can still be closed.
+  if (record?.superiorId && !choices.some((c) => c.value === record.superiorId))
+    choices.push({ value: record.superiorId, label: record.superiorName ?? m.hr_superior() });
   return (
     <FormDialog
       title={record ? credentialLabel[kind]() : m.hr_add_credential()}
@@ -84,9 +90,7 @@ export function CredentialSheet({
                   changed();
                   pick(next);
                 }}
-                options={(people.data?.items ?? [])
-                  .filter((p) => p.staffId !== staffId)
-                  .map((p) => ({ value: p.staffId, label: p.name }))}
+                options={choices}
               />
             </Field>
           ) : (

@@ -185,6 +185,7 @@ All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy, and join
 
 - AC-008 (FR-016, BR-006): changing the day changes the chart. Refuse a self-link, a cycle even on one shared day,
   and overlapping periods. Two simultaneous writes cannot close a circle.
+  A line can still be closed after the superior has left.
 - AC-009 (FR-017): the principal sees teachers with missing facts, including an unspecified diploma, the rule and
   its source. A recorded certificate is distinct from an unknown record.
 - AC-010 (FR-018, FR-015): both schemes retain dates and sealed numbers. Audit each write and read without

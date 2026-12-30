@@ -900,7 +900,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List reporting lines on one day
+      summary: Lihat struktur organisasi pada satu tanggal
       tags:
         - hr
       x-permission: hr.employee.read
@@ -1390,7 +1390,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Read dated reporting lines and masked BPJS memberships
+      summary: Lihat riwayat atasan dan nomor BPJS yang disamarkan
       tags:
         - hr
       x-permission: hr.credential.read
@@ -1493,7 +1493,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Reveal one BPJS membership number
+      summary: Lihat satu nomor BPJS secara lengkap
       tags:
         - hr
       x-permission: hr.credential.read
@@ -1947,7 +1947,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Save a dated reporting line or BPJS membership
+      summary: Simpan atasan atau kepesertaan BPJS
       tags:
         - hr
       x-permission: hr.employee.update

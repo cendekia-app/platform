@@ -26,6 +26,11 @@ func (c Credential) Active(on value.Date) bool {
 	return !on.Before(c.StartsOn) && (c.EndsOn.IsZero() || !on.After(c.EndsOn))
 }
 
+// SameLine reports whether old is the stored form of this reporting line, with the same superior.
+func (c Credential) SameLine(old Credential) bool {
+	return old.Staff == c.Staff && old.Kind == c.Kind && old.StartsOn == c.StartsOn && old.SuperiorID == c.SuperiorID
+}
+
 // Check follows each superior only through days shared by every edge so far.
 // Existing lines have already passed this check under the same school lock.
 func (c Credential) Check(rows []Credential) error {

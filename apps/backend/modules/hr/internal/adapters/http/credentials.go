@@ -62,16 +62,16 @@ type credentialInput struct {
 
 func (h Handler) credentialContracts(c app.Contracts) {
 	app.Handle[chartInput, app.PrivateBody[StaffChart]](c, "unit", "hr.employee.read", huma.Operation{
-		OperationID: "getStaffChart", Method: "GET", Path: "/chart", Summary: "List reporting lines on one day", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
+		OperationID: "getStaffChart", Method: "GET", Path: "/chart", Summary: "Lihat struktur organisasi pada satu tanggal", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
 	}, h.chart)
 	app.Handle[credentialsInput, app.PrivateBody[StaffCredentials]](c, "unit", "hr.credential.read", huma.Operation{
-		OperationID: "getStaffCredentials", Method: "GET", Path: "/credentials", Summary: "Read dated reporting lines and masked BPJS memberships", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
+		OperationID: "getStaffCredentials", Method: "GET", Path: "/credentials", Summary: "Lihat riwayat atasan dan nomor BPJS yang disamarkan", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
 	}, h.credentials)
 	app.Handle[numberInput, app.PrivateBody[StaffNumber]](c, "unit", "hr.credential.read", huma.Operation{
-		OperationID: "readStaffNumber", Method: "GET", Path: "/credentials/{recordId}", Summary: "Reveal one BPJS membership number", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
+		OperationID: "readStaffNumber", Method: "GET", Path: "/credentials/{recordId}", Summary: "Lihat satu nomor BPJS secara lengkap", Description: "The read is audited. " + reads + ".", Errors: []int{404, 409},
 	}, h.number)
 	app.Handle[credentialInput, app.PrivateBody[StaffCredential]](c, "unit", "hr.employee.update", huma.Operation{
-		OperationID: "saveStaffCredential", Method: "PUT", Path: "/employees/{staffId}/credentials", Summary: "Save a dated reporting line or BPJS membership", Description: "Use version 1 for a new period. " + changes + ", hr-period-conflict, hr-circle.", RequestBody: form("Period with a superior or a membership number."), Errors: []int{404, 409, 412, 428},
+		OperationID: "saveStaffCredential", Method: "PUT", Path: "/employees/{staffId}/credentials", Summary: "Simpan atasan atau kepesertaan BPJS", Description: "Use version 1 for a new period. " + changes + ", hr-period-conflict, hr-circle.", RequestBody: form("Period with a superior or a membership number."), Errors: []int{404, 409, 412, 428},
 	}, h.saveCredential)
 }
 

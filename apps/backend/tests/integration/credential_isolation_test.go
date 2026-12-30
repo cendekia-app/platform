@@ -4,8 +4,10 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -53,7 +55,9 @@ func TestCredentialIsolation(t *testing.T) {
 	if n, err := asUnit(unitB, `SELECT 1`); err != nil || n != 0 {
 		t.Fatalf("unit B sees %d of unit A's rows (%v), want 0", n, err)
 	}
-	if _, err := asUnit(unitB, `INSERT INTO hr.credential (id,unit_id,staff_id,kind,starts_on,superior_id,key_version,last_four,version) VALUES ($1,$2,$1,'superior','2026-01-01',gen_random_uuid(),0,'',2)`, value.NewID(), unitA); err == nil {
-		t.Fatal("unit B wrote a row into unit A")
+	_, err = asUnit(unitB, `INSERT INTO hr.credential (id,unit_id,staff_id,kind,starts_on,superior_id,key_version,last_four,version) VALUES ($1,$2,$1,'superior','2026-01-01',gen_random_uuid(),0,'',2)`, value.NewID(), unitA)
+	var refused *pgconn.PgError
+	if !errors.As(err, &refused) || refused.Code != "42501" {
+		t.Fatalf("unit B writing into unit A: %v, want a row-level security refusal", err)
 	}
 }
