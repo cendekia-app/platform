@@ -55,6 +55,10 @@ type RegisterPreview struct {
 	Through  value.Date `json:"routineThrough" format:"date" maxLength:"10" doc:"Last day of routine entry or correction."`
 	Pupils   []Pupil    `json:"pupils" maxItems:"200"`
 	Accepted *Register  `json:"accepted,omitempty"`
+	// SetAside, Voided and Pending serve the review of a held register and of a late correction.
+	SetAside *Register          `json:"setAside,omitempty" doc:"The held or voided register, for review. Its marks count nowhere."`
+	Voided   bool               `json:"voided" doc:"The set-aside register was voided."`
+	Pending  *CorrectionRequest `json:"pending,omitempty" doc:"The request that awaits a decision."`
 }
 type Submission struct {
 	Class value.ID      `json:"classGroupId" format:"uuid" maxLength:"36"`
@@ -146,6 +150,8 @@ func (h Handler) contracts(c app.Contracts) {
 	h.gateContracts(c)
 	h.familyContracts(c)
 	h.leaveContracts(c)
+	h.reviewContracts(c)
+	h.semesterContracts(c)
 	app.Handle[DayQuery, Result[Classes]](c, "unit", "attendance.register.read", huma.Operation{
 		OperationID: "listAttendanceClasses", Method: "GET", Path: "/classes", Summary: "List classes available on a school day",
 		Description: "The classes the caller may open, each with the totals of its accepted register. Problems: attendance-off, attendance-day-closed, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable.", Errors: []int{409, 422},
