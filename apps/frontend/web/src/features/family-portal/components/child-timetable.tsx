@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { dayName } from "~/lib/week";
 
 import { childTimetableQuery } from "../hooks/child-api";
+import { clock } from "../model/wording";
 import { PartCard } from "./part-card";
 
 /** The week of the child's class, with only the child's own group in a divided hour (spec 0035 FR-016). */
@@ -23,7 +24,7 @@ export function ChildTimetable({ child }: { child: string }) {
                   {lessons.map((lesson) => (
                     <li key={lesson.hour} className="flex gap-3 py-2">
                       <span className="shrink-0 text-muted-foreground tabular">
-                        {lesson.startsAt} – {lesson.endsAt}
+                        {clock(lesson.startsAt)}–{clock(lesson.endsAt)}
                       </span>
                       <span className="min-w-0 wrap-anywhere">
                         {[lesson.subjectName, lesson.groupName].filter(Boolean).join(" · ")}

@@ -653,7 +653,7 @@
   "console_zone_wit": "WIT",
   "console_zone_wita": "WITA",
   "audit_action": "{verb} {thing}",
-  "audit_action_academic_groups": "Mengubah kelompok siswa",
+  "audit_action_academic_groups": "Mengubah kelompok murid",
   "audit_thing_access_membership": "akses staf",
   "audit_thing_access_onboarding_grant": "akses awal",
   "audit_thing_access_support_grant": "izin bantuan",

@@ -119,45 +119,47 @@ function Schedule({
       />
       <YearState years={years}>
         {({ id }) => (
-          <Block>
+          <>
             {groupsLink && view === "rombel" && row && (
               <Ungrouped unit={unit} year={id} row={row} link={groupsLink(row.classGroupId)} />
             )}
-            <ListState
-              query={query}
-              explain={errorMessage}
-              empty={timetable && nothing(timetable, canSave, hoursLink)}
-            >
-              {(shown) =>
-                editing && row ? (
-                  <ScheduleEditor
-                    unit={unit}
-                    year={id}
-                    timetable={shown}
-                    row={row}
-                    onSaved={(saved) => {
-                      toast.success(m.tt_saved({ name: saved.classGroupName }));
-                      void refresh().then(() => edit(false));
-                    }}
-                    onCancel={() => {
-                      edit(false);
-                      void refresh();
-                    }}
-                  />
-                ) : (
-                  <Shown
-                    timetable={shown}
-                    view={view}
-                    row={row}
-                    teacher={teacher}
-                    teachers={teachers}
-                    sheet={sheet}
-                    onAsk={(next) => void ask(next)}
-                  />
-                )
-              }
-            </ListState>
-          </Block>
+            <Block>
+              <ListState
+                query={query}
+                explain={errorMessage}
+                empty={timetable && nothing(timetable, canSave, hoursLink)}
+              >
+                {(shown) =>
+                  editing && row ? (
+                    <ScheduleEditor
+                      unit={unit}
+                      year={id}
+                      timetable={shown}
+                      row={row}
+                      onSaved={(saved) => {
+                        toast.success(m.tt_saved({ name: saved.classGroupName }));
+                        void refresh().then(() => edit(false));
+                      }}
+                      onCancel={() => {
+                        edit(false);
+                        void refresh();
+                      }}
+                    />
+                  ) : (
+                    <Shown
+                      timetable={shown}
+                      view={view}
+                      row={row}
+                      teacher={teacher}
+                      teachers={teachers}
+                      sheet={sheet}
+                      onAsk={(next) => void ask(next)}
+                    />
+                  )
+                }
+              </ListState>
+            </Block>
+          </>
         )}
       </YearState>
       {printing && timetable && year && (
