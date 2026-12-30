@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -168,7 +169,7 @@ func hoursBody(w domain.Week, version int32) LessonHours {
 func classBody(c application.ClassLessons) ClassTimetable {
 	out := ClassTimetable{ClassGroupID: c.Class.ID, ClassGroupName: c.Class.Name, GradeLevelName: c.Class.Grade, Version: c.Version, Lessons: make([]LessonPost, len(c.Lessons))}
 	for i, l := range c.Lessons {
-		out.Lessons[i] = LessonPost{Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching, GroupID: optional(l.Group)}
+		out.Lessons[i] = LessonPost{Room: l.Room, Weekday: l.Weekday, Hour: l.Number, TeachingID: l.Teaching, GroupID: optional(l.Group)}
 	}
 	return out
 }
@@ -276,7 +277,7 @@ func (h Handler) saveTimetable(ctx context.Context, in *saveTimetableInput) (*re
 	}
 	lessons := make([]domain.Lesson, len(in.Body.Lessons))
 	for i, l := range in.Body.Lessons {
-		lessons[i] = domain.Lesson{Slot: domain.Slot{Weekday: l.Weekday, Number: l.Hour}, Class: in.ID, Teaching: l.TeachingID}
+		lessons[i] = domain.Lesson{Room: strings.TrimSpace(l.Room), Slot: domain.Slot{Weekday: l.Weekday, Number: l.Hour}, Class: in.ID, Teaching: l.TeachingID}
 		if l.GroupID != nil {
 			lessons[i].Group = *l.GroupID
 		}

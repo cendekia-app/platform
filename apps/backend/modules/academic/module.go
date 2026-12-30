@@ -83,13 +83,14 @@ func newService(in storage, owners sources, clock value.Clock) *application.Serv
 // sources are the modules that own the facts. Each is optional, so the contract builds without them.
 type sources struct {
 	fx.In
-	Access access.Service        `optional:"true"`
-	Units  org.Service           `optional:"true"`
-	People people.Service        `optional:"true"`
-	Terms  roster.Terms          `optional:"true"`
-	Roster roster.Service        `optional:"true"`
-	Days   attendance.SchoolDays `optional:"true"`
-	Flags  *flag.Store           `optional:"true"`
+	Access    access.Service        `optional:"true"`
+	Units     org.Service           `optional:"true"`
+	Workforce people.Workforce      `optional:"true"`
+	People    people.Service        `optional:"true"`
+	Terms     roster.Terms          `optional:"true"`
+	Roster    roster.Service        `optional:"true"`
+	Days      attendance.SchoolDays `optional:"true"`
+	Flags     *flag.Store           `optional:"true"`
 }
 
 type school struct {
@@ -194,6 +195,30 @@ func (s school) Assignable(ctx context.Context, staff value.ID) error {
 		return fmt.Errorf("check teacher: %w", err)
 	}
 	return nil
+}
+
+func (s school) Teachers(ctx context.Context, year value.ID, on value.Date) ([]application.Teacher, error) {
+	if s.Workforce == nil {
+		return nil, domain.ErrUnavailable
+	}
+	semester, err := s.Roster.CurrentSemester(ctx, on)
+	if errors.Is(err, roster.ErrNoCurrentSemester) || (err == nil && semester.SchoolYearID != year) {
+		return nil, &domain.FieldError{Field: "day", Message: "Pilih tanggal dalam tahun ajaran ini"}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("check lesson date: %w", err)
+	}
+	staff, err := s.Workforce.StaffOn(ctx, on)
+	if err != nil {
+		return nil, fmt.Errorf("list available teachers: %w", err)
+	}
+	var out []application.Teacher
+	for _, t := range staff {
+		if slices.Contains(t.Positions, "teacher") {
+			out = append(out, application.Teacher{ID: t.ID, Name: t.FullName})
+		}
+	}
+	return out, nil
 }
 
 func (s school) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {

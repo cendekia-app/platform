@@ -106,7 +106,7 @@ func (h Handler) listJournal(ctx context.Context, in *listJournalInput) (*result
 		out.StaffID = &j.Staff
 	}
 	for i, l := range j.Lessons {
-		row := JournalLesson{Day: l.On, FirstHour: l.First, LastHour: l.Last, TeachingID: l.Teaching, ClassGroupID: l.Class, ClassGroupName: j.Classes[l.Class],
+		row := JournalLesson{Task: l.Task, Day: l.On, FirstHour: l.First, LastHour: l.Last, TeachingID: l.Teaching, ClassGroupID: l.Class, ClassGroupName: j.Classes[l.Class],
 			SubjectName: j.Teaching[l.Teaching].Subject.Name, GroupID: optional(l.Group), StaffID: who[i], Planned: l.Planned}
 		if name, ok := j.Groups[l.Group]; ok {
 			row.GroupName = &name

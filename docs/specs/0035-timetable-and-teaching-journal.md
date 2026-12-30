@@ -85,7 +85,7 @@ for one lesson has each group and its teacher in the same timetable, and each fa
 - FR-019: When two scheduled teachers exchange duties, academic shall change both dated blocks together or neither,
   preserving groups, subjects, recurring lessons and teaching load.
 - FR-020: When a class timetable names rooms, academic shall refuse repeated use of a trimmed, case-insensitive room
-  in any hour of the year?s week across all classes and groups, including later hours of a block.
+  in any hour of the year's week across all classes and groups, including later hours of a block.
 - FR-021: When pupils or guardians read this week's lessons, academic shall include the room and dated change status
   only for their lessons. Neither staff details nor tasks are returned.
 - BR-002: Pupil names in groups are read only with `academic.pupil_group.read`. Audit entries of groups carry counts, no

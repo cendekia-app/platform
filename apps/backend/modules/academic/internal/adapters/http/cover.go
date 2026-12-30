@@ -2,9 +2,13 @@ package http
 
 import (
 	"context"
+
+	"github.com/danielgtaylor/huma/v2"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"github.com/danielgtaylor/huma/v2"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/domain"
 )
 
 type CoverSlot struct {
@@ -59,9 +63,48 @@ func (h Handler) cover(c app.Contracts) {
 		Description: "Check availability for every hour of the block." + planned + ", version-conflict.", Errors: []int{412, 428},
 	}, h.saveCover)
 }
-func (h Handler) getCover(context.Context, *CoverPath) (*result[CoverDay], error) {
-	return nil, errNoDatabase
+func (h Handler) getCover(ctx context.Context, in *CoverPath) (*result[CoverDay], error) {
+	return h.coverDay(ctx, *in, nil)
 }
-func (h Handler) saveCover(context.Context, *saveCoverInput) (*result[CoverDay], error) {
-	return nil, errNoDatabase
+
+func slotOf(s CoverSlot) domain.Cover {
+	c := domain.Cover{Day: s.Day, Block: domain.Block{Teaching: s.TeachingID, First: s.FirstHour, Last: s.LastHour, Staff: s.StaffID}}
+	if s.GroupID != nil {
+		c.Group = *s.GroupID
+	}
+	return c
+}
+
+func (h Handler) saveCover(ctx context.Context, in *saveCoverInput) (*result[CoverDay], error) {
+	f := in.Body
+	change := application.Arrangement{Cover: slotOf(f.Slot)}
+	change.Version, change.Task, change.Status = version(in.Match), f.Task, f.Status
+	if f.Replacement != nil {
+		change.Replacement = *f.Replacement
+	}
+	if f.Partner != nil {
+		p := slotOf(*f.Partner)
+		change.Partner = &p
+	}
+	return h.coverDay(ctx, in.CoverPath, &change)
+}
+
+func (h Handler) coverDay(ctx context.Context, path CoverPath, change *application.Arrangement) (*result[CoverDay], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	rows, err := h.service.CoverDay(ctx, path.ID, path.Day, change)
+	if err != nil {
+		return nil, problem(err)
+	}
+	day := CoverDay{Items: make([]CoverBlock, len(rows))}
+	for i, r := range rows {
+		slot := CoverSlot{TeachingID: r.Teaching, GroupID: optional(r.Group), Day: r.Day, FirstHour: r.First, LastHour: r.Last, StaffID: r.Staff}
+		row := CoverBlock{Slot: slot, Status: r.Status, Version: r.Version, Replacement: optional(r.Replacement), Task: r.Task, Written: r.Written, Free: make([]CoverTeacher, len(r.Free))}
+		for j, t := range r.Free {
+			row.Free[j] = CoverTeacher{ID: t.ID, Name: t.Name}
+		}
+		day.Items[i] = row
+	}
+	return private(day), nil
 }

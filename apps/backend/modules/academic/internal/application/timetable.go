@@ -10,6 +10,7 @@ import (
 
 // TimetableSession is what timetables and journals ask of the store.
 type TimetableSession interface {
+	CoverSession
 	// HoldYear makes writes that place teachers in a year follow each other.
 	HoldYear(ctx context.Context, year value.ID) error
 	// Week returns version 0 and no days when the year has no lesson hours yet.
@@ -58,12 +59,23 @@ func (s *Service) timetable(ctx context.Context, write bool, fn func(Session) er
 	return s.Store.Within(ctx, write, fn)
 }
 
-func noClash(ctx context.Context, tx Session, year value.ID) error {
+func noClash(ctx context.Context, tx Session, year value.ID, today value.Date) error {
 	clashes, err := tx.Clashes(ctx, year)
 	if err == nil && len(clashes) > 0 {
 		return &d.ClashError{Clashes: clashes}
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	changes, err := tx.Covers(ctx, year, today, value.Date{})
+	if err != nil || len(changes) == 0 {
+		return err
+	}
+	lessons, err := tx.Lessons(ctx, year)
+	if err != nil {
+		return err
+	}
+	return d.CheckCover(lessons, changes)
 }
 
 func (s *Service) class(ctx context.Context, year, class value.ID) (Class, error) {
@@ -183,7 +195,7 @@ func (s *Service) SaveLessons(ctx context.Context, year, class value.ID, version
 		if err := tx.SaveLessons(ctx, out.Class, s.School.Today(), lessons); err != nil {
 			return err
 		}
-		if err := noClash(ctx, tx, year); err != nil {
+		if err := noClash(ctx, tx, year, s.School.Today()); err != nil {
 			return err
 		}
 		if err := tx.KeepLoad(ctx, year, s.School.Today()); err != nil {

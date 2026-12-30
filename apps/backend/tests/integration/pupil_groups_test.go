@@ -92,6 +92,8 @@ func TestPupilGroups(t *testing.T) {
 	}
 	w.refused(w.call(place(w.classA, 0, part(1, islam), lessonAt(5, 1, inA[1]))), 422, "lesson-group-mixed")
 	w.refused(w.call(place(w.classA, 0, part(1, islam), part(1, islam))), 422, "lesson-hour-missing")
+	sameRoom := func(id string) string { return strings.TrimSuffix(part(1, id), "}") + `,"room":"Lab"}` }
+	w.refused(w.call(place(w.classA, 0, sameRoom(islam), sameRoom(christian))), 422, "validation-failed")
 	w.must(w.call(place(w.classA, 0, part(1, islam), part(1, christian), lessonAt(5, 2, inA[1]))), 200)
 	w.refused(w.call(save(w.operator, 2, divisionID, group(islam, "Islam", "homeroom_a"), group(christian, "Kristen", "homeroom_a"))), 409, "teacher-clash")
 	w.refused(w.call(place(classB, 0, lessonAt(5, 1, inB))), 409, "teacher-clash")
@@ -187,4 +189,19 @@ func TestPupilGroups(t *testing.T) {
 	if n := w.count(`SELECT count(*) FROM audit.entry WHERE action='academic.pupil_group.update'`); n != 3 {
 		t.Errorf("%d audit entries of groups, want 3", n)
 	}
+
+	// The next Friday's substitute takes only the surviving group, never its whole class.
+	replacement := w.member("pengganti", "teacher")
+	cover := fmt.Sprintf(`{"slot":{"teachingId":"%s","groupId":"%s","staffId":"%s","day":"2027-02-19","firstHour":1,"lastHour":1},"status":"substitute","replacement":"%s","task":"Latihan mandiri"}`, inA[0], islam, w.staff["homeroom_a"], w.staff["pengganti"])
+	w.must(w.call(w.operator, "PUT", year+"/cover/2027-02-19", cover, "If-Match", `"0"`), 200)
+	for user, name := range map[string]string{"ibu": "a1", "murid": "desk"} {
+		got := child(user, name)
+		if got[0]["change"] != "substitute" || strings.Contains(fmt.Sprint(got), "Latihan mandiri") || got[1]["change"] != nil {
+			t.Fatal("family saw the wrong cover details")
+		}
+	}
+	target := strings.Replace(entry(islam), "02-12", "02-19", 1)
+	w.refused(w.call(w.home, "PUT", target, text, "If-Match", `"0"`), 404, "not-found")
+	w.refused(w.call(replacement, "PUT", strings.Split(target, "?")[0], text, "If-Match", `"0"`), 404, "not-found")
+	w.must(w.call(replacement, "PUT", target, text, "If-Match", `"0"`), 200)
 }

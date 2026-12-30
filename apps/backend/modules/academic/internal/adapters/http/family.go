@@ -47,7 +47,7 @@ func (h Handler) childTimetable(ctx context.Context, _ *struct{}) (*app.PrivateB
 		if n := len(out.Days); n == 0 || out.Days[n-1].Weekday != l.Weekday {
 			out.Days = append(out.Days, ChildTimetableDay{Weekday: l.Weekday, Lessons: []ChildLesson{}})
 		}
-		row := ChildLesson{Hour: l.Number, StartsAt: clock(l.From), EndsAt: clock(l.To), SubjectName: l.Subject}
+		row := ChildLesson{Room: l.Room, Change: l.Change, Hour: l.Number, StartsAt: clock(l.From), EndsAt: clock(l.To), SubjectName: l.Subject}
 		if l.Group != "" {
 			row.GroupName = &l.Group
 		}

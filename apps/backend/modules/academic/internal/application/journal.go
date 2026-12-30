@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/academic/internal/domain"
@@ -84,7 +83,6 @@ func lay(ctx context.Context, tx Session, out *Journal, year value.ID, first, la
 	only := value.ID{}
 	if !out.All {
 		only = out.Staff
-		lessons = slices.DeleteFunc(lessons, func(l d.Lesson) bool { return l.Staff != only })
 	}
 	groups, e := tx.Groups(ctx, value.ID{})
 	if e != nil {
@@ -108,8 +106,32 @@ func lay(ctx context.Context, tx Session, out *Journal, year value.ID, first, la
 	for id, t := range out.Teaching {
 		classOf[id] = t.Class
 	}
-	out.Lessons = d.Journal(first, last, d.Blocks(lessons), since, entries, classOf)
+	changes, err := tx.Covers(ctx, year, first, last)
+	if err != nil {
+		return err
+	}
+	out.applyCover(d.Journal(first, last, d.Blocks(lessons), since, entries, classOf), changes)
 	return nil
+}
+
+func (out *Journal) applyCover(lessons []d.Given, changes []d.Cover) {
+	for _, l := range lessons {
+		for _, c := range changes {
+			if c.Day == l.On && c.Teaching == l.Teaching && c.Group == l.Group && c.First == l.First && c.Last == l.Last && c.Status != "regular" {
+				if l.Entry == nil {
+					l.Staff = c.Teacher()
+				}
+				if l.Staff == c.Teacher() {
+					l.Task = c.Task
+				}
+				break
+			}
+		}
+		if l.Staff != (value.ID{}) && (out.All || l.Staff == out.Staff) {
+			out.Lessons = append(out.Lessons, l)
+		}
+	}
+
 }
 
 // WriteEntry writes or corrects what the caller taught. Repeating a request changes nothing.
@@ -140,15 +162,15 @@ func (s *Service) WriteEntry(ctx context.Context, version int32, in d.Entry) (d.
 		in.ID, in.Version = value.NewID(), 1
 		if old != nil {
 			op = "update"
+			if old.Staff != staff {
+				return d.ErrNotFound
+			}
 			if old.Same(in) {
 				in = *old
 				return nil
 			}
 			if old.Version != version {
 				return &d.VersionError{Current: old.Version}
-			}
-			if old.Staff != staff {
-				return d.ErrNotFound
 			}
 			in.ID, in.Version = old.ID, old.Version+1
 		} else if version != 0 {
@@ -162,27 +184,31 @@ func (s *Service) WriteEntry(ctx context.Context, version int32, in d.Entry) (d.
 	return in, err
 }
 
-// teaches is nil when the journal is the caller's to write: their own subject, or their own group of it.
+// Lock in the same order as a cover change. A caller cannot shorten or extend a covered block.
 func teaches(ctx context.Context, tx Session, staff value.ID, in d.Entry) error {
-	f := Filter{ID: in.Teaching}
-	if in.Group == (value.ID{}) {
-		f.Staff = staff
-	}
-	rows, err := tx.Teaching(ctx, f)
+	rows, err := tx.Teaching(ctx, Filter{ID: in.Teaching})
 	if err != nil {
 		return err
 	}
 	if len(rows) == 0 {
 		return d.ErrNotFound
 	}
-	if in.Group == (value.ID{}) {
-		return nil
+	year := rows[0].SchoolYear
+	if err := tx.HoldYear(ctx, year); err != nil {
+		return err
 	}
-	groups, err := tx.Groups(ctx, rows[0].Class)
-	if err == nil && !slices.ContainsFunc(groups, func(g d.Group) bool {
-		return g.ID == in.Group && g.Teaching == in.Teaching && g.Staff == staff && g.Standing
-	}) {
-		return d.ErrNotFound
+	lessons, err := tx.Lessons(ctx, year)
+	if err != nil {
+		return err
 	}
-	return err
+	changes, err := tx.Covers(ctx, year, in.On, in.On)
+	if err != nil {
+		return err
+	}
+	for _, c := range d.DayBlocks(d.Blocks(lessons), changes, in.On) {
+		if c.Teaching == in.Teaching && c.Group == in.Group && c.First == in.First && c.Last == in.Last && c.Teacher() == staff {
+			return nil
+		}
+	}
+	return d.ErrNotFound
 }
