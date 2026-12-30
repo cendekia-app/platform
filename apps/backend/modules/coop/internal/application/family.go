@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/coop/internal/domain"
 )
@@ -63,8 +65,9 @@ type (
 // FamilyStore reads and writes through the family's own database role, for the child of the request.
 type FamilyStore interface {
 	ChildCoop(ctx context.Context, since time.Time, schoolwear bool) (ChildCoop, error)
-	// PlaceOrder answers ErrManyOrders with five open, and ErrNotFound for something that is not sold.
-	PlaceOrder(ctx context.Context, p Parent, order value.ID, picks []d.Pick, schoolwear bool, c Change) error
+	// PlaceOrder answers true when this order is there already, ErrKeyReused when it asked for something else, ErrManyOrders with
+	// five open, and ErrNotFound for something that is not sold.
+	PlaceOrder(ctx context.Context, p Parent, order value.ID, picks []d.Pick, schoolwear bool, c Change) (bool, error)
 	// CancelOrder answers ErrOrderChanged for one that is ready, gone or somebody else's.
 	CancelOrder(ctx context.Context, p Parent, order value.ID, c Change) error
 }
@@ -92,18 +95,19 @@ func (f *Family) Coop(ctx context.Context) (ChildCoop, error) {
 	return out, f.School.Seen(ctx, "getChildCoop")
 }
 
-// Order asks the shop to put something aside for the child.
-func (f *Family) Order(ctx context.Context, picks []d.Pick) (value.ID, error) {
+// Order asks the shop to put something aside for the child. The key names the order, so a request sent again finds the first one.
+func (f *Family) Order(ctx context.Context, picks []d.Pick, key string) (value.ID, bool, error) {
 	me, err := f.School.Open(ctx)
 	if err != nil {
-		return value.ID{}, err
+		return value.ID{}, false, err
 	}
 	open, err := f.School.SchoolGoods(ctx)
 	if err != nil {
-		return value.ID{}, err
+		return value.ID{}, false, err
 	}
-	order := value.NewID()
-	return order, f.Store.PlaceOrder(ctx, me, order, picks, open, Change{Action: "coop.order.placed", Target: "coop.order", ID: order, Fields: map[string]any{"lines": len(picks)}})
+	order := uuid.NewSHA1(me.Child, []byte(me.Account.String()+"/"+key))
+	replay, err := f.Store.PlaceOrder(ctx, me, order, picks, open, Change{Action: "coop.order.placed", Target: "coop.order", ID: order, Fields: map[string]any{"lines": len(picks)}})
+	return order, replay, err
 }
 
 // Cancel takes back an order nobody started on.

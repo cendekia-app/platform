@@ -38,12 +38,12 @@ export function CoopOrderDialog({
       title={m.cop_order()}
       description={m.cop_order_about()}
       submit={total > 0 ? m.cop_order_send({ amount: formatRupiah(total) }) : m.cop_order()}
-      send={async () => {
+      send={async (key) => {
         const items = Object.entries(pieces)
           .filter(([, quantity]) => quantity > 0)
           .map(([variantId, quantity]) => ({ variantId, quantity }));
         if (items.length === 0) throw new FormError(m.cop_order_first());
-        return placeCoopOrder(child, items);
+        return placeCoopOrder(child, items, key);
       }}
       onSaved={onSaved}
       onClose={onClose}

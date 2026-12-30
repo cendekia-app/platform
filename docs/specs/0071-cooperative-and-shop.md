@@ -92,7 +92,8 @@ goes to the members by the rules they voted for. The money stays with the cooper
 - FR-014: When something comes back, coop shall return the money of those pieces, once. An exchange for another size is a return
   and a sale in one step, and says what is left to pay.
 - FR-015: When a guardian orders for their child, coop shall keep the sizes and the prices of that moment. The officer marks the
-  order as ready, and it ends as a sale. A guardian can cancel until it is ready, and an officer with a reason.
+  order as ready, and it ends as a sale. A guardian can cancel until it is ready, and an officer with a reason. An order sent
+  again after a lost answer is the same order.
 - FR-016: When an officer opens the orders, coop shall add up for each size what is ordered and what is missing on the shelf.
 
 ### Profit

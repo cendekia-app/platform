@@ -179,6 +179,7 @@ func (h *Savings) registerAccounts(api huma.API) {
 		Description: "Returns the account if it belongs to the unit in X-Unit-ID; an account of another unit is not found.",
 		Errors:      []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusNotFound},
 		Metadata:    map[string]any{"permission": "finance.account.read"},
+		Extensions:  map[string]any{"x-permission": "finance.account.read", "x-scope": "unit"},
 	}, h.getAccount)
 }
 

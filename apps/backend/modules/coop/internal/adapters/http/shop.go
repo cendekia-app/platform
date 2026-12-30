@@ -129,15 +129,15 @@ func (h Handler) childCoop(ctx context.Context, _ *struct{}) (*app.PrivateBody[C
 	return app.Private(out), nil
 }
 
-func (h Handler) place(ctx context.Context, in *placeInput) (*app.PrivateBody[ChildOrderPlaced], error) {
+func (h Handler) place(ctx context.Context, in *placeInput) (*app.CreatedBody[ChildOrderPlaced], error) {
 	if h.family == nil {
 		return nil, errNoDatabase
 	}
-	id, err := h.family.Order(ctx, each(in.Body.Items, func(i ChildOrderItem) domain.Pick { return domain.Pick{Variant: i.VariantID, Quantity: i.Quantity} }))
+	id, replay, err := h.family.Order(ctx, each(in.Body.Items, func(i ChildOrderItem) domain.Pick { return domain.Pick{Variant: i.VariantID, Quantity: i.Quantity} }), in.Key)
 	if err != nil {
 		return nil, problem(err)
 	}
-	return app.Private(ChildOrderPlaced{ID: id}), nil
+	return app.Created(ChildOrderPlaced{ID: id}, replay), nil
 }
 
 func (h Handler) cancel(ctx context.Context, in *cancelInput) (*noContent, error) {

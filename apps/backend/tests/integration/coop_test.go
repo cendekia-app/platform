@@ -430,6 +430,15 @@ func TestCoopOrdersAndFamilies(t *testing.T) {
 	wantProblem(t, order("ibu", "a1", two+","+two), 404, "not-found")
 	wantProblem(t, order("ibu", "a1", fmt.Sprintf(`{"variantId":"%s","quantity":1}`, value.NewID())), 404, "not-found")
 	wantProblem(t, order("ibu", "b1", two), 404, "child-not-found")
+	again := func(items string) *httptest.ResponseRecorder {
+		return w.as("ibu", "POST", "/coop/family/orders", `{"items":[`+items+`]}`, tenancy.ChildHeader, w.students["a1"].String(), "Idempotency-Key", "satu")
+	}
+	first := w.must(again(two), 200)
+	if rec := again(two); w.must(rec, 200)["id"] != first["id"] || rec.Header().Get("Idempotent-Replayed") != "true" {
+		t.Errorf("an order sent again: %v %s", rec.Header(), rec.Body)
+	}
+	wantProblem(t, again(fmt.Sprintf(`{"variantId":"%s","quantity":1}`, w.small)), 422, "idempotency-key-reused")
+	w.must(w.as("ibu", "DELETE", fmt.Sprintf("/coop/family/orders/%v", first["id"]), "", tenancy.ChildHeader, w.students["a1"].String()), 204)
 	list := w.must(w.teacher("teller", "GET", "/coop/orders", ""), 200)
 	if o, need := rows(list, "items")[0], rows(list, "needs")[0]; o["state"] != "placed" || o["studentName"] == "" || need["ordered"] != 2.0 || need["onShelf"] != 1.0 || need["name"] != "Batik S" {
 		t.Errorf("the shop reads %v", list)
@@ -467,11 +476,16 @@ func TestCoopOrdersAndFamilies(t *testing.T) {
 		w.must(order("ibu", "a1", two), 200)
 	}
 	wantProblem(t, order("ibu", "a1", two), 409, "too-many-orders")
+	w.must(again(two), 200)
 
 	got := w.must(w.about("ibu", "a1", "/coop/family"), 200)
 	member, _ := got["member"].(map[string]any)
 	moves, orders := rows(got, "movements"), rows(got, "orders")
-	if member["number"] != 2.0 || len(moves) != 2 || moves[0]["kind"] != "sale" || rows(moves[0], "lines")[0]["name"] != "Batik S" || len(orders) != 8 || orders[5]["reason"] != "Pabriknya tutup" || orders[7]["state"] != "collected" || len(rows(got, "products")) != 2 {
+	byID := map[any]map[string]any{} // the clock stands still here, so the list has no order of its own
+	for _, o := range orders {
+		byID[o["id"]] = o
+	}
+	if member["number"] != 2.0 || len(moves) != 2 || moves[0]["kind"] != "sale" || rows(moves[0], "lines")[0]["name"] != "Batik S" || len(orders) != 9 || byID[third["id"]]["reason"] != "Pabriknya tutup" || byID[placed["id"]]["state"] != "collected" || len(rows(got, "products")) != 2 {
 		t.Errorf("the mother reads %v", got)
 	}
 	wantProblem(t, w.about("lain", "a1", "/coop/family"), 404, "child-not-found")
@@ -506,7 +520,7 @@ func TestCoopOrdersAndFamilies(t *testing.T) {
 	// As cendekia_family the database keeps the same lines.
 	mother := w.guardians["a1"]
 	for sql, want := range map[string]int{
-		`SELECT voluntary::int FROM coop.family_member()`: 200_000, `SELECT count(*) FROM coop.family_movements('2026-01-01')`: 2, `SELECT count(*) FROM coop.family_orders()`: 8,
+		`SELECT voluntary::int FROM coop.family_member()`: 200_000, `SELECT count(*) FROM coop.family_movements('2026-01-01')`: 2, `SELECT count(*) FROM coop.family_orders()`: 9,
 		`SELECT count(*) FROM coop.family_products(false)`: 1,
 	} {
 		if n, err := w.familyCount("a1", mother, sql); err != nil || n != want {

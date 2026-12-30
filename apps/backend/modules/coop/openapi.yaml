@@ -2553,9 +2553,19 @@ paths:
       x-scope: child
   /family/orders:
     post:
-      description: "The prices of now are kept. It is paid when it is collected. Problems: coop-off, coop-unavailable, too-many-orders."
+      description: "The prices of now are kept. It is paid when it is collected. Problems: coop-off, coop-unavailable, idempotency-key-reused, too-many-orders."
       operationId: orderForChild
       parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
         - description: The child the request is about, from listMyChildren.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
           in: header
@@ -2587,6 +2597,12 @@ paths:
                   - private
                   - " no-store"
                 type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:

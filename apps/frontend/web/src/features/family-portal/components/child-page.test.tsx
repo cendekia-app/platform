@@ -1177,7 +1177,7 @@ it("orders a uniform at the cooperative and says that it may be bought anywhere"
   await waitFor(() =>
     expect(orderForChild).toHaveBeenCalledWith(
       { items: [{ variantId: "m", quantity: 2 }] },
-      { cache: "no-store", headers: { "X-Child-ID": "c1" } },
+      { headers: { "X-Child-ID": "c1", "Idempotency-Key": expect.any(String) } },
     ),
   );
 });
