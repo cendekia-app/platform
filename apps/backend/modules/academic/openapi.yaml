@@ -1,24 +1,6 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
-    ChildDay:
-      additionalProperties: false
-      properties:
-        lessons:
-          items:
-            $ref: "#/components/schemas/ChildLesson"
-          maxItems: 16
-          type: array
-        weekday:
-          description: 1 is Monday.
-          format: int32
-          maximum: 7
-          minimum: 1
-          type: integer
-      required:
-        - weekday
-        - lessons
-      type: object
     ChildLesson:
       additionalProperties: false
       properties:
@@ -57,11 +39,29 @@ components:
         days:
           description: Days with lessons, Monday first.
           items:
-            $ref: "#/components/schemas/ChildDay"
+            $ref: "#/components/schemas/ChildTimetableDay"
           maxItems: 7
           type: array
       required:
         - days
+      type: object
+    ChildTimetableDay:
+      additionalProperties: false
+      properties:
+        lessons:
+          items:
+            $ref: "#/components/schemas/ChildLesson"
+          maxItems: 16
+          type: array
+        weekday:
+          description: 1 is Monday.
+          format: int32
+          maximum: 7
+          minimum: 1
+          type: integer
+      required:
+        - weekday
+        - lessons
       type: object
     ClassTeaching:
       additionalProperties: false

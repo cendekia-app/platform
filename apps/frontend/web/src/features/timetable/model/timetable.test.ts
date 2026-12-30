@@ -74,6 +74,7 @@ const row = (id: string, lessons: Timetable["classes"][number]["lessons"]) => ({
 });
 const timetable: Timetable = {
   hours: week,
+  groups: [],
   teaching: [taught("t1", "ana", "a"), taught("t2", "ana", "b"), taught("t3", "budi", "b")],
   classes: [
     row("a", []),

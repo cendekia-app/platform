@@ -23,6 +23,7 @@ import { ChildReportCards } from "./child-report-cards";
 import { ChildRides } from "./child-rides";
 import { ChildSavings } from "./child-savings";
 import { ChildTasks } from "./child-tasks";
+import { ChildTimetable } from "./child-timetable";
 import { ChildVocational } from "./child-vocational";
 
 /**
@@ -69,6 +70,7 @@ export function ChildPage({
       <div className="flex min-w-0 flex-col gap-4">
         {!child.self && <GuardianBook child={child} bills={Bills} />}
         {child.self && <ChildExams child={child.id} />}
+        <ChildTimetable child={child.id} />
         <ChildTasks child={child.id} self={child.self} />
         {child.self && <ChildAttendance child={child.id} />}
         {!child.self && (

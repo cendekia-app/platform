@@ -70,6 +70,7 @@ const unitActions = [
   "academic.subject.update",
   "academic.teaching.update",
   "academic.timetable.update",
+  "academic.pupil_group.update",
   "academic.journal.update",
   "accounting.book.update",
   "accounting.entry.create",

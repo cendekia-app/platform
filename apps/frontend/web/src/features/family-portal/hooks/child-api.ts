@@ -1,3 +1,4 @@
+import { getChildTimetable } from "@cendekia/api-client/academic";
 import {
   answerChildOnward,
   getChildOnward,
@@ -421,3 +422,17 @@ export const showedMessages = (child: string, until: string) =>
 
 export const openAnnouncement = (child: string, id: string) =>
   openChildAnnouncement(id, about(child));
+
+/** A school without lesson hours, or a child without lessons, has nothing here. */
+export const childTimetableQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "timetable"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildTimetable(about(child));
+        if (result.status !== 200) throw new Error("getChildTimetable");
+        return result.data.days.some(({ lessons }) => lessons.length > 0)
+          ? result.data
+          : { absent: "" };
+      }),
+  });

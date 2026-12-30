@@ -16,6 +16,10 @@ const outcomes: readonly Outcome[] = ["taught", "assignment", "cancelled"];
 export const outcomeName = (outcome: Outcome) =>
   ({ taught: m.jrn_taught, assignment: m.jrn_assignment, cancelled: m.jrn_cancelled })[outcome]();
 
+/** The subject, with the group of a divided class after it. */
+export const subjectOf = ({ subjectName, groupName }: JournalLesson) =>
+  groupName ? `${subjectName} · ${groupName}` : subjectName;
+
 export const lessonHours = ({ firstHour, lastHour }: JournalLesson) =>
   firstHour === lastHour
     ? m.tt_hour({ number: formatNumber(firstHour) })
@@ -37,7 +41,7 @@ export function JournalSheet({
   const [outcome, setOutcome] = useState<Outcome>(entry?.outcome ?? "taught");
   return (
     <FormDialog
-      title={`${lesson.classGroupName} · ${lesson.subjectName}`}
+      title={`${lesson.classGroupName} · ${subjectOf(lesson)}`}
       description={formatDate(new Date(`${lesson.day}T00:00:00Z`), { weekday: true })}
       submit={m.jrn_save()}
       send={(_, form) =>

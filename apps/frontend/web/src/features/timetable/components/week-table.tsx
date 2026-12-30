@@ -16,6 +16,7 @@ import {
   slot,
   type Lesson,
   type Tile,
+  type Tiles,
   type Tone,
 } from "../model/schedule";
 
@@ -31,7 +32,7 @@ const colours: Record<Tone, string> = {
 export const tileClass = (tone: Tone | undefined) =>
   tone ? colours[tone] : "border border-dashed border-border text-faint-foreground";
 
-export type Cell = { key: string; day: SchoolDay; hour: Lesson; tile: Tile | undefined };
+export type Cell = { key: string; day: SchoolDay; hour: Lesson; tiles: readonly Tile[] };
 
 const todayNumber = () => new Date().getDay() || 7;
 
@@ -45,13 +46,13 @@ export function WeekTable({
   render,
 }: {
   timetable: Timetable;
-  tiles: ReadonlyMap<string, Tile>;
+  tiles: Tiles;
   render?: (cell: Cell) => ReactNode;
 }) {
   const wide = useMediaQuery("(min-width: 64rem)");
   const days = timetable.hours.days;
   const [today] = useState(todayNumber);
-  const show = render ?? ((cell: Cell) => <TileView tile={cell.tile} />);
+  const show = render ?? ((cell: Cell) => <TileView tiles={cell.tiles} />);
   return wide ? (
     <Grid timetable={timetable} days={days} tiles={tiles} today={today} show={show} />
   ) : (
@@ -61,7 +62,7 @@ export function WeekTable({
 
 type Shared = {
   days: readonly SchoolDay[];
-  tiles: ReadonlyMap<string, Tile>;
+  tiles: Tiles;
   today: number;
   show: (cell: Cell) => ReactNode;
 };
@@ -110,7 +111,7 @@ function Grid({ timetable, days, tiles, today, show }: Shared & { timetable: Tim
                   <td key={key} className="h-16 align-top">
                     {hour && (
                       <div className="flex h-full flex-col gap-0.5">
-                        {show({ key, day, hour, tile: tiles.get(key) })}
+                        {show({ key, day, hour, tiles: tiles.get(key) ?? [] })}
                         {ownTime(hour, row) && (
                           <span className="px-1 text-xs text-muted-foreground tabular">
                             {shown(hour.startsAt)}–{shown(hour.endsAt)}
@@ -161,7 +162,7 @@ function DayList({ days, tiles, today, show }: Shared) {
                   key: slot(day.weekday, hour.number),
                   day,
                   hour: { ...hour, number: hour.number },
-                  tile: tiles.get(slot(day.weekday, hour.number)),
+                  tiles: tiles.get(slot(day.weekday, hour.number)) ?? [],
                 })}
               </span>
             )}
@@ -185,10 +186,23 @@ export function TileText({ tile }: { tile: Tile }) {
   );
 }
 
-function TileView({ tile }: { tile: Tile | undefined }) {
+function TileView({ tiles }: { tiles: readonly Tile[] }) {
+  if (!tiles.length)
+    return (
+      <div className={cn("min-h-14 flex-1 rounded-md px-2.5 py-2", tileClass(undefined))}>
+        <span className="sr-only">{m.tt_free()}</span>
+      </div>
+    );
   return (
-    <div className={cn("min-h-14 flex-1 rounded-md px-2.5 py-2", tileClass(tile?.tone))}>
-      {tile ? <TileText tile={tile} /> : <span className="sr-only">{m.tt_free()}</span>}
-    </div>
+    <>
+      {tiles.map((tile) => (
+        <div
+          key={`${tile.title} ${tile.sub}`}
+          className={cn("min-h-14 flex-1 rounded-md px-2.5 py-2", tileClass(tile.tone))}
+        >
+          <TileText tile={tile} />
+        </div>
+      ))}
+    </>
   );
 }

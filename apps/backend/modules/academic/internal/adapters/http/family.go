@@ -16,13 +16,13 @@ type ChildLesson struct {
 	GroupName   *string `json:"groupName,omitempty" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$" doc:"The child's own group. Absent for a lesson of the whole class."`
 }
 
-type ChildDay struct {
+type ChildTimetableDay struct {
 	Weekday int32         `json:"weekday" minimum:"1" maximum:"7" doc:"1 is Monday."`
 	Lessons []ChildLesson `json:"lessons" maxItems:"16"`
 }
 
 type ChildTimetable struct {
-	Days []ChildDay `json:"days" maxItems:"7" doc:"Days with lessons, Monday first."`
+	Days []ChildTimetableDay `json:"days" maxItems:"7" doc:"Days with lessons, Monday first."`
 }
 
 func (h Handler) families(c app.Contracts) {
@@ -40,10 +40,10 @@ func (h Handler) childTimetable(ctx context.Context, _ *struct{}) (*app.PrivateB
 	if err != nil {
 		return nil, problem(err)
 	}
-	out := ChildTimetable{Days: []ChildDay{}}
+	out := ChildTimetable{Days: []ChildTimetableDay{}}
 	for _, l := range lessons {
 		if n := len(out.Days); n == 0 || out.Days[n-1].Weekday != l.Weekday {
-			out.Days = append(out.Days, ChildDay{Weekday: l.Weekday, Lessons: []ChildLesson{}})
+			out.Days = append(out.Days, ChildTimetableDay{Weekday: l.Weekday, Lessons: []ChildLesson{}})
 		}
 		row := ChildLesson{Hour: l.Number, StartsAt: clock(l.From), EndsAt: clock(l.To), SubjectName: l.Subject}
 		if l.Group != "" {
