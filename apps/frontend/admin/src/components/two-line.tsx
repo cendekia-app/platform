@@ -6,7 +6,7 @@ export function TwoLine({ title, note }: { title: ReactNode; note?: ReactNode })
     <span className="grid min-w-0">
       <span className="truncate">{title}</span>
       {note && (
-        <span className="text-xs font-normal text-pretty break-words text-muted-foreground">
+        <span className="text-xs font-normal text-pretty wrap-anywhere text-muted-foreground">
           {note}
         </span>
       )}
