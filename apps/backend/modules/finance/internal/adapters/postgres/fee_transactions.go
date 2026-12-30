@@ -177,7 +177,19 @@ func (f *feeTx) apply(ctx context.Context, target string, result *json.RawMessag
 			return feeStorageError("apply", e)
 		}
 	}
-	if e = f.Audit.Record(ctx, tx, audit.Entry{Action: c.Permission, TargetType: target, TargetID: f.c.Target}); e != nil {
+	entry := audit.Entry{Action: c.Permission, TargetType: target, TargetID: f.c.Target}
+	// These actions record the changed field only (0009 FR-005).
+	switch result := out.(type) {
+	case a.FeeStatementResult:
+		if result.Added > 0 {
+			entry.Changes = []audit.Change{{Field: "lines", Secret: true}}
+		}
+	case a.CollectionRefund:
+		if c.Operation == "decideCollectionRefund" {
+			entry.Changes = []audit.Change{{Field: "status", Secret: true}}
+		}
+	}
+	if e = f.Audit.Record(ctx, tx, entry); e != nil {
 		return a.FeeError("audit-unavailable")
 	}
 	return nil

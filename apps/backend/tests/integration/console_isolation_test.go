@@ -114,7 +114,7 @@ func TestConsoleIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app.Close()
-	for _, table := range []string{"support_ticket", "support_transition", "console_idempotency"} {
+	for _, table := range []string{"support_ticket", "support_transition", "console_idempotency", "client_report"} {
 		var grant bool
 		if e := app.QueryRow(ctx, `SELECT has_table_privilege($1,'SELECT,INSERT,UPDATE,DELETE')`, "billing."+table).Scan(&grant); e != nil || grant {
 			t.Errorf("tenant grants on %s: %v %v", table, grant, e)

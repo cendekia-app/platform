@@ -335,6 +335,20 @@ func TestGuardianInvitation(t *testing.T) {
 	wantProblem(t, w.accept("jauh2", far, familyPIN), 422, "pin-locked")
 }
 
+func TestGuardianCannotReviewGatewayEvidence(t *testing.T) {
+	t.Parallel()
+	w := newFamilyWorld(t)
+	w.join("ibu", "a1")
+	if !w.resolves("ibu", "a1") {
+		t.Fatal("expected a linked guardian")
+	}
+	const path = "/finance/gateway-reconciliations"
+	for _, suffix := range []string{"", "?history=true"} {
+		wantProblem(t, w.as("ibu", "GET", path+suffix, "", tenancy.Header, w.unit.String()), 403, "no-membership")
+	}
+	wantProblem(t, w.as("ibu", "POST", path+"/retry", `{"day":"2026-12-10"}`, tenancy.Header, w.unit.String()), 403, "no-membership")
+}
+
 // AC-004 to AC-006: who is seen, and that every way of ending access works at the next request.
 func TestGuardianSeesOnlyOwnChildrenUntilRevoked(t *testing.T) {
 	t.Parallel()

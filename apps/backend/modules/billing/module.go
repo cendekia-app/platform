@@ -61,6 +61,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		application.NewCreditReads,
 		http.NewConsole,
 		newActivations,
+		newClientReports,
 		newInvoices,
 		newSignups,
 		newQuestions,
@@ -72,9 +73,10 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		fx.Annotate(application.NewCredits, fx.As(new(Credits))),
 		fx.Annotate(newPlansContract, fx.As(new(Plans))),
 	),
-	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore, invoices *application.Invoices, signups *application.Signups, questions *application.Questions) app.Routes {
+	app.ProvideRoutes(func(h *http.Console, reports *application.ClientReports, records *application.Activations, tickets application.TicketStore, invoices *application.Invoices, signups *application.Signups, questions *application.Questions) app.Routes {
 		h.Invoices, h.Signups, h.Questions = invoices, signups, questions
 		h.WithActivations(records)
+		h.Reports = reports
 		h.Tickets = tickets
 		return app.Routes{
 			Module: Name, Title: "Cendekia Billing API",
@@ -126,6 +128,19 @@ func (l *orgFoundationLookup) Exists(ctx context.Context, foundationID value.ID)
 		return false, err
 	}
 	return true, nil
+}
+
+type reportInputs struct {
+	Directory org.ConsoleNames `optional:"true"`
+	fx.In
+	Clock   value.Clock
+	Console db.ConsolePool       `optional:"true"`
+	Audit   audit.Service        `optional:"true"`
+	Metrics finance.UsageMetrics `optional:"true"`
+}
+
+func newClientReports(in reportInputs) *application.ClientReports {
+	return &application.ClientReports{Directory: in.Directory, Clock: in.Clock, Metrics: in.Metrics, Store: &postgres.ClientReports{Console: in.Console, Audit: in.Audit}}
 }
 
 type activationInputs struct {
