@@ -38,6 +38,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Pack, Requires: []str
 
 type storage struct {
 	fx.In
+	Vault     people.Admissions     `optional:"true"`
 	Pool      *pgxpool.Pool         `optional:"true"`
 	Audit     audit.Service         `optional:"true"`
 	Workforce people.Workforce      `optional:"true"`
@@ -49,7 +50,7 @@ func newService(in storage, desk roster.Desk) *application.Service {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{desk, in.Workforce, in.Days}}
+	return &application.Service{Vault: in.Vault, Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{desk, in.Workforce, in.Days}}
 }
 
 type school struct {

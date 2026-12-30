@@ -342,6 +342,7 @@ func integrationFields(fields map[string][]string) {
 
 // hrFields keeps states and days. What kind of leave somebody takes can be about their health, so it stays out.
 func hrFields(fields map[string][]string) {
+	fields["hr.credential.update"] = []string{"kind"}
 	fields["hr.employment.update"] = []string{"status"}
 	for _, op := range []string{"create", "update", "end"} {
 		fields["hr.contract."+op] = []string{"kind", "startsOn", "endsOn"}

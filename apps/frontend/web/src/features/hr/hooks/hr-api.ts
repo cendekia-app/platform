@@ -1,4 +1,13 @@
 import {
+  getStaffChart,
+  getStaffCredentials,
+  readStaffNumber,
+  saveStaffCredential,
+  type StaffChart,
+  type StaffCredentials,
+  type StaffCredentialForm,
+  type StaffCredential,
+  type StaffNumber,
   createStaffContract,
   createStaffLeave,
   decideStaffLeave,
@@ -44,6 +53,12 @@ export const keys = {
 };
 
 export const hrApi = {
+  chart: (unit: string, on: string) => ok<StaffChart>(getStaffChart({ on }, json(unit))),
+  credentials: (unit: string, staffId?: string) =>
+    ok<StaffCredentials>(getStaffCredentials(staffId ? { staffId } : undefined, json(unit))),
+  number: (unit: string, id: string) => ok<StaffNumber>(readStaffNumber(id, json(unit))),
+  saveCredential: (unit: string, id: string, version: number, body: StaffCredentialForm) =>
+    ok<StaffCredential>(saveStaffCredential(id, body, atVersion(unit, version))),
   employees: (unit: string) => ok<EmployeeList>(listEmployees(json(unit))),
   employee: (unit: string, id: string) => ok<Employee>(getEmployee(id, json(unit))),
   saveTerms: (unit: string, { staffId, version }: Employee, body: EmploymentForm) =>
