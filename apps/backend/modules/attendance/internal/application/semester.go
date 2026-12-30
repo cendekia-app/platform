@@ -36,12 +36,15 @@ func (s *Service) calendarDays(ctx context.Context, first, last value.Date) ([]d
 	if err != nil {
 		return nil, nil, false, err
 	}
+	calendar, err := s.School.Calendars(ctx, first, last)
+	if err != nil {
+		return nil, nil, false, err
+	}
 	var days []d.SchoolDay
 	var term Term
 	confirmed := false
 	for day := first; !day.After(last); day = day.AddDays(1) {
-		// shortcut: the policies are read once per day; read their changes over the period if a recap gets slow.
-		cal, err := s.School.Calendar(ctx, day)
+		cal, err := calendar(day)
 		if err != nil {
 			return nil, nil, false, err
 		}

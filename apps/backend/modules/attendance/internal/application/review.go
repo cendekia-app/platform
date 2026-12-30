@@ -73,6 +73,10 @@ func (s *Service) views(ctx context.Context, actor Actor, rows []d.Request) ([]R
 	if err != nil {
 		return nil, err
 	}
+	caller, err := s.School.CallerStaff(ctx)
+	if err != nil {
+		return nil, err
+	}
 	classes := map[value.ID]string{}
 	out := make([]RequestView, len(rows))
 	for i, r := range rows {
@@ -83,7 +87,7 @@ func (s *Service) views(ctx context.Context, actor Actor, rows []d.Request) ([]R
 			}
 			classes[r.Class] = name
 		}
-		out[i] = RequestView{Request: r, ClassName: name, MakerName: names[r.MakerStaff], Mine: r.Maker == actor.ID}
+		out[i] = RequestView{Request: r, ClassName: name, MakerName: names[r.MakerStaff], Mine: madeBy(r, actor, caller)}
 	}
 	return out, nil
 }
@@ -229,7 +233,11 @@ func (s *Service) Decide(ctx context.Context, v Verdict) (Answer, error) {
 			return d.ErrNoRequest
 		}
 		row = *found
-		if out.Replay, e = answered(row, actor, v, hash); e != nil || out.Replay {
+		staff, e := s.School.CallerStaff(ctx)
+		if e != nil {
+			return e
+		}
+		if out.Replay, e = answered(row, actor, staff, v, hash); e != nil || out.Replay {
 			return e
 		}
 		now := s.Clock.Now()
@@ -253,15 +261,20 @@ func (s *Service) Decide(ctx context.Context, v Verdict) (Answer, error) {
 	return out, nil
 }
 
+// madeBy says whether the caller's person made the request: two accounts of one staff record count as one.
+func madeBy(r d.Request, actor Actor, staff value.ID) bool {
+	return r.Maker == actor.ID || staff != (value.ID{}) && r.MakerStaff == staff
+}
+
 // answered reports a retry of the decision already taken, and refuses anyone or anything that may not decide.
-func answered(row d.Request, actor Actor, v Verdict, hash string) (bool, error) {
+func answered(row d.Request, actor Actor, staff value.ID, v Verdict, hash string) (bool, error) {
 	switch {
 	case row.DecidedBy == actor.ID && row.DecideKey == v.Key:
 		if row.DecideFingerprint != hash {
 			return false, d.ErrReused
 		}
 		return true, nil
-	case row.Maker == actor.ID:
+	case madeBy(row, actor, staff):
 		return false, d.ErrMakerChecker
 	case row.Status != d.Pending:
 		return false, d.ErrDecided
@@ -398,20 +411,20 @@ func (s *Service) Held(ctx context.Context, semester value.ID) ([]HeldDay, bool,
 	if err != nil {
 		return nil, false, err
 	}
+	calendar, err := s.School.Calendars(ctx, term.First, through)
+	if err != nil {
+		return nil, false, err
+	}
 	var out []HeldDay
-	calendars := map[value.Date]d.Calendar{}
 	for key, r := range latest {
 		i := slices.IndexFunc(groups, func(g Group) bool { return g.ID == key.Class })
 		if i < 0 {
 			continue
 		}
 		if !r.Voided {
-			cal, ok := calendars[key.Day]
-			if !ok {
-				if cal, err = s.School.Calendar(ctx, key.Day); err != nil {
-					return nil, false, err
-				}
-				calendars[key.Day] = cal
+			cal, err := calendar(key.Day)
+			if err != nil {
+				return nil, false, err
 			}
 			if !r.Held(classDay(term.ID, key, cal.Open(key.Day), placed)) {
 				continue

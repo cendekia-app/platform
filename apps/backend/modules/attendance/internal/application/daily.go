@@ -29,6 +29,8 @@ type School interface {
 	Pupils(ctx context.Context, group value.ID, on value.Date) ([]value.ID, error)
 	Names(ctx context.Context, ids []value.ID) ([]Group, error)
 	Calendar(ctx context.Context, on value.Date) (d.Calendar, error)
+	// Calendars is Calendar for every day of a period, read at once.
+	Calendars(ctx context.Context, first, last value.Date) (func(value.Date) (d.Calendar, error), error)
 	TakesLeave(ctx context.Context) (bool, error)
 	// LeavesRead logs that the caller read the reasons given for these pupils.
 	LeavesRead(ctx context.Context, students []value.ID) error

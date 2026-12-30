@@ -3,10 +3,13 @@
 package integration
 
 import (
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -296,4 +299,30 @@ func coverageBoard(t *testing.T, w attendanceWorld) (value.ID, func(who, month s
 	return board, func(who, month string) *httptest.ResponseRecorder {
 		return w.call(who, "GET", "/attendance/foundation/monthly-reports?month="+month, "", tenancy.FoundationHeader, foundation)
 	}
+}
+
+// TestOnePersonNeverDecidesTheirOwnRequest: two accounts of one person count as one (spec 0022).
+func TestOnePersonNeverDecidesTheirOwnRequest(t *testing.T) {
+	t.Parallel()
+	w := newReviewWorld(t)
+	seven := []string{"a1", "a2", "desk"}
+	w.enter("principal", "homeroom_a", "2027-02-08", seven, nil)
+	w.cards.clock.now = time.Date(2027, 2, 22, 3, 0, 0, 0, time.UTC)
+	request := w.must(w.propose("principal", "homeroom_a", "2027-02-08", "amend", "entry_error", w.marks(seven, map[string]string{"a1": "izin"})), 201)
+
+	// The platform refuses a second account for one staff record, whatever its status.
+	_, err := w.db.Owner.Exec(t.Context(), `INSERT INTO auth.account(id,clerk_user_id,kind,staff_id,foundation_id)
+ SELECT $1,$2,'staff',staff_id,foundation_id FROM auth.account WHERE id=$3`, value.NewID(), value.NewID().String(), w.subjects["principal"])
+	var refused *pgconn.PgError
+	if !errors.As(err, &refused) || refused.ConstraintName != "account_staff" {
+		t.Fatalf("a second account for one staff record: %v", err)
+	}
+
+	// Should a staff record ever move to another account, its request still is that person's own.
+	w.exec(`UPDATE attendance.correction_request SET maker_staff_id=(SELECT staff_id FROM auth.account WHERE id=$1) WHERE id=$2`, w.subjects["second"], request["id"])
+	listed := rows(w.must(w.call(w.subjects["second"], "GET", "/attendance/correction-requests?status=pending", ""), 200), "items")
+	if len(listed) != 1 || listed[0]["mine"] != true {
+		t.Errorf("the person's own request: %v", listed)
+	}
+	w.refused(w.decide("second", request, "approve"), 409, "attendance-maker-checker")
 }

@@ -3,6 +3,7 @@ package setting
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
@@ -78,6 +79,36 @@ type SeriesDef struct {
 	DefaultReset               string // "yearly", "monthly", "never"
 }
 
+// Period is the values in force from a day until the next period starts.
+type Period struct {
+	From   value.Date
+	values map[string]domain.Value
+}
+
+// History is the periods of a span of days, oldest first.
+type History []Period
+
+// On fills out, as Policies takes it, with the values in force on a day of the span.
+func (h History) On(day value.Date, out map[string]any) error {
+	i := len(h) - 1
+	for i >= 0 && h[i].From.After(day) {
+		i--
+	}
+	if i < 0 {
+		return fmt.Errorf("policies: %s is before the period that was read", day)
+	}
+	for key, dst := range out {
+		v, ok := h[i].values[key]
+		if !ok {
+			return fmt.Errorf("policy %q was not read: %w", key, ErrUnknownKey)
+		}
+		if err := decodeInto(v, dst); err != nil {
+			return fmt.Errorf("policy %q: %w", key, err)
+		}
+	}
+	return nil
+}
+
 // Service is setting's contract for other modules.
 type Service interface {
 	// Policy fills out (*string, *[]string, *AmountLimit, *TimeOfDay, *[]value.Date, *[]Denomination, *[]int32,
@@ -87,6 +118,9 @@ type Service interface {
 	// Policies fills several values in force on the same day in one query: out holds a pointer for each key, as Policy
 	// takes it.
 	Policies(ctx context.Context, on value.Date, out map[string]any) error
+	// PoliciesBetween returns the values of keys on day first, then one period for each later day up to last on which
+	// one changes, oldest first, in one query.
+	PoliciesBetween(ctx context.Context, keys []string, first, last value.Date) (History, error)
 	// NextNumber runs in tx, the caller's transaction that stores the document (FR-016–FR-018). on is the
 	// document's school day (BR-005).
 	NextNumber(ctx context.Context, tx pgx.Tx, series string, on value.Date) (string, error)

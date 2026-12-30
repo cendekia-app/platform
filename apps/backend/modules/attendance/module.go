@@ -7,6 +7,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -201,14 +202,33 @@ func (s sources) Names(ctx context.Context, ids []value.ID) ([]application.Group
 	return out, nil
 }
 
+// calendarKeys binds the policies a school calendar is made of to the fields of c.
+func calendarKeys(c *domain.Calendar) map[string]any {
+	return map[string]any{
+		"attendance.calendar_confirmed": &c.Confirmed, "attendance.school_week": &c.Week,
+		"attendance.holidays": &c.Holidays, "attendance.correction_school_days": &c.Window,
+	}
+}
+
 // Calendar returns the school days in force on day; the caller checks that the principal has confirmed them.
 func (s sources) Calendar(ctx context.Context, day value.Date) (domain.Calendar, error) {
 	var c domain.Calendar
-	err := s.Settings.Policies(ctx, day, map[string]any{
-		"attendance.calendar_confirmed": &c.Confirmed, "attendance.school_week": &c.Week,
-		"attendance.holidays": &c.Holidays, "attendance.correction_school_days": &c.Window,
-	})
+	err := s.Settings.Policies(ctx, day, calendarKeys(&c))
 	return c, err
+}
+
+// Calendars reads the calendar of a whole period once and returns what Calendar would say on each of its days.
+func (s sources) Calendars(ctx context.Context, first, last value.Date) (func(value.Date) (domain.Calendar, error), error) {
+	keys := slices.Sorted(maps.Keys(calendarKeys(&domain.Calendar{})))
+	history, err := s.Settings.PoliciesBetween(ctx, keys, first, last)
+	if err != nil {
+		return nil, fmt.Errorf("read the calendar of a period: %w", err)
+	}
+	return func(day value.Date) (domain.Calendar, error) {
+		var c domain.Calendar
+		err := history.On(day, calendarKeys(&c))
+		return c, err
+	}, nil
 }
 
 // TakesLeave reports whether guardians send leave notices to this unit.
