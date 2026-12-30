@@ -6,11 +6,17 @@ import type {
 } from "@cendekia/api-client/exam";
 
 import { readPupilTable } from "~/lib/pasted-table";
+import { rubricScore } from "~/lib/rubric";
 
 import { hasKey } from "./question";
 
 /** What was typed for one pupil and is still to save. An empty cell takes the saved answer away. */
-export type Draft = { absent?: boolean; cells: Readonly<Record<number, string>> };
+export type Draft = {
+  absent?: boolean;
+  cells: Readonly<Record<number, string>>;
+  /** Rubric levels picked per question; their cell holds the sum. */
+  levels?: Readonly<Record<number, readonly number[]>>;
+};
 export type Drafts = Readonly<Record<string, Draft>>;
 
 /** An answer a pupil left open. */
@@ -24,6 +30,42 @@ export function shown(item: ExamItem, pupil: ExamPupil, draft?: Draft): string {
   if (!saved) return "";
   return hasKey(item.question.kind) ? saved.answer : String(saved.points);
 }
+
+/** The levels of one essay as they stand: picked now, else saved. */
+export function levelsOf(item: ExamItem, pupil: ExamPupil, draft?: Draft) {
+  if (draft?.cells[item.number] !== undefined) return draft.levels?.[item.number];
+  return pupil.answers.find(({ number }) => number === item.number)?.levels;
+}
+
+/** The levels picked on a rubric give the points. Without levels the points go. */
+export function judgeCell(
+  drafts: Drafts,
+  pupil: ExamPupil,
+  item: ExamItem,
+  picked: readonly number[] | undefined,
+): Drafts {
+  const draft = drafts[pupil.studentId];
+  const cells: Record<number, string> = { ...draft?.cells };
+  const levels: Record<number, readonly number[]> = { ...draft?.levels };
+  delete cells[item.number];
+  delete levels[item.number];
+  // Other levels with the same sum are still a change.
+  if (String(picked) !== String(levelsOf(item, pupil))) {
+    cells[item.number] = picked ? String(rubricScore(item.rubric ?? [], picked)) : "";
+    if (picked) levels[item.number] = picked;
+  }
+  return keep(drafts, pupil, { ...draft, cells, levels });
+}
+
+/** Levels picked on another wording of a rubric say nothing about this one. */
+export const withoutLevels = (drafts: Drafts, pupils: readonly ExamPupil[]): Drafts =>
+  pupils
+    .filter(({ studentId }) => drafts[studentId]?.levels)
+    .reduce((now, pupil) => {
+      const { levels, cells, ...rest } = now[pupil.studentId] ?? { cells: {} };
+      const typed = Object.entries(cells).filter(([number]) => !levels?.[Number(number)]);
+      return keep(now, pupil, { ...rest, cells: Object.fromEntries(typed) });
+    }, drafts);
 
 export const isAbsent = (pupil: ExamPupil, draft?: Draft) => draft?.absent ?? pupil.absent;
 
@@ -71,11 +113,13 @@ export function markAbsent(drafts: Drafts, pupil: ExamPupil, absent: boolean): D
   return keep(drafts, pupil, {
     ...(absent === pupil.absent ? {} : { absent }),
     cells: absent ? {} : (drafts[pupil.studentId]?.cells ?? {}),
+    ...(!absent && { levels: drafts[pupil.studentId]?.levels }),
   });
 }
 
-function keep(drafts: Drafts, { studentId }: ExamPupil, draft: Draft): Drafts {
+function keep(drafts: Drafts, { studentId }: ExamPupil, { levels, ...rest }: Draft): Drafts {
   const { [studentId]: _, ...others } = drafts;
+  const draft: Draft = Object.keys(levels ?? {}).length ? { ...rest, levels } : rest;
   const empty = draft.absent === undefined && Object.keys(draft.cells).length === 0;
   return empty ? others : { ...others, [studentId]: draft };
 }
@@ -104,15 +148,18 @@ export function toChanges(
       return {
         studentId: pupil.studentId,
         absent: isAbsent(pupil, draft),
-        answers: items.flatMap((item) => cellChange(item, draft.cells[item.number])),
+        answers: items.flatMap((item) => cellChange(item, draft)),
       };
     }),
   };
 }
 
-function cellChange(item: ExamItem, typed: string | undefined): ExamAnswerChange[] {
-  if (typed === undefined) return [];
+function cellChange(item: ExamItem, { cells, levels }: Draft): ExamAnswerChange[] {
   const { number } = item;
+  const typed = cells[number];
+  if (typed === undefined) return [];
+  const picked = levels?.[number];
+  if (picked) return [{ number, levels: [...picked] }];
   const value = readAnswer(item, typed);
   if (value === undefined) return [{ number }];
   return [
@@ -161,7 +208,8 @@ export function readTable(
     for (const { item, at } of columns) {
       const typed = cells[at] ?? "";
       if (!typed) continue;
-      const value = readAnswer(item, typed);
+      // Points typed for an essay with a rubric are refused, so they are not brought in.
+      const value = item.rubric ? undefined : readAnswer(item, typed);
       if (value === undefined) out.invalid += 1;
       else out.drafts = typeCell(present(out.drafts, pupil), pupil, item, value);
     }

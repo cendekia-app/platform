@@ -10,6 +10,7 @@ function PapersRoute() {
   const accounts = useIsReleased("access.student_accounts");
   const screens = useIsReleased("exam.screen_exams") && accounts;
   const locks = useIsReleased("exam.locked_browser");
-  return <PapersPage unit={useScopeUnit()} can={{ paper, result, screens, locks }} />;
+  const rubrics = useCanWrite("/assessment/rubrics", "grading.gradebook.update");
+  return <PapersPage unit={useScopeUnit()} can={{ paper, result, screens, locks, rubrics }} />;
 }
 export const Route = createFileRoute("/cbt/packages")({ component: PapersRoute });

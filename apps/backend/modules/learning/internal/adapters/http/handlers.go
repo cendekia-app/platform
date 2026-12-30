@@ -18,25 +18,28 @@ var errNoDatabase = app.Refusal(501, "not-implemented", "Fitur ini belum tersedi
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	roster.ErrOff:           app.Refusal(403, "learning-off", "Rencana mengajar dan tugas belum dibuka untuk sekolah ini"),
-	grading.ErrOff:          app.Refusal(403, "learning-off", "Rencana mengajar dan tugas belum dibuka untuk sekolah ini"),
-	domain.ErrNoStaff:       app.Refusal(409, "learning-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
-	domain.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	roster.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	grading.ErrNotFound:     app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	domain.ErrSubject:       app.Refusal(422, "learning-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
-	domain.ErrClass:         app.Refusal(422, "learning-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
-	domain.ErrHasWork:       app.Refusal(409, "learning-has-work", "Pengumpulan atau nilai murid sudah dicatat"),
-	domain.ErrClosed:        app.Refusal(409, "learning-closed", "Tugas ini tidak menerima jawaban di layar lagi"),
-	domain.ErrUnscored:      app.Refusal(422, "learning-unscored", "Tugas ini tidak dinilai"),
-	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
-	grading.ErrLocked:       app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
-	grading.ErrReportLocked: app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
-	grading.ErrNoScores:     app.Refusal(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
-	grading.ErrBookFull:     app.Refusal(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
-	domain.ErrUnavailable:   app.Refusal(503, "learning-unavailable", "Data pembelajaran belum bisa diperiksa"),
-	roster.ErrUnavailable:   app.Refusal(503, "learning-unavailable", "Data pembelajaran belum bisa diperiksa"),
-	grading.ErrUnavailable:  app.Refusal(503, "learning-unavailable", "Data pembelajaran belum bisa diperiksa"),
+	roster.ErrOff:            app.Refusal(403, "learning-off", "Rencana mengajar dan tugas belum dibuka untuk sekolah ini"),
+	grading.ErrOff:           app.Refusal(403, "learning-off", "Rencana mengajar dan tugas belum dibuka untuk sekolah ini"),
+	domain.ErrNoStaff:        app.Refusal(409, "learning-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
+	domain.ErrNotFound:       app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	roster.ErrNotFound:       app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	grading.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	domain.ErrSubject:        app.Refusal(422, "learning-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
+	domain.ErrClass:          app.Refusal(422, "learning-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
+	domain.ErrHasWork:        app.Refusal(409, "learning-has-work", "Pengumpulan atau nilai murid sudah dicatat"),
+	domain.ErrClosed:         app.Refusal(409, "learning-closed", "Tugas ini tidak menerima jawaban di layar lagi"),
+	domain.ErrUnscored:       app.Refusal(422, "learning-unscored", "Tugas ini tidak dinilai"),
+	domain.ErrKeyReused:      app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	grading.ErrRubricPoints:  app.Refusal(422, "rubric-points", "Skor tertinggi rubrik tidak cocok"),
+	grading.ErrRubricScored:  app.Refusal(409, "rubric-scored", "Sudah ada skor, rubrik tidak bisa diganti"),
+	grading.ErrRubricRetired: app.Refusal(409, "rubric-retired", "Rubrik ini sudah dipensiunkan"),
+	grading.ErrLocked:        app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
+	grading.ErrReportLocked:  app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
+	grading.ErrNoScores:      app.Refusal(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
+	grading.ErrBookFull:      app.Refusal(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
+	domain.ErrUnavailable:    app.Refusal(503, "learning-unavailable", "Data pembelajaran belum bisa diperiksa"),
+	roster.ErrUnavailable:    app.Refusal(503, "learning-unavailable", "Data pembelajaran belum bisa diperiksa"),
+	grading.ErrUnavailable:   app.Refusal(503, "learning-unavailable", "Data pembelajaran belum bisa diperiksa"),
 }
 
 func problem(err error) error {
@@ -266,14 +269,27 @@ func (h Handler) saveAssignment(ctx context.Context, in *saveAssignmentInput) (*
 }
 
 func (h Handler) saveWork(ctx context.Context, in *saveWorkInput) (*app.PrivateBody[Assignment], error) {
-	rows := make([]domain.Work, len(in.Body.Items))
+	rows, levels := make([]domain.Work, len(in.Body.Items)), make([][]int32, len(in.Body.Items))
 	for i, w := range in.Body.Items {
+		levels[i] = w.Levels
 		rows[i] = domain.Work{Student: w.StudentID, Score: w.Score, Note: strings.TrimSpace(w.Note)}
 		if w.State != nil {
 			rows[i].State = *w.State
 		}
 	}
-	return h.one(ctx, func() (application.AssignmentSheet, error) { return h.service.SaveWork(ctx, in.ID, in.Version(), rows) })
+	return h.one(ctx, func() (application.AssignmentSheet, error) {
+		return h.service.SaveWork(ctx, in.ID, in.Version(), rows, levels)
+	})
+}
+
+func (h Handler) setRubric(ctx context.Context, in *rubricInput) (*app.PrivateBody[Assignment], error) {
+	var rubric value.ID
+	if in.Body.RubricID != nil {
+		rubric = *in.Body.RubricID
+	}
+	return h.one(ctx, func() (application.AssignmentSheet, error) {
+		return h.service.SetRubric(ctx, in.ID, in.Version(), rubric)
+	})
 }
 
 func (h Handler) discardAssignment(ctx context.Context, in *moveAssignmentInput) (*noContent, error) {

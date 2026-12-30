@@ -705,6 +705,17 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
+        key: "rubrics",
+        label: m.nav_rubrics,
+        icon: ListChecksIcon,
+        route: "/assessment/rubrics",
+        permission: "grading.gradebook",
+        actions: ["grading.gradebook.update"],
+        flag: "grading.report_cards",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
         key: "report-cards",
         label: m.nav_report_cards,
         icon: FileIcon,

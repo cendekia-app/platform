@@ -31,7 +31,7 @@ import { type cancelChildOrder, getChildCoop, orderForChild } from "@cendekia/ap
 import { listChildCourses } from "@cendekia/api-client/course";
 import { listStudentExams } from "@cendekia/api-client/exam";
 import { getChildSavings } from "@cendekia/api-client/finance";
-import { listChildReportCards } from "@cendekia/api-client/grading";
+import { listChildReportCards, listChildRubricResults } from "@cendekia/api-client/grading";
 import { answerChildPlan, listChildPlans } from "@cendekia/api-client/inclusive";
 import { handInAssignment, listChildAssignments } from "@cendekia/api-client/learning";
 import {
@@ -112,6 +112,7 @@ vi.mock("@cendekia/api-client/finance", () => ({
 }));
 vi.mock("@cendekia/api-client/grading", () => ({
   listChildReportCards: vi.fn<typeof listChildReportCards>(),
+  listChildRubricResults: vi.fn<typeof listChildRubricResults>(),
 }));
 vi.mock("@cendekia/api-client/inclusive", () => ({
   answerChildPlan: vi.fn<typeof answerChildPlan>(),
@@ -189,6 +190,7 @@ beforeEach(() => {
   );
   vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [] }));
   vi.mocked(listChildAssignments).mockResolvedValue(ok({ items: [] }));
+  vi.mocked(listChildRubricResults).mockResolvedValue(ok({ items: [] }));
   vi.mocked(getChildPickup).mockRejectedValue(noPreschool());
   vi.mocked(listChildDiary).mockRejectedValue(noPreschool());
   vi.mocked(getChildTahfizh).mockRejectedValue(
@@ -1175,7 +1177,33 @@ it("orders a uniform at the cooperative and says that it may be bought anywhere"
   await waitFor(() =>
     expect(orderForChild).toHaveBeenCalledWith(
       { items: [{ variantId: "m", quantity: 2 }] },
-      { cache: "no-store", headers: { "X-Child-ID": "c1" } },
+      { headers: { "X-Child-ID": "c1", "Idempotency-Key": expect.any(String) } },
     ),
   );
+});
+
+it("shows the level a child reached per criterion of a published column", async () => {
+  vi.mocked(listChildRubricResults).mockResolvedValue(
+    ok({
+      items: [
+        {
+          assessmentId: "c1",
+          title: "Proyek taman",
+          subject: "Matematika",
+          schoolYear: "2026/2027",
+          semester: 1,
+          label: "",
+          criteria: [
+            { criterion: "Ketepatan", level: "Sangat baik", description: "", points: 50, most: 50 },
+          ],
+        },
+      ],
+    }),
+  );
+  open();
+  const card = await screen.findByRole("region", { name: "Penilaian rubrik" });
+  fireEvent.click(within(card).getByRole("button", { name: /Proyek taman/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Sangat baik")).toBeVisible();
+  expect(sheet.getByText("50 dari 50")).toBeVisible();
 });

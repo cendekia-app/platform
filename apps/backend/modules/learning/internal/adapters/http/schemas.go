@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 	"github.com/cendekia-app/platform/apps/backend/modules/learning/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/learning/internal/domain"
 )
@@ -110,6 +111,7 @@ type PupilWork struct {
 	State     *string  `json:"state,omitempty" enum:"handed_in,late,missing,excused" maxLength:"9" doc:"Absent while nothing is recorded; sending it absent clears the record."`
 	Score     *int32   `json:"score,omitempty" minimum:"0" maximum:"100"`
 	Note      string   `json:"note,omitempty" required:"false" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"For the pupil and the guardians."`
+	Levels    []int32  `json:"levels,omitempty" maxItems:"10" minimum:"0" maximum:"5" doc:"With a rubric: the level per criterion, from 0. The score follows from them."`
 }
 
 type HandedIn struct {
@@ -134,11 +136,16 @@ type AssignmentPupil struct {
 
 type Assignment struct {
 	AssignmentLine
-	Items []AssignmentPupil `json:"items" maxItems:"500" doc:"Every pupil of the class on the due day, by name."`
+	Rubric []grading.Criterion `json:"rubric,omitempty" maxItems:"10" doc:"The criteria the work is scored with."`
+	Items  []AssignmentPupil   `json:"items" maxItems:"500" doc:"Every pupil of the class on the due day, by name."`
 }
 
 type AssignmentWork struct {
 	Items []PupilWork `json:"items" minItems:"1" maxItems:"500" doc:"Only pupils whose record changes, each with the whole record."`
+}
+
+type AssignmentRubric struct {
+	RubricID *value.ID `json:"rubricId,omitempty" format:"uuid" maxLength:"36" doc:"Absent takes the rubric off."`
 }
 
 type AssignmentSendForm struct {
@@ -191,8 +198,14 @@ func lineBody(l application.AssignmentLine, by names) AssignmentLine {
 
 func sheetBody(s application.AssignmentSheet, by names) Assignment {
 	out := Assignment{AssignmentLine: lineBody(s.AssignmentLine, by), Items: make([]AssignmentPupil, len(s.Rows))}
+	if s.Rubric != nil {
+		out.Rubric = s.Rubric.Criteria
+	}
 	for i, r := range s.Rows {
 		out.Items[i] = AssignmentPupil{PupilWork: PupilWork{StudentID: r.Pupil.ID, Score: r.Work.Score, Note: r.Work.Note}, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Done: r.Done, Sent: handedIn(r.Answer)}
+		if s.Rubric != nil {
+			out.Items[i].Levels = s.Rubric.Levels[r.Pupil.ID]
+		}
 		if r.Work.State != "" {
 			out.Items[i].State = &r.Work.State
 		}

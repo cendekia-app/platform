@@ -5,12 +5,14 @@ import {
   allHandedIn,
   isOpen,
   readScores,
+  setLevels,
   setNote,
   setScore,
   setState,
   shown,
   statusOf,
   toChanges,
+  withoutLevels,
 } from "./work";
 
 const pupil = (nis: string, saved: Partial<AssignmentPupil> = {}): AssignmentPupil => ({
@@ -111,4 +113,34 @@ describe("where an assignment stands", () => {
   ] as const)("%o is %s", (counts, status) =>
     expect(statusOf({ ...line, ...counts })).toBe(status),
   );
+});
+
+const level = (points: number) => ({ name: String(points), description: "", points });
+const criteria = [
+  { name: "A", levels: [level(20), level(50)] },
+  { name: "B", levels: [level(20), level(50)] },
+];
+
+it("levels picked on another rubric go, and the rest of the record stays", () => {
+  const drafts = setNote(setLevels({}, ani, criteria, [1, 0]), ani, "Rapi");
+  expect(withoutLevels(drafts, [ani])).toEqual({
+    s1: { state: "handed_in", score: "", note: "Rapi" },
+  });
+  const typed = setNote({}, ani, "Rapi");
+  expect(withoutLevels(typed, [ani])).toEqual(typed);
+});
+
+it("rubric levels give the score, and other levels with the same sum are still a change", () => {
+  const judged = { studentId: "s1", state: "handed_in", score: 70, levels: [0, 1] } as never;
+  expect(setLevels({}, judged, criteria, [0, 1])).toEqual({});
+  const moved = setLevels({}, judged, criteria, [1, 0]);
+  expect(moved.s1).toEqual({ state: "handed_in", score: "70", levels: [1, 0] });
+  expect(toChanges(moved).items).toEqual([
+    { studentId: "s1", state: "handed_in", score: 70, levels: [1, 0] },
+  ]);
+  expect(setState(moved, judged, "excused").s1).toEqual({ state: "excused", score: "" });
+  expect(setLevels({}, judged, criteria, undefined).s1).toEqual({
+    state: "handed_in",
+    score: "",
+  });
 });

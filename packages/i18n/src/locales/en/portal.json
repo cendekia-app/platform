@@ -504,5 +504,7 @@
   "cop_made_first": "Ordered for you first",
   "cop_find": "Find something",
   "cop_none": "Your child is no member yet, and there is nothing to order yet.",
-  "cop_undone": "Reversed by the shop"
+  "cop_undone": "Reversed by the shop",
+  "rub_results": "Rubric results",
+  "rub_points_of": "{points} of {most}"
 }

@@ -543,5 +543,7 @@
   "cop_made_first": "Dipesankan dulu",
   "cop_find": "Cari barang",
   "cop_none": "Anak Anda belum menjadi anggota dan belum ada barang yang bisa dipesan.",
-  "cop_undone": "Dibatalkan koperasi"
+  "cop_undone": "Dibatalkan koperasi",
+  "rub_results": "Penilaian rubrik",
+  "rub_points_of": "{points} dari {most}"
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 	d "github.com/cendekia-app/platform/apps/backend/modules/learning/internal/domain"
 )
 
@@ -18,6 +19,8 @@ type Task struct {
 	Subject string
 	Work    d.Work
 	Answer  *d.Answer
+	// Rubric is the level reached per criterion, once there is a score.
+	Rubric []grading.Judged
 	// Open means the pupil may hand in, or hand in again.
 	Open bool
 }
@@ -37,6 +40,8 @@ type FamilySession interface {
 	// HandIn returns ErrClosed once the teacher recorded something, or when the work is not handed in on screen.
 	HandIn(ctx context.Context, assignment value.ID, a d.Answer) error
 	Record(ctx context.Context, c Change) error
+	// Rubrics reads what was published about the child.
+	Rubrics() grading.RubricUses
 }
 
 type FamilyStore interface {
@@ -57,8 +62,10 @@ func (f *Family) Tasks(ctx context.Context) ([]Task, error) {
 	}
 	var out []Task
 	if err := f.Store.WithinFamily(ctx, func(tx FamilySession) (e error) {
-		out, e = tasks(ctx, tx, now)
-		return e
+		if out, e = tasks(ctx, tx, now); e != nil {
+			return e
+		}
+		return judged(ctx, tx, out)
 	}); err != nil {
 		return nil, err
 	}
@@ -76,6 +83,21 @@ func tasks(ctx context.Context, tx FamilySession, now time.Time) ([]Task, error)
 		t.Work = t.Standing(t.Work, t.Answer)
 	}
 	return out, err
+}
+
+// judged adds the rubric levels to the tasks that have a score.
+func judged(ctx context.Context, tx FamilySession, rows []Task) error {
+	works := make([]value.ID, 0, len(rows))
+	for _, t := range rows {
+		works = append(works, t.ID)
+	}
+	published, err := tx.Rubrics().Child(ctx, grading.OnAssignment, works)
+	for _, p := range published {
+		if i := slices.IndexFunc(rows, func(t Task) bool { return t.ID == p.Work && t.Work.Score != nil }); i >= 0 {
+			rows[i].Rubric = p.Result.Criteria
+		}
+	}
+	return err
 }
 
 func (f *Family) name(ctx context.Context, rows []Task) error {
