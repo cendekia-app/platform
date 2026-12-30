@@ -1,4 +1,6 @@
 import type {
+  StaffCredential,
+  StaffCredentialForm,
   Employee,
   EmployeeList,
   EmploymentForm,
@@ -104,7 +106,72 @@ const saveLeave = (id: unknown, change: Partial<StaffLeave>) => {
   return HttpResponse.json<StaffLeave>(next);
 };
 
+const records = new Map<string, StaffCredential[]>([
+  [
+    me,
+    [
+      {
+        id: "demo-line",
+        kind: "superior",
+        startsOn: "2025-01-06",
+        superiorId: "demo-staff-2",
+        superiorName: "Budi Contoh",
+        version: 2,
+      },
+      { id: "demo-health", kind: "health", startsOn: "2025-01-06", masked: "****1001", version: 2 },
+    ],
+  ],
+]);
+const numbers = new Map([["demo-health", "DEMO1001"]]);
 export const demoHrHandlers = [
+  http.get(`${base}/chart`, ({ request }) => {
+    const on = new URL(request.url).searchParams.get("on") ?? "";
+    return HttpResponse.json({
+      items: staff.map(({ staffId, name, positions }) => ({
+        staffId,
+        name,
+        positions,
+        superiorId: records
+          .get(staffId)
+          ?.find((r) => r.kind === "superior" && r.startsOn <= on && (!r.endsOn || r.endsOn >= on))
+          ?.superiorId,
+      })),
+    });
+  }),
+  http.get(`${base}/credentials`, ({ request }) => {
+    const id = new URL(request.url).searchParams.get("staffId") ?? me;
+    const person = staff.find((p) => p.staffId === id);
+    return person
+      ? HttpResponse.json({
+          items: records.get(id) ?? [],
+          education: person.employment?.education,
+          certified: person.employment?.certified,
+        })
+      : missing();
+  }),
+  http.get(`${base}/credentials/:id`, ({ params }) => {
+    const number = numbers.get(String(params.id));
+    return number ? HttpResponse.json({ number }) : missing();
+  }),
+  http.put(`${base}/employees/:id/credentials`, async ({ request, params }) => {
+    const key = String(params.id);
+    const { number, ...body } = (await request.json()) as StaffCredentialForm;
+    const list = records.get(key) ?? [];
+    const old = list.find((r) => r.kind === body.kind && r.startsOn === body.startsOn);
+    const id = old?.id ?? crypto.randomUUID();
+    if (number) numbers.set(id, number);
+    const kept = numbers.get(id);
+    const superiorName = staff.find((p) => p.staffId === body.superiorId)?.name;
+    const next: StaffCredential = {
+      ...body,
+      id,
+      version: (old?.version ?? 1) + 1,
+      ...(kept ? { masked: "****" + kept.slice(-4) } : {}),
+      ...(superiorName ? { superiorName } : {}),
+    };
+    records.set(key, [next, ...list.filter((r) => r !== old)]);
+    return HttpResponse.json(next);
+  }),
   http.get(`${base}/employees`, () =>
     HttpResponse.json<EmployeeList>({
       items: staff.map(({ contracts: _, overLimit: __, version: ___, ...one }) => one),

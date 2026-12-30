@@ -26,6 +26,7 @@ import {
   toCheck,
 } from "../model/employee";
 import { EmployeePage } from "./employee-page";
+import { StaffChart } from "./staff-chart";
 
 /** Who works at the school and on what terms (spec 0045). `pegawai` is the person whose file is open. */
 export function EmployeesPage({ unit, canEdit }: { unit: string | null; canEdit: boolean }) {
@@ -36,7 +37,7 @@ export function EmployeesPage({ unit, canEdit }: { unit: string | null; canEdit:
   return <Employees key={unit} unit={unit} onOpen={(staff) => void open(staff)} />;
 }
 
-type View = "check" | "all";
+type View = "check" | "all" | "chart";
 
 function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => void }) {
   const [chosen, choose] = useState<View>();
@@ -55,6 +56,7 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
       <PageHeader
         title={m.nav_staff()}
         actions={
+          view !== "chart" &&
           items.length > 0 && (
             <ExportMenu subject={m.hr_employees_subject()} table={() => employeeTable(items)} />
           )
@@ -64,14 +66,14 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
         <Card>
           <Toolbar<View>
             inset
-            search={search}
-            onSearch={type}
+            {...(view === "chart" ? {} : { search, onSearch: type })}
             placeholder={m.hr_search()}
             status={{
               label: m.nav_staff(),
               value: view,
               onChange: choose,
               options: [
+                { value: "chart", label: m.hr_chart() },
                 { value: "check", label: m.hr_to_check(), count: query.data && waiting.length },
                 { value: "all", label: m.hr_all(), count: query.data && everybody.length },
               ],
@@ -81,7 +83,7 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
             query={query}
             explain={errorMessage}
             empty={
-              query.data && items.length === 0 ? (
+              view !== "chart" && query.data && items.length === 0 ? (
                 everybody.length > 0 ? (
                   <EmptyState title={m.hr_no_match()} />
                 ) : (
@@ -90,7 +92,13 @@ function Employees({ unit, onOpen }: { unit: string; onOpen: (id: string) => voi
               ) : undefined
             }
           >
-            {() => <People {...{ items, onOpen }} />}
+            {() =>
+              view === "chart" ? (
+                <StaffChart unit={unit} employees={everybody} onOpen={onOpen} />
+              ) : (
+                <People {...{ items, onOpen }} />
+              )
+            }
           </ListState>
         </Card>
       </Block>
