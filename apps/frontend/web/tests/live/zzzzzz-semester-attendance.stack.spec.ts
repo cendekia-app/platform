@@ -245,11 +245,20 @@ test("held and late days are settled by request and the semester recap follows",
   await expect(principal.getByRole("main").getByText("1 hari belum diisi").first()).toBeVisible();
 
   // A day whose correction window has passed. The live stack stores it as if marked then; see attendanceFixture.
-  // shortcut: fails in the first four days of a semester, when no pupil was yet placed on that day.
+  // The newest day whose one-day window is over: two days ago, or three when a Sunday, closed by default, is in the way.
   const earlier = new Date(`${day}T00:00:00Z`);
-  earlier.setUTCDate(earlier.getUTCDate() - 4);
-  if (earlier.getUTCDay() === 0) earlier.setUTCDate(earlier.getUTCDate() - 1);
+  earlier.setUTCDate(earlier.getUTCDate() - 2);
+  if (earlier.getUTCDay() === 0 || earlier.getUTCDay() === 6)
+    earlier.setUTCDate(earlier.getUTCDate() - 1);
   const past = earlier.toISOString().slice(0, 10);
+  // In the first days of a semester no such day exists yet; the integration tests still cover the late path then.
+  if (past < semester.startsOn) {
+    test.info().annotations.push({
+      type: "not driven",
+      description: "late correction: too early in the semester",
+    });
+    return;
+  }
   const fixture = async (path: string, data: object) => {
     const answer = await teacher.request.post(`/api/_live/attendance/${path}`, {
       data: { unit, class: classGroupId, day: past, ...data },
