@@ -301,6 +301,8 @@ export type Feature = {
    * stays hidden.
    */
   permission: PermissionResource;
+  /** Reads of other resources that open the page too, for a person who may see only that part of it. */
+  reads?: readonly string[];
   /** Related writes available only when the primary resource is readable. */
   actions?: readonly string[];
   /** Lenses available on this page, from the prototype's lens matrix (ST-73.10). */
@@ -644,6 +646,7 @@ export const sections: readonly Section[] = [
         icon: FingerprintIcon,
         route: "/attendance/students",
         permission: "attendance.register",
+        reads: ["attendance.semester_recap.read"],
         actions: [
           "attendance.register.create",
           "attendance.correction.create",

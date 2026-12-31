@@ -42,8 +42,8 @@ CREATE POLICY correction_request_tenant ON correction_request
 GRANT SELECT, INSERT ON correction_request TO cendekia_app;
 GRANT UPDATE (status, version, decided_by, decided_at, decision_reason, decide_key, decide_fingerprint) ON correction_request TO cendekia_app;
 
--- A voided revision keeps the marks it set aside, and counts nowhere.
-ALTER TABLE register_revision ADD COLUMN voided boolean NOT NULL DEFAULT false;
+-- A voided revision keeps the marks it set aside, and counts nowhere. Down keeps the column, so it may be there already.
+ALTER TABLE register_revision ADD COLUMN IF NOT EXISTS voided boolean NOT NULL DEFAULT false;
 -- +goose StatementBegin
 DO $$
 DECLARE name text;

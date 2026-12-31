@@ -14,7 +14,13 @@ export function useSemesters(unit: string, today: string, picked: string) {
     .flatMap((year) =>
       year.semesters
         .filter(({ startsOn }) => startsOn <= today)
-        .map((semester) => ({ ...semester, year: year.name })),
+        .map(({ id, number, startsOn, endsOn }) => ({
+          id,
+          number,
+          startsOn,
+          endsOn,
+          year: year.name,
+        })),
     )
     .toSorted((a, b) => b.startsOn.localeCompare(a.startsOn));
   return { query, options, semester: options.find(({ id }) => id === picked) ?? options[0] };

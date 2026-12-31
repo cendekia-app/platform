@@ -25,6 +25,12 @@ twice. The database is **not** rolled back.
 
   Check: read each file listed. No list means the schema did not change.
 
+- **Attendance 0006:** once any correction request or voided revision exists, **roll forward only**. Stop before
+  moving traffic to the previous version: it cannot handle requests and can count cancelled marks again. If you
+  cannot establish whether either exists, stop and escalate to the incident lead. **Never run migration 0006 Down
+  in production.** It drops the correction requests and restores a reader that ignores voids. Keep the database
+  intact, ship a forward fix and verify that request history remains readable and voided marks are excluded.
+
 ## Steps
 
 1. Pause affected Cloud Tasks queues, scheduler triggers and polling consumers. Let active jobs and handlers finish

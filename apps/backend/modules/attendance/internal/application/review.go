@@ -20,6 +20,7 @@ type RequestView struct {
 	d.Request
 	ClassName, MakerName string
 	Mine                 bool
+	YearClosed           bool // only a rejection is left
 }
 
 // RequestFilter narrows the list of requests. Zero values narrow nothing; a nil Classes means every class.
@@ -77,7 +78,7 @@ func (s *Service) views(ctx context.Context, actor Actor, rows []d.Request) ([]R
 	if err != nil {
 		return nil, err
 	}
-	classes := map[value.ID]string{}
+	classes, closed := map[value.ID]string{}, map[value.ID]bool{}
 	out := make([]RequestView, len(rows))
 	for i, r := range rows {
 		name, ok := classes[r.Class]
@@ -87,9 +88,24 @@ func (s *Service) views(ctx context.Context, actor Actor, rows []d.Request) ([]R
 			}
 			classes[r.Class] = name
 		}
-		out[i] = RequestView{Request: r, ClassName: name, MakerName: names[r.MakerStaff], Mine: madeBy(r, actor, caller)}
+		over, ok := closed[r.Semester]
+		if !ok {
+			if over, err = s.yearClosed(ctx, r.Day); err != nil {
+				return nil, err
+			}
+			closed[r.Semester] = over
+		}
+		out[i] = RequestView{Request: r, ClassName: name, MakerName: names[r.MakerStaff], Mine: madeBy(r, actor, caller), YearClosed: over}
 	}
 	return out, nil
+}
+
+func (s *Service) yearClosed(ctx context.Context, day value.Date) (bool, error) {
+	term, err := s.School.SemesterOn(ctx, day)
+	if errors.Is(err, d.ErrNoSemester) {
+		return false, nil
+	}
+	return term.Closed, err
 }
 
 // Propose records a late correction, or the replacement or voiding of a held register. Nothing changes until a
@@ -369,18 +385,25 @@ type HeldDay struct {
 	Voided, Pending bool
 }
 
+// HeldDays are the class days to review of one semester, newest first.
+type HeldDays struct {
+	Days       []HeldDay
+	More       bool // more wait than are listed
+	YearClosed bool // nothing can be opened or changed any more
+}
+
 // MostHeld is how many held days one list carries.
 const MostHeld = 500
 
-// Held lists the class days of a semester whose register is held or voided, newest first, and whether more wait.
-func (s *Service) Held(ctx context.Context, semester value.ID) ([]HeldDay, bool, error) {
+// Held lists the class days of a semester whose register is held or voided, newest first.
+func (s *Service) Held(ctx context.Context, semester value.ID) (HeldDays, error) {
 	actor, err := s.School.Viewer(ctx)
 	if err != nil {
-		return nil, false, err
+		return HeldDays{}, err
 	}
 	term, err := s.School.Semester(ctx, semester)
 	if err != nil {
-		return nil, false, err
+		return HeldDays{}, err
 	}
 	today := s.Today()
 	through := term.Last
@@ -388,15 +411,15 @@ func (s *Service) Held(ctx context.Context, semester value.ID) ([]HeldDay, bool,
 		through = today
 	}
 	if through.Before(term.First) {
-		return nil, false, nil
+		return HeldDays{}, nil
 	}
-	_, groups, err := s.School.Classes(ctx, actor, through, today)
+	groups, err := s.School.ReportClasses(ctx, actor, through, today)
 	if err != nil {
-		return nil, false, err
+		return HeldDays{}, err
 	}
 	placed, err := s.School.Placements(ctx, term.First, through)
 	if err != nil {
-		return nil, false, err
+		return HeldDays{}, err
 	}
 	var latest map[d.ClassDate]*d.Revision
 	var pending map[value.ID]bool
@@ -409,11 +432,11 @@ func (s *Service) Held(ctx context.Context, semester value.ID) ([]HeldDay, bool,
 		return e
 	})
 	if err != nil {
-		return nil, false, err
+		return HeldDays{}, err
 	}
 	calendar, err := s.School.Calendars(ctx, term.First, through)
 	if err != nil {
-		return nil, false, err
+		return HeldDays{}, err
 	}
 	var out []HeldDay
 	for key, r := range latest {
@@ -424,7 +447,7 @@ func (s *Service) Held(ctx context.Context, semester value.ID) ([]HeldDay, bool,
 		if !r.Voided {
 			cal, err := calendar(key.Day)
 			if err != nil {
-				return nil, false, err
+				return HeldDays{}, err
 			}
 			if !r.Held(classDay(term.ID, key, cal.Open(key.Day), placed)) {
 				continue
@@ -432,8 +455,9 @@ func (s *Service) Held(ctx context.Context, semester value.ID) ([]HeldDay, bool,
 		}
 		out = append(out, HeldDay{Register: r.ID, Class: groups[i], Day: key.Day, Voided: r.Voided, Pending: pending[r.ID]})
 	}
+	closed, err := s.yearClosed(ctx, through)
 	out, more := newestHeld(out)
-	return out, more, nil
+	return HeldDays{Days: out, More: more, YearClosed: closed}, err
 }
 
 // newestHeld orders the days newest first and keeps at most MostHeld, saying whether more wait.

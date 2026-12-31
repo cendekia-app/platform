@@ -30,6 +30,7 @@ type CorrectionRequest struct {
 	CreatedAt   time.Time     `json:"createdAt" format:"date-time"`
 	Maker       string        `json:"makerName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Mine        bool          `json:"mine" doc:"The caller made it, so the caller cannot decide it."`
+	Closed      bool          `json:"yearClosed" doc:"The school year of the day has closed, so the request can only be rejected."`
 	Marks       []domain.Mark `json:"marks,omitempty" maxItems:"200" doc:"Proposed marks of the whole class; absent for a void."`
 }
 
@@ -51,8 +52,9 @@ type HeldRegister struct {
 
 // HeldRegisters lists the class days of a semester that wait for review, newest first.
 type HeldRegisters struct {
-	Items []HeldRegister `json:"items" maxItems:"500" nullable:"false"`
-	More  bool           `json:"more" doc:"More days wait than are listed."`
+	Items  []HeldRegister `json:"items" maxItems:"500" nullable:"false"`
+	More   bool           `json:"more" doc:"More days wait than are listed."`
+	Closed bool           `json:"yearClosed" doc:"The school year has closed, so these days can no longer be opened or changed."`
 }
 
 // Proposal is a full replacement, or a request to set a held register aside.
@@ -125,7 +127,7 @@ func needVersion(match string) []error {
 func correctionRequest(v application.RequestView) CorrectionRequest {
 	return CorrectionRequest{
 		ID: v.ID, Register: v.Register, Class: v.Class, ClassName: v.ClassName, Day: v.Day, BaseVersion: v.Base, Kind: v.Kind,
-		Reason: v.Reason, Status: v.Status, Version: v.Version, CreatedAt: v.At, Maker: v.MakerName, Mine: v.Mine, Marks: v.Marks,
+		Reason: v.Reason, Status: v.Status, Version: v.Version, CreatedAt: v.At, Maker: v.MakerName, Mine: v.Mine, Closed: v.YearClosed, Marks: v.Marks,
 	}
 }
 
@@ -162,12 +164,12 @@ func (h Handler) held(ctx context.Context, in *heldInput) (*Result[HeldRegisters
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	rows, more, err := h.service.Held(ctx, in.Semester)
+	list, err := h.service.Held(ctx, in.Semester)
 	if err != nil {
 		return nil, problem(err)
 	}
-	body := HeldRegisters{Items: make([]HeldRegister, len(rows)), More: more}
-	for i, r := range rows {
+	body := HeldRegisters{Items: make([]HeldRegister, len(list.Days)), More: list.More, Closed: list.YearClosed}
+	for i, r := range list.Days {
 		state := "held"
 		if r.Voided {
 			state = "voided"
@@ -241,7 +243,7 @@ func (h Handler) reviewContracts(c app.Contracts) {
 	}, h.propose)
 	app.Handle[decideInput, requested](c, "unit", "attendance.correction_request.decide", huma.Operation{
 		OperationID: "decideAttendanceCorrectionRequest", Method: "POST", Path: "/correction-requests/{correctionRequestId}/decide", Summary: "Putuskan pengajuan koreksi",
-		Description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Problems: attendance-off, attendance-class-unknown, attendance-maker-checker, attendance-request-decided, attendance-calendar-unconfirmed, attendance-day-closed, version-conflict, attendance-source-unavailable, idempotency-key-reused.",
+		Description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Once the school year has closed it can only be rejected. Problems: attendance-off, attendance-class-unknown, same-person-refused, attendance-request-decided, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-day-closed, version-conflict, attendance-source-unavailable, idempotency-key-reused.",
 		RequestBody: &huma.RequestBody{Description: "The decision."}, Errors: []int{404, 409, 412, 422, 428},
 	}, h.decide)
 	app.Handle[heldInput, Result[HeldRegisters]](c, "unit", "attendance.correction_request.read", huma.Operation{

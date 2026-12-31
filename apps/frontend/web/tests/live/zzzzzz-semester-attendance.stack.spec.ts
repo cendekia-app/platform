@@ -1,9 +1,20 @@
 import { type APIResponse, expect, type Page, test } from "@playwright/test";
+import ExcelJS from "exceljs";
 
 import { mark } from "../attendance-mark";
 import { asRole, type Role, school } from "./stack";
 
 const widths = [360, 1280] as const;
+
+async function openAttendance(page: Page, unit: string) {
+  await page.goto(`/?unit=${unit}`);
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .locator('[role="option"][data-value="/attendance/students"]')
+    .click();
+  await expect(page.getByRole("heading", { name: "Presensi murid" })).toBeVisible();
+}
 
 /** Both widths of one screen: no sideways scroll, and a picture when asked for. */
 async function shot(page: Page, name: string) {
@@ -125,7 +136,7 @@ test("held and late days are settled by request and the semester recap follows",
 
   // The held day is said apart from absences, and the download still works.
   const main = teacher.getByRole("main");
-  await teacher.goto(`/attendance/students?unit=${unit}`);
+  await openAttendance(teacher, unit);
   await teacher.getByRole("tab", { name: "Semester" }).click();
   await expect(main.getByText("1 hari perlu ditinjau").first()).toBeVisible();
   await shot(teacher, "1-rekap-ditinjau");
@@ -141,13 +152,59 @@ test("held and late days are settled by request and the semester recap follows",
   expect(other.status()).toBe(404);
 
   await teacher.setViewportSize({ width: 360, height: 780 });
+  const sheet = teacher.getByRole("dialog");
+  const prompt = teacher.getByRole("alertdialog");
+  const picker = teacher.locator('[data-slot="select-content"]');
+  const correctionReason = sheet.getByRole("combobox", { name: "Alasan koreksi" });
+  for (const tab of ["Tinjauan", "Harian"]) {
+    const entry = main.getByRole("button", { name: tab === "Tinjauan" ? /Rombel 4A/ : /^Tinjau$/ });
+    await teacher.getByRole("tab", { name: tab }).click();
+    await entry.click();
+    await mark(sheet.getByRole("listitem").filter({ hasText: newcomer }), "Hadir");
+    await correctionReason.click();
+    await teacher.getByRole("option", { name: "Daftar murid berubah" }).click();
+    await expect(picker).toHaveCount(0);
+    await teacher.goBack();
+    await expect(prompt, tab).toBeVisible();
+    await prompt.getByRole("button", { name: "Tetap di sini" }).click();
+    await expect(prompt).toBeHidden();
+    await expect(sheet.getByRole("button", { name: `${newcomer}: Hadir` })).toBeVisible();
+    await expect(correctionReason).toContainText("Daftar murid berubah");
+    await expect(teacher).not.toHaveURL(/tampilan=semester/);
+    await teacher.goBack();
+    await prompt.getByRole("button", { name: "Tinggalkan" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(teacher.getByRole("tab", { name: "Semester" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await teacher.goForward();
+    await entry.click();
+    await expect(sheet.getByRole("button", { name: `${newcomer}: Belum` })).toBeVisible();
+    await expect(correctionReason).not.toContainText("Daftar murid berubah");
+    await teacher.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await teacher.getByRole("tab", { name: "Semester" }).click();
+  }
   await teacher.getByRole("tab", { name: "Tinjauan" }).click();
   await shot(teacher, "2-tinjauan");
   await main.getByRole("button", { name: /Rombel 4A/ }).click();
-  const sheet = teacher.getByRole("dialog");
   await mark(sheet.getByRole("listitem").filter({ hasText: newcomer }), "Hadir");
-  await sheet.getByRole("combobox", { name: "Alasan koreksi" }).click();
+  await correctionReason.click();
   await teacher.getByRole("option", { name: "Daftar murid berubah" }).click();
+  await expect(picker).toHaveCount(0);
+  await correctionReason.click();
+  await expect(teacher.getByRole("listbox")).toBeVisible();
+  await teacher.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(correctionReason).toHaveAttribute("aria-expanded", "false");
+  await expect(teacher.getByRole("alertdialog")).toHaveCount(0);
+  await teacher.keyboard.press("Escape");
+  await teacher.getByRole("alertdialog").getByRole("button", { name: "Tetap di sini" }).click();
+  await expect(sheet.getByRole("combobox", { name: "Alasan koreksi" })).toContainText(
+    "Daftar murid berubah",
+  );
+  await expect(sheet.getByRole("button", { name: `${newcomer}: Hadir` })).toBeVisible();
   await shot(teacher, "3-ajukan");
   const sent = teacher.waitForResponse(
     (answer) =>
@@ -170,7 +227,7 @@ test("held and late days are settled by request and the semester recap follows",
   );
   expect(own.status()).toBe(403);
 
-  await principal.goto(`/attendance/students?unit=${unit}`);
+  await openAttendance(principal, unit);
   await principal.getByRole("tab", { name: "Tinjauan" }).click();
   await shot(principal, "4-menunggu");
   await principal
@@ -183,10 +240,98 @@ test("held and late days are settled by request and the semester recap follows",
   await decide.getByRole("button", { name: "Setujui" }).click();
   await expect(principal.getByText("Pengajuan disetujui")).toBeVisible();
   await expect(principal.getByText("Tidak ada pengajuan yang menunggu")).toBeVisible();
+  await openAttendance(principal, unit);
   await principal.getByRole("tab", { name: "Semester" }).click();
   await expect(principal.getByRole("main").getByText(newcomer)).toBeVisible();
   await expect(principal.getByRole("main").getByText("hari perlu ditinjau")).toHaveCount(0);
   await shot(principal, "6-rekap");
+
+  // The operator finds the recap in the menu, picks any class of the school, and has nothing of the registers.
+  const reader = await open("operator", 360);
+  const asks: string[] = [];
+  reader.on("request", (request) => asks.push(new URL(request.url()).pathname));
+  await reader.goto(`/?unit=${unit}`);
+  await reader.getByRole("button", { name: "Buka menu" }).click();
+  const menu = reader.getByRole("dialog");
+  await menu.getByRole("button", { name: "Presensi", exact: true }).click();
+  await reader.getByRole("button", { name: "Buka menu" }).click();
+  await menu.getByRole("link", { name: "Murid", exact: true }).click();
+  const recap = reader.getByRole("main");
+  await expect(recap.getByText(newcomer)).toBeVisible();
+  await expect(reader.getByRole("tab")).toHaveCount(0);
+  await shot(reader, "14-operator-rekap");
+  await reader.setViewportSize({ width: 360, height: 780 });
+  await recap.getByRole("combobox", { name: "Rombel", exact: true }).click();
+  await expect(reader.getByRole("option", { name: "Rombel 4A" })).toBeVisible();
+  await reader.getByRole("option", { name: "Rombel 4B" }).click();
+  await expect(recap.getByText(school().students["4B"]![0]!.name)).toBeVisible();
+  await expect(recap.getByText(newcomer)).toHaveCount(0);
+  await shot(reader, "15-operator-4b");
+  const groupPath = `/api/v1/roster/class-groups/${school().classes["4B"]}`;
+  const group = await json<{ version: number }>(
+    await reader.request.get(groupPath, { headers: headers() }),
+    200,
+  );
+  const rename = async (name: string, version: number) =>
+    json<{ version: number }>(
+      await reader.request.patch(groupPath, {
+        headers: { ...headers(), "If-Match": `"${version}"` },
+        data: { name },
+      }),
+      200,
+    );
+  const renamed = await rename("VII/A", group.version);
+  try {
+    const downloaded = reader.waitForEvent("download");
+    await recap.getByRole("button", { name: "Unduh rekap" }).click();
+    const file = await downloaded;
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.readFile(await file.path());
+    expect(book.worksheets[0]?.name).toMatch(/^rekap-presensi-VII-A-/);
+    expect(book.worksheets[0]?.rowCount).toBeGreaterThan(1);
+  } finally {
+    await rename("4B", renamed.version);
+  }
+
+  // Refusal: a link to the register shows the recap instead, and the API refuses to open, list or change one.
+  for (const view of ["harian", "bulanan", "tinjauan"]) {
+    await reader.goto(`/attendance/students?unit=${unit}&tampilan=${view}&kelas=${classGroupId}`);
+    await expect(recap.getByText(newcomer)).toBeVisible();
+    await expect(recap.getByRole("button", { name: /Kirim|Koreksi|Ajukan/ })).toHaveCount(0);
+  }
+  expect(asks.filter((path) => /attendance\/(classes|class-groups|registers)/.test(path))).toEqual(
+    [],
+  );
+  for (const path of [
+    "classes",
+    `class-groups/${classGroupId}/register-preview?day=${day}`,
+    `held-registers?semesterId=${semester.id}`,
+    "correction-requests",
+  ]) {
+    const answer = await reader.request.get(`/api/v1/attendance/${path}`, { headers: headers() });
+    expect(answer.status(), path).toBe(403);
+  }
+  const written = await reader.request.post("/api/v1/attendance/registers", {
+    headers: headers(),
+    data: {
+      classGroupId,
+      day,
+      basis,
+      marks: pupils.map(({ id }) => ({ studentId: id, status: "hadir", late: false })),
+    },
+  });
+  expect(written.status()).toBe(403);
+  await reader.context().close();
+
+  // The class picker of a homeroom teacher holds their own class alone.
+  const mine = await json<{ items: { id: string }[] }>(
+    await teacher.request.get(
+      `/api/v1/attendance/semester-recaps/classes?semesterId=${semester.id}`,
+      { headers: headers() },
+    ),
+    200,
+  );
+  expect(mine.items.map(({ id }) => id)).toEqual([classGroupId]);
 
   // The board sees how complete each school is, and no pupil.
   const board = await open("foundation_board", 1280);

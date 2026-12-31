@@ -93,6 +93,7 @@ type sources struct {
 	Audit       audit.Service           `optional:"true"`
 	Spans       roster.ReportPlacements `optional:"true"`
 	Terms       roster.Terms            `optional:"true"`
+	History     roster.ReportCalendar   `optional:"true"`
 }
 
 // Viewer returns the signed-in person as attendance sees them: the principal, or a homeroom teacher with a staff recordomain.
@@ -149,6 +150,30 @@ func (s sources) resolveRole(ctx context.Context, actor application.Actor, unit 
 	return actor, domain.ErrDenied
 }
 
+// RecapViewer returns who may read a semester recap: an operator of the unit (0005), or whoever Viewer lets in.
+func (s sources) RecapViewer(ctx context.Context) (application.Actor, error) {
+	actor, err := s.Viewer(ctx)
+	if actor.Principal || err != nil && !errors.Is(err, domain.ErrDenied) && !errors.Is(err, domain.ErrNoStaff) {
+		return actor, err
+	}
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) {
+		return application.Actor{}, domain.ErrDenied
+	}
+	roles, e := s.Access.CurrentRoles(ctx)
+	if e != nil && !errors.Is(e, access.ErrForbidden) {
+		return application.Actor{}, fmt.Errorf("read roles: %w", e)
+	}
+	if !slices.Contains(roles, "operator") {
+		return actor, err
+	}
+	id, e := value.ParseID(scope.Subject)
+	if e != nil {
+		return application.Actor{}, domain.ErrDenied
+	}
+	return application.Actor{ID: id, Operator: true}, nil
+}
+
 // Classes lists the classes the viewer may open on a day, with the semester that covers it.
 func (s sources) Classes(ctx context.Context, viewer application.Actor, on, today value.Date) (value.ID, []application.Group, error) {
 	sem, err := s.Roster.CurrentSemester(ctx, on)
@@ -158,7 +183,26 @@ func (s sources) Classes(ctx context.Context, viewer application.Actor, on, toda
 	if err != nil {
 		return value.ID{}, nil, err
 	}
-	if !viewer.Principal && viewer.Staff == (value.ID{}) {
+	return s.groupsFor(ctx, viewer, sem, on, today)
+}
+
+func (s sources) ReportClasses(ctx context.Context, viewer application.Actor, on, today value.Date) ([]application.Group, error) {
+	if s.History == nil {
+		return nil, domain.ErrUnavailable
+	}
+	sem, closed, err := s.History.ReportSemester(ctx, on)
+	if errors.Is(err, roster.ErrNotFound) {
+		return nil, domain.ErrNoSemester
+	}
+	if err != nil || closed && !viewer.Principal && !viewer.Operator {
+		return nil, err
+	}
+	_, groups, err := s.groupsFor(ctx, viewer, sem, on, today)
+	return groups, err
+}
+
+func (s sources) groupsFor(ctx context.Context, viewer application.Actor, sem roster.SemesterInfo, on, today value.Date) (value.ID, []application.Group, error) {
+	if !viewer.Principal && !viewer.Operator && viewer.Staff == (value.ID{}) {
 		return value.ID{}, nil, domain.ErrDenied
 	}
 	rows, err := s.Groups.DailyGroups(ctx, sem.SchoolYearID, viewer.Staff, on, today)
@@ -451,17 +495,19 @@ func term(sem roster.SemesterInfo) application.Term {
 
 // SemesterOn is the semester that covers a day.
 func (s sources) SemesterOn(ctx context.Context, day value.Date) (application.Term, error) {
-	if s.Roster == nil {
+	if s.History == nil {
 		return application.Term{}, domain.ErrUnavailable
 	}
-	sem, err := s.Roster.CurrentSemester(ctx, day)
-	if errors.Is(err, roster.ErrNoCurrentSemester) {
+	sem, closed, err := s.History.ReportSemester(ctx, day)
+	if errors.Is(err, roster.ErrNotFound) {
 		return application.Term{}, domain.ErrNoSemester
 	}
 	if err != nil {
 		return application.Term{}, fmt.Errorf("read semester: %w", err)
 	}
-	return term(sem), nil
+	out := term(sem)
+	out.Closed = closed
+	return out, nil
 }
 
 // Semester reads one semester of the unit.

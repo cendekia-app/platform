@@ -73,14 +73,15 @@ function Register({
       toast.success(corrected ? m.presence_saved({ name }) : m.presence_sent({ name })),
   );
   const { pupils } = data;
-  const dirty = register.dirty && register.editing;
+  const [reviewDirty, setReviewDirty] = useState(false);
+  const dirty = reviewDirty || (register.dirty && register.editing);
   const report = useEffectEvent(onDirty);
   useEffect(() => {
     report(dirty);
     return () => report(false);
   }, [dirty]);
   const open = openPupils(pupils, register.shown).length;
-  const review = useReview({ unit, classGroup, day, can }, data);
+  const review = useReview({ unit, classGroup, day, can, onDirty: setReviewDirty }, data);
 
   function submit() {
     register.submit();
@@ -129,7 +130,13 @@ function Register({
 
 /** The review of this class day: how to open it, when there is something to review or ask, and the sheet itself. */
 function useReview(
-  { unit, classGroup, day, can }: Pick<PanelProps, "unit" | "classGroup" | "day" | "can">,
+  {
+    unit,
+    classGroup,
+    day,
+    can,
+    onDirty,
+  }: Pick<PanelProps, "unit" | "classGroup" | "day" | "can" | "onDirty">,
   data: RegisterPreview,
 ) {
   const [reviewing, setReviewing] = useState(false);
@@ -143,6 +150,7 @@ function useReview(
         classGroup={classGroup}
         day={day}
         can={can}
+        onDirty={onDirty}
         onClose={() => setReviewing(false)}
       />
     ),
@@ -187,7 +195,7 @@ function RollHeading({
       icon={icon}
       actions={actions}
       // A phone shows ten pupils above the send button, also with finger-sized fields above the class.
-      className="max-sm:-mt-4"
+      className="max-sm:-mt-3 max-sm:-mb-1 max-sm:min-h-0"
     />
   );
 }

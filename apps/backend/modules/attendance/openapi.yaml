@@ -398,6 +398,9 @@ components:
           maximum: 2147483647
           minimum: 1
           type: integer
+        yearClosed:
+          description: The school year of the day has closed, so the request can only be rejected.
+          type: boolean
       required:
         - id
         - registerId
@@ -411,6 +414,7 @@ components:
         - version
         - createdAt
         - mine
+        - yearClosed
       type: object
     CorrectionRequests:
       additionalProperties: false
@@ -450,6 +454,22 @@ components:
       required:
         - decision
         - reason
+      type: object
+    DepartedPupil:
+      additionalProperties: false
+      description: A pupil who left the class.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
       type: object
     FoundationMonth:
       additionalProperties: false
@@ -693,9 +713,13 @@ components:
         more:
           description: More days wait than are listed.
           type: boolean
+        yearClosed:
+          description: The school year has closed, so these days can no longer be opened or changed.
+          type: boolean
       required:
         - items
         - more
+        - yearClosed
       type: object
     LeaveNotice:
       additionalProperties: false
@@ -1130,6 +1154,34 @@ components:
         - missing
         - held
       type: object
+    RecapClass:
+      additionalProperties: false
+      description: A class with a semester recap.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    RecapClasses:
+      additionalProperties: false
+      description: The classes the caller may read a recap of.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/RecapClass"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
     Register:
       additionalProperties: false
       description: An accepted revision.
@@ -1174,6 +1226,12 @@ components:
           minLength: 64
           pattern: ^[a-f0-9]{64}$
           type: string
+        departed:
+          description: Pupils the set-aside register marks who are no longer in the class on that day.
+          items:
+            $ref: "#/components/schemas/DepartedPupil"
+          maxItems: 200
+          type: array
         editable:
           description: The caller may submit or correct this register now.
           type: boolean
@@ -1213,6 +1271,7 @@ components:
         - editable
         - routineThrough
         - pupils
+        - departed
         - voided
       type: object
     SchoolGate:
@@ -1874,7 +1933,7 @@ paths:
       x-scope: unit
   /correction-requests/{correctionRequestId}/decide:
     post:
-      description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Problems: attendance-off, attendance-class-unknown, attendance-maker-checker, attendance-request-decided, attendance-calendar-unconfirmed, attendance-day-closed, version-conflict, attendance-source-unavailable, idempotency-key-reused."
+      description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Once the school year has closed it can only be rejected. Problems: attendance-off, attendance-class-unknown, same-person-refused, attendance-request-decided, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-day-closed, version-conflict, attendance-source-unavailable, idempotency-key-reused."
       operationId: decideAttendanceCorrectionRequest
       parameters:
         - description: One key per submission, reused for retries.
@@ -4049,6 +4108,112 @@ paths:
       security:
         - clerk: []
       summary: Lihat rekap semester
+      tags:
+        - attendance
+      x-permission: attendance.semester_recap.read
+      x-scope: unit
+  /semester-recaps/classes:
+    get:
+      description: "Names the classes whose recap the caller may read: every class of the school for a principal or an operator, their own for a homeroom teacher. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable."
+      operationId: listAttendanceRecapClasses
+      parameters:
+        - description: Semester ID.
+          explode: false
+          in: query
+          name: semesterId
+          required: true
+          schema:
+            description: Semester ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecapClasses"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat rombel rekap semester
       tags:
         - attendance
       x-permission: attendance.semester_recap.read

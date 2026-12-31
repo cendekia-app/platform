@@ -103,6 +103,7 @@ function waiting(): CorrectionRequest[] {
     version: 1,
     createdAt: `${day}T06:00:00Z`,
     makerName: "Rina",
+    yearClosed: false,
     mine: activeDemoPersona() === "homeroom_teacher",
     marks: typical(group.pupils, "request"),
   };
@@ -146,7 +147,17 @@ export const demoAttendanceHandlers = [
     };
     return HttpResponse.json(body);
   }),
-  http.get(`${base}/held-registers`, () => HttpResponse.json({ items: [], more: false })),
+  http.get(`${base}/semester-recaps/classes`, () => {
+    const own = activeDemoPersona() === "homeroom_teacher";
+    return HttpResponse.json({
+      items: classes
+        .filter(({ name }) => !own || name === "4A")
+        .map(({ id, name }) => ({ id, name })),
+    });
+  }),
+  http.get(`${base}/held-registers`, () =>
+    HttpResponse.json({ items: [], more: false, yearClosed: false }),
+  ),
   http.get(`${base}/correction-requests`, () => HttpResponse.json({ items: waiting() })),
   http.post<{ id: string }, Decision>(
     `${base}/correction-requests/:id/decide`,
@@ -219,6 +230,7 @@ export const demoAttendanceHandlers = [
       eligible: isSchoolDay(day),
       stale: false,
       voided: false,
+      departed: [],
       editable: isSchoolDay(day) && today <= until,
       routineThrough: until,
       pupils: group.pupils,

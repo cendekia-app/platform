@@ -25,6 +25,7 @@ import type { ReviewCan } from "./review-sheet";
 import { SemesterPanel } from "./semester-panel";
 
 type Can = ReviewCan & {
+  register: boolean;
   submit: boolean;
   correct: boolean;
   month: boolean;
@@ -36,7 +37,7 @@ type View = (typeof views)[number];
 
 const tabsFor = (can: Can) =>
   [
-    { value: "harian" as const, label: m.presence_daily(), shown: true },
+    { value: "harian" as const, label: m.presence_daily(), shown: can.register },
     { value: "bulanan" as const, label: m.presence_monthly(), shown: can.month },
     { value: "semester" as const, label: m.recap_tab(), shown: can.semester },
     { value: "tinjauan" as const, label: m.review_tab(), shown: can.review },
@@ -44,38 +45,46 @@ const tabsFor = (can: Can) =>
 
 /**
  * Daily attendance. A homeroom teacher lands on their class; a principal on every class of the day. The recaps and
- * what waits for review sit beside it. The day and the open class live in the URL, so back, reload and a shared link all work.
+ * what waits for review sit beside it; an operator has the semester recap alone. The day and the open class live in the
+ * URL, so back, reload and a shared link all work.
  */
 export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; can: Can }) {
   const page = useHeldView(scopeUnit);
   const { unit, tanggal, kelas: open, tampilan } = page.shown;
   const tabs = tabsFor(can);
-  const view = tabs.some(({ value }) => value === tampilan) ? tampilan : "harian";
+  const view = tabs.some(({ value }) => value === tampilan)
+    ? tampilan
+    : (tabs[0]?.value ?? "harian");
   const asked = tanggal?.toISOString().slice(0, 10);
   const query = useQuery({
     queryKey: ["attendance-classes", unit, asked],
     queryFn: () => classDay(unit ?? "", asked),
-    enabled: !!unit,
+    enabled: !!unit && can.register,
     refetchOnWindowFocus: false,
   });
   return (
-    <Page>
+    <Page className="max-sm:gap-2">
       <LeaveGuard active={page.held} moved={page.moved} onStay={page.stay} onLeave={page.leave} />
       <PageHeader
         title={m.presence_title()}
-        actions={
-          !!unit &&
-          view === "harian" && (
-            <DatePicker
-              label={m.presence_day()}
-              value={asked ?? query.data?.today ?? ""}
-              max={query.data?.today}
-              onChange={(next) => page.go({ tanggal: next ? new Date(`${next}T00:00:00Z`) : null })}
-            />
-          )
+        // Beside the title, not below it: on a phone that row belongs to the pupils.
+        meta={
+          unit && view === "harian"
+            ? [
+                <DatePicker
+                  key="day"
+                  label={m.presence_day()}
+                  value={asked ?? query.data?.today ?? ""}
+                  max={query.data?.today}
+                  onChange={(next) =>
+                    page.go({ tanggal: next ? new Date(`${next}T00:00:00Z`) : null })
+                  }
+                />,
+              ]
+            : undefined
         }
       />
-      <Block className="grid gap-3">
+      <Block className="grid gap-2 sm:gap-3">
         {!unit ? (
           <PageMessage>{m.pupil_choose()}</PageMessage>
         ) : (
@@ -194,7 +203,8 @@ function Panel({
 }) {
   const onOpen = (id: string | null) => go({ kelas: id });
   if (view === "semester") return <SemesterPanel unit={unit} open={open} onOpen={onOpen} />;
-  if (view === "tinjauan") return <ReviewPanel unit={unit} can={can} />;
+  if (view === "tinjauan")
+    return <ReviewPanel key={`${unit}:${open}:${asked}`} unit={unit} can={can} onDirty={hold} />;
   if (!query.data)
     return (
       <Card>

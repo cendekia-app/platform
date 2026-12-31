@@ -56,3 +56,26 @@ it("reads a CSV with either mark, quotes and a line break inside a cell", async 
     ["1", ""],
   ]);
 });
+
+const sheets = async (base: string) => {
+  let saved: Blob | undefined;
+  vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+    saved = blob as Blob;
+    return "blob:test";
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  await downloadTable({ header: ["Nama"], rows: [["Ani"]] }, base, "xlsx");
+  const { Workbook } = await import("exceljs");
+  const book = new Workbook();
+  await book.xlsx.load(await saved!.arrayBuffer());
+  return book.worksheets.map(({ name }) => name);
+};
+
+it("downloads an Excel file whose name Excel would refuse for a sheet", async () => {
+  expect(await sheets("rekap-presensi-VII/A-2026-2027-1")).toEqual([
+    "rekap-presensi-VII-A-2026-2027-",
+  ]);
+  expect(await sheets("'a\\b?c*d:e[f]'")).toEqual(["a-b-c-d-e-f-"]);
+  expect(await sheets("'")).toEqual(["Data"]);
+  expect(await sheets("4A")).toEqual(["4A"]);
+});

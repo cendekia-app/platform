@@ -38,11 +38,14 @@ export function RegisterBar({
   return (
     <div
       data-register-bar
-      className="sticky bottom-0 z-20 flex flex-col gap-2 rounded-xl bg-card px-3 pt-3 pb-safe shadow-overlay sm:px-5"
+      className="sticky bottom-0 z-20 flex flex-col gap-2 rounded-xl bg-card px-3 pt-2 pb-safe shadow-overlay has-[[data-totals]:not(:empty)]:max-sm:pt-1 sm:px-5 sm:pt-3"
     >
       <Message register={register} open={open} />
-      <div className="flex flex-col gap-x-6 gap-y-2 @4xl:flex-row @4xl:items-center">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground tabular">
+      <div className="flex flex-col gap-x-6 gap-y-2 max-sm:gap-y-1 @4xl:flex-row @4xl:items-center">
+        <p
+          data-totals
+          className="min-w-0 flex-1 text-sm text-muted-foreground tabular empty:hidden max-sm:text-xs @4xl:empty:block"
+        >
           {counts.hadir < pupils.length && totals.join(", ")}
         </p>
         <div className="flex flex-col gap-2 @4xl:flex-row @4xl:justify-end">

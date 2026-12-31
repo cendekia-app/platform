@@ -1,0 +1,235 @@
+import { ApiError } from "@cendekia/api-client";
+import {
+  listAttendanceCorrectionRequests,
+  type CorrectionRequest,
+  type RegisterPreview,
+} from "@cendekia/api-client/attendance";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { preview } from "../hooks/attendance-api";
+import { change } from "../hooks/review-api";
+import { ReviewPanel } from "./review-panel";
+import { ReviewSheet } from "./review-sheet";
+
+vi.mock("../hooks/attendance-api", () => ({ preview: vi.fn<typeof preview>() }));
+vi.mock(import("../hooks/review-api"), async (load) => ({
+  ...(await load()),
+  change: vi.fn<typeof change>(),
+}));
+vi.mock("@cendekia/api-client/attendance", () => ({
+  listAttendanceCorrectionRequests: vi.fn<typeof listAttendanceCorrectionRequests>(),
+}));
+vi.mock("~/api/school-years", () => ({ readSchoolYears: async () => [] }));
+vi.mock("@tanstack/react-router", () => ({ useBlocker: () => ({ status: "idle" }) }));
+afterEach(() => vi.resetAllMocks());
+
+const request: CorrectionRequest = {
+  id: "request",
+  registerId: "register",
+  classGroupId: "class",
+  classGroupName: "7A",
+  day: "2027-02-10",
+  baseVersion: 1,
+  kind: "amend",
+  reason: "guardian_confirmation",
+  status: "pending",
+  version: 1,
+  createdAt: "2027-02-20T00:00:00Z",
+  mine: false,
+  yearClosed: true,
+};
+
+function open(mine: boolean, decide: boolean) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewSheet
+        unit="unit"
+        classGroup={{ id: request.classGroupId, name: request.classGroupName }}
+        day={request.day}
+        closed={{ ...request, mine }}
+        onDirty={vi.fn<(dirty: boolean) => void>()}
+        can={{ request: true, decide }}
+        onClose={vi.fn<() => void>()}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+it("only rejects a closed-year request without opening the register", async () => {
+  vi.mocked(change).mockResolvedValue({ ...request, status: "rejected" });
+  open(false, true);
+  expect(screen.getByText(/hanya bisa ditolak/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Setujui" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+  await waitFor(() =>
+    expect(change).toHaveBeenCalledWith("unit", {
+      kind: "decide",
+      key: expect.any(String),
+      request: { id: request.id, version: 1 },
+      body: { decision: "reject", reason: request.reason },
+    }),
+  );
+  expect(preview).not.toHaveBeenCalled();
+});
+
+const register = {
+  id: "register",
+  version: 1,
+  correctThrough: request.day,
+  submittedAt: request.createdAt,
+  marks: [{ studentId: "a", status: "hadir" as const, late: false }],
+};
+const original: RegisterPreview = {
+  semesterId: "semester",
+  basis: "original",
+  routineThrough: request.day,
+  accepted: register,
+  editable: false,
+  eligible: true,
+  voided: false,
+  stale: false,
+  departed: [],
+  pupils: [{ id: "a", name: "Murid Satu" }],
+};
+async function edit() {
+  vi.mocked(preview).mockResolvedValue(original);
+  const close = vi.fn<() => void>();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewSheet
+        unit="unit"
+        classGroup={{ id: "class", name: "7A" }}
+        day={request.day}
+        can={{ request: true, decide: false }}
+        onClose={close}
+        onDirty={vi.fn<(dirty: boolean) => void>()}
+      />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("button", { name: "Murid Satu: Hadir" });
+  return close;
+}
+async function pick(field: string, choice: string) {
+  fireEvent.keyDown(screen.getByRole("combobox", { name: field }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: choice }));
+}
+
+it.each(["mark", "reason"])("keeps an unsent %s until dismissal is confirmed", async (field) => {
+  const close = await edit();
+  if (field === "mark") fireEvent.click(screen.getByRole("button", { name: "Murid Satu: Hadir" }));
+  else await pick("Alasan koreksi", "Kabar dari wali");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Tetap di sini" }));
+  const kept =
+    field === "mark"
+      ? screen.getByRole("button", { name: "Murid Satu: Sakit" })
+      : screen.getByRole("combobox", { name: "Alasan koreksi" });
+  expect(kept).toBeVisible();
+  expect(kept).toHaveTextContent(field === "mark" ? "Sakit" : "Kabar dari wali");
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tinggalkan" }));
+  expect(close).toHaveBeenCalledOnce();
+});
+
+const send = () => screen.getByRole("button", { name: "Ajukan" });
+
+it("requires a fresh choice and reason when an amendment conflicts with a closed day", async () => {
+  await edit();
+  fireEvent.click(screen.getByRole("button", { name: "Murid Satu: Hadir" }));
+  await pick("Alasan koreksi", "Kabar dari wali");
+  vi.mocked(preview).mockResolvedValue({
+    ...original,
+    basis: "closed",
+    accepted: undefined,
+    setAside: register,
+    eligible: false,
+    stale: true,
+  });
+  vi.mocked(change)
+    .mockRejectedValueOnce(new ApiError(409, "Kalender berubah"))
+    .mockResolvedValue(request);
+  fireEvent.click(send());
+  await screen.findByText("Presensi ini perlu ditinjau.");
+  expect(send()).toBeDisabled();
+  expect(change).toHaveBeenCalledTimes(1);
+  await pick("Yang diajukan", "Batalkan presensi");
+  expect(screen.getByRole("combobox", { name: "Alasan koreksi" })).not.toHaveTextContent(
+    "Kabar dari wali",
+  );
+  await pick("Alasan koreksi", "Kalender berubah");
+  fireEvent.click(send());
+  await waitFor(() =>
+    expect(change).toHaveBeenLastCalledWith(
+      "unit",
+      expect.objectContaining({
+        body: expect.objectContaining({
+          kind: "void",
+          basis: "closed",
+          reason: "calendar_change",
+          marks: undefined,
+        }),
+      }),
+    ),
+  );
+});
+
+const page = (items: CorrectionRequest[], nextCursor?: string) => ({
+  status: 200 as const,
+  headers: new Headers(),
+  data: { items, nextCursor },
+});
+
+it("pages past 200 requests by the maker to reject an older closed-year request", async () => {
+  const recent = Array.from({ length: 200 }, (_, i) => ({
+    ...request,
+    id: `new-${i}`,
+    mine: true,
+    yearClosed: false,
+  }));
+  vi.mocked(listAttendanceCorrectionRequests)
+    .mockResolvedValueOnce(page(recent, "cursor"))
+    .mockResolvedValueOnce(page([{ ...request, makerName: "Guru Lama" }]))
+    .mockResolvedValue(page([]));
+  vi.mocked(change).mockResolvedValue({ ...request, status: "rejected" });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewPanel
+        unit="unit"
+        can={{ request: true, decide: true }}
+        onDirty={vi.fn<(dirty: boolean) => void>()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findAllByText("Diajukan oleh Anda")).toHaveLength(200);
+  fireEvent.click(screen.getByRole("button", { name: "Berikutnya" }));
+  fireEvent.click(await screen.findByText("Diajukan oleh Guru Lama"));
+  expect(listAttendanceCorrectionRequests).toHaveBeenLastCalledWith(
+    { status: "pending", limit: 200, cursor: "cursor" },
+    expect.anything(),
+  );
+  expect(screen.queryByRole("button", { name: "Setujui" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+  await waitFor(() =>
+    expect(change).toHaveBeenCalledWith(
+      "unit",
+      expect.objectContaining({
+        request: { id: "request", version: 1 },
+        body: { decision: "reject", reason: request.reason },
+      }),
+    ),
+  );
+  expect(preview).not.toHaveBeenCalled();
+  expect(await screen.findByRole("button", { name: "Sebelumnya" })).toBeEnabled();
+});
+
+it.each([
+  [true, true],
+  [false, false],
+])("withholds both decisions for mine=%s, decide=%s", (mine, decide) => {
+  open(mine, decide);
+  expect(screen.queryByRole("button", { name: /Setujui|Tolak/ })).toBeNull();
+  expect(preview).not.toHaveBeenCalled();
+});

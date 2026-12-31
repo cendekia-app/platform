@@ -1,29 +1,45 @@
+import type { CorrectionRequest } from "@cendekia/api-client/attendance";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { cn } from "@cendekia/ui/lib/utils";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
-import { ListState } from "~/components/directory/directory-card";
+import { ListState, Pager } from "~/components/directory/directory-card";
+import { usePages } from "~/hooks/use-pages";
 
 import { heldRegisters, pendingRequests } from "../hooks/review-api";
 import { longDay, schoolToday } from "../model/school-day";
 import { ReviewSheet, type ReviewCan } from "./review-sheet";
 import { SemesterSelect, useSemesters } from "./semester-picker";
 
-type Target = { classGroup: { id: string; name: string }; day: string };
+type Target = {
+  classGroup: { id: string; name: string };
+  day: string;
+  closed?: CorrectionRequest;
+};
 
 /** Requests that wait for a decision, and the registers that count nowhere until someone reviews them. */
-export function ReviewPanel({ unit, can }: { unit: string; can: ReviewCan }) {
+export function ReviewPanel({
+  unit,
+  can,
+  onDirty,
+}: {
+  unit: string;
+  can: ReviewCan;
+  onDirty: (dirty: boolean) => void;
+}) {
   const [picked, setPicked] = useState("");
   const [target, setTarget] = useState<Target>();
   const { query: years, options, semester } = useSemesters(unit, schoolToday(), picked);
+  const pages = usePages();
   const requests = useQuery({
-    queryKey: ["attendance-requests", unit],
-    queryFn: () => pendingRequests(unit),
+    queryKey: ["attendance-requests", unit, pages.cursor],
+    queryFn: () => pendingRequests(unit, pages.cursor),
     gcTime: 0,
   });
   const held = useQuery({
@@ -56,14 +72,19 @@ export function ReviewPanel({ unit, can }: { unit: string; can: ReviewCan }) {
                   setTarget({
                     classGroup: { id: item.classGroupId, name: item.classGroupName },
                     day: item.day,
+                    closed: item.yearClosed ? item : undefined,
                   }),
               }))}
             />
           )}
         </ListState>
+        <Pager {...pages.pager(requests.data?.nextCursor)} />
       </Card>
       <Card>
-        <CardHeader title={m.review_held()} description={m.review_held_hint()} />
+        <CardHeader
+          title={m.review_held()}
+          description={held.data?.yearClosed ? m.review_held_closed() : m.review_held_hint()}
+        />
         {semester && options.length > 1 && (
           <CardBody>
             <SemesterSelect options={options} value={semester.id} onChange={setPicked} />
@@ -92,11 +113,13 @@ export function ReviewPanel({ unit, can }: { unit: string; can: ReviewCan }) {
                     name: item.classGroupName,
                     detail: item.state === "voided" ? m.review_voided() : m.review_is_held(),
                     badge: item.pending ? m.review_waiting() : undefined,
-                    open: () =>
-                      setTarget({
-                        classGroup: { id: item.classGroupId, name: item.classGroupName },
-                        day: item.day,
-                      }),
+                    open: data.yearClosed
+                      ? undefined
+                      : () =>
+                          setTarget({
+                            classGroup: { id: item.classGroupId, name: item.classGroupName },
+                            day: item.day,
+                          }),
                   }))}
                 />
                 {data.more && (
@@ -110,7 +133,13 @@ export function ReviewPanel({ unit, can }: { unit: string; can: ReviewCan }) {
         )}
       </Card>
       {target && (
-        <ReviewSheet unit={unit} {...target} can={can} onClose={() => setTarget(undefined)} />
+        <ReviewSheet
+          unit={unit}
+          {...target}
+          can={can}
+          onDirty={onDirty}
+          onClose={() => setTarget(undefined)}
+        />
       )}
     </>
   );
@@ -125,18 +154,16 @@ function Rows({
     name: string;
     detail: string;
     badge?: string;
-    open: () => void;
+    /** Absent for a day that can only be read about here. */
+    open?: () => void;
   }[];
 }) {
+  const row = "flex min-h-14 w-full items-center gap-3 px-2 py-2 text-left";
   return (
     <ul className="divide-y divide-border px-2 pb-2">
-      {items.map((item) => (
-        <li key={item.key}>
-          <button
-            type="button"
-            onClick={item.open}
-            className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-accent focus-visible:shadow-focus"
-          >
+      {items.map((item) => {
+        const body = (
+          <>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium">
                 {m.presence_class({ name: item.name })}, {longDay(item.day)}
@@ -144,10 +171,28 @@ function Rows({
               <span className="text-sm wrap-anywhere text-muted-foreground">{item.detail}</span>
             </span>
             {item.badge && <Badge tone="warning">{item.badge}</Badge>}
-            <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
-          </button>
-        </li>
-      ))}
+          </>
+        );
+        return (
+          <li key={item.key}>
+            {item.open ? (
+              <button
+                type="button"
+                onClick={item.open}
+                className={cn(
+                  row,
+                  "rounded-lg outline-none hover:bg-accent focus-visible:shadow-focus",
+                )}
+              >
+                {body}
+                <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
+              </button>
+            ) : (
+              <div className={row}>{body}</div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

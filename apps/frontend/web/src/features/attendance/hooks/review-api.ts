@@ -3,6 +3,7 @@ import {
   decideAttendanceCorrectionRequest,
   listAttendanceCorrectionRequests,
   listAttendanceHeldRegisters,
+  listAttendanceRecapClasses,
   listAttendanceSemesterRecaps,
   listFoundationAttendanceMonthlyReports,
   type Decision,
@@ -24,14 +25,19 @@ export async function semesterRecap(
   if (result.status !== 200) throw new Error("listAttendanceSemesterRecaps");
   return result.data;
 }
+export async function recapClasses(unit: string, semesterId: string) {
+  const result = await listAttendanceRecapClasses({ semesterId }, scope(unit));
+  if (result.status !== 200) throw new Error("listAttendanceRecapClasses");
+  return result.data;
+}
 export async function heldRegisters(unit: string, semesterId: string) {
   const result = await listAttendanceHeldRegisters({ semesterId }, scope(unit));
   if (result.status !== 200) throw new Error("listAttendanceHeldRegisters");
   return result.data;
 }
-export async function pendingRequests(unit: string) {
+export async function pendingRequests(unit: string, cursor?: string) {
   const result = await listAttendanceCorrectionRequests(
-    { status: "pending", limit: 200 },
+    { status: "pending", limit: 200, cursor },
     scope(unit),
   );
   if (result.status !== 200) throw new Error("listAttendanceCorrectionRequests");

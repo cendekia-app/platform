@@ -18,6 +18,7 @@ import (
 type Actor struct {
 	ID, Staff value.ID
 	Principal bool
+	Operator  bool // reads the semester recap of every class, and nothing else here
 }
 type Group struct {
 	ID   value.ID
@@ -25,7 +26,10 @@ type Group struct {
 }
 type School interface {
 	Viewer(ctx context.Context) (Actor, error)
+	// RecapViewer is Viewer, and also lets in an operator, who has no part in the registers themselves.
+	RecapViewer(ctx context.Context) (Actor, error)
 	Classes(ctx context.Context, viewer Actor, on, today value.Date) (value.ID, []Group, error)
+	ReportClasses(ctx context.Context, viewer Actor, on, today value.Date) ([]Group, error)
 	Pupils(ctx context.Context, group value.ID, on value.Date) ([]value.ID, error)
 	Names(ctx context.Context, ids []value.ID) ([]Group, error)
 	Calendar(ctx context.Context, on value.Date) (d.Calendar, error)
@@ -36,7 +40,7 @@ type School interface {
 	LeavesRead(ctx context.Context, students []value.ID) error
 	// Placements returns who was in which class on which days of a period.
 	Placements(ctx context.Context, first, last value.Date) ([]Placement, error)
-	// SemesterOn is the semester that covers a day; ErrNoSemester when none does.
+	// SemesterOn is the semester that covers a day, also in a closed year; ErrNoSemester when none does.
 	SemesterOn(ctx context.Context, day value.Date) (Term, error)
 	// Semester returns ErrNoSemester for a semester the unit does not have.
 	Semester(ctx context.Context, id value.ID) (Term, error)
@@ -105,6 +109,7 @@ type Preview struct {
 	Stale    bool
 	Editable bool        // this person may enter or correct the register now
 	SetAside *d.Revision // held or voided, shown for review
+	Departed []Identity  // marked in the set-aside register, and no longer in the class
 	Pending  *RequestView
 	Through  value.Date // the last day of the routine window
 }
@@ -239,9 +244,27 @@ func (s *Service) Preview(ctx context.Context, class value.ID, day value.Date) (
 	} else {
 		p.Through, err = s.deadline(ctx, cal, day)
 	}
+	if err != nil {
+		return p, err
+	}
+	p.Departed, err = s.departed(ctx, actor, p)
 	inTime := !today.After(p.Through) || p.Accepted == nil && actor.Principal
 	p.Editable = p.Facts.Open && p.SetAside == nil && len(p.Facts.Pupils) > 0 && inTime
 	return p, err
+}
+
+// departed names the pupils a set-aside register marks who are no longer in the class on that day.
+func (s *Service) departed(ctx context.Context, actor Actor, p Preview) ([]Identity, error) {
+	if !actor.Principal || p.SetAside == nil || p.Pending == nil || p.Pending.Kind != d.Rebase {
+		return nil, nil
+	}
+	var gone []value.ID
+	for _, mark := range p.SetAside.Marks {
+		if !slices.Contains(p.Facts.Pupils, mark.Student) {
+			gone = append(gone, mark.Student)
+		}
+	}
+	return s.School.Identities(ctx, gone)
 }
 
 // standing fills in the register of the previewed class and day, and the request waiting on it.

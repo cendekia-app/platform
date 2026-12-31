@@ -3,7 +3,6 @@ package http
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -48,6 +47,17 @@ type SemesterRecap struct {
 	Items     []PupilRecap `json:"items" maxItems:"500" nullable:"false"`
 }
 
+// RecapClass is a class whose recap the caller may read.
+type RecapClass struct {
+	ID   value.ID `json:"id" format:"uuid" maxLength:"36"`
+	Name string   `json:"name" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+}
+
+// RecapClasses are the classes to pick a recap from.
+type RecapClasses struct {
+	Items []RecapClass `json:"items" maxItems:"500" nullable:"false"`
+}
+
 // UnitCoverage is how much of a month one unit recorded. It names no pupil and no absence.
 type UnitCoverage struct {
 	Unit     value.ID `json:"unitId" format:"uuid" maxLength:"36"`
@@ -70,6 +80,8 @@ type FoundationMonth struct {
 func (DayTotals) SchemaDescription() string     { return "School days of one pupil." }
 func (PupilRecap) SchemaDescription() string    { return "One pupil's semester totals." }
 func (SemesterRecap) SchemaDescription() string { return "The pupils of one class over a semester." }
+func (RecapClass) SchemaDescription() string    { return "A class with a semester recap." }
+func (RecapClasses) SchemaDescription() string  { return "The classes the caller may read a recap of." }
 func (UnitCoverage) SchemaDescription() string  { return "Register coverage of one unit." }
 func (FoundationMonth) SchemaDescription() string {
 	return "Register coverage of a foundation's units in one month."
@@ -80,6 +92,9 @@ type (
 		Semester value.ID `query:"semesterId" required:"true" format:"uuid" maxLength:"36" doc:"Semester ID."`
 		Class    value.ID `query:"classGroupId" required:"true" format:"uuid" maxLength:"36" doc:"Class group ID."`
 		Purpose  string   `query:"purpose" enum:"view,export" default:"view" maxLength:"6" doc:"Export is audited as a download."`
+	}
+	recapClassesInput struct {
+		Semester value.ID `query:"semesterId" required:"true" format:"uuid" maxLength:"36" doc:"Semester ID."`
 	}
 	foundationMonthInput struct {
 		FoundationID value.ID `header:"X-Foundation-ID" required:"true" format:"uuid" maxLength:"36" doc:"Foundation whose permitted units are read."`
@@ -106,6 +121,22 @@ func (h Handler) recap(ctx context.Context, in *recapInput) (*Result[SemesterRec
 	return &out, nil
 }
 
+func (h Handler) recapClasses(ctx context.Context, in *recapClassesInput) (*Result[RecapClasses], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	_, _, groups, err := h.service.RecapClasses(ctx, in.Semester)
+	if err != nil {
+		return nil, problem(err)
+	}
+	body := RecapClasses{Items: make([]RecapClass, len(groups))}
+	for i, g := range groups {
+		body.Items[i] = RecapClass{ID: g.ID, Name: g.Name}
+	}
+	out := private(body)
+	return &out, nil
+}
+
 func dayTotals(t domain.Totals) DayTotals {
 	return DayTotals{
 		Expected: t.Expected, Recorded: t.Recorded, Present: t.Present, Sick: t.Sick, Excused: t.Excused,
@@ -117,11 +148,11 @@ func (h Handler) foundationMonth(ctx context.Context, in *foundationMonthInput) 
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	start, err := time.Parse("2006-01", in.Month)
+	first, err := month(in.Month)
 	if err != nil {
-		return nil, app.Problem(422, "Bulan tidak valid", nil)
+		return nil, err
 	}
-	m, err := h.service.FoundationMonth(ctx, value.DateFromUTC(start))
+	m, err := h.service.FoundationMonth(ctx, first)
 	if errors.Is(err, domain.ErrClosed) {
 		return nil, fault(422, "attendance-month-closed", "Bulan ini belum dimulai")
 	}
@@ -146,6 +177,10 @@ func (h Handler) semesterContracts(c app.Contracts) {
 		OperationID: "listAttendanceSemesterRecaps", Method: "GET", Path: "/semester-recaps", Summary: "Lihat rekap semester",
 		Description: "Each pupil whose last class of the semester is this one, with the days of every class they were in. The read is audited. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable.", Errors: []int{404, 409, 422},
 	}, h.recap)
+	app.Handle[recapClassesInput, Result[RecapClasses]](c, "unit", "attendance.semester_recap.read", huma.Operation{
+		OperationID: "listAttendanceRecapClasses", Method: "GET", Path: "/semester-recaps/classes", Summary: "Lihat rombel rekap semester",
+		Description: "Names the classes whose recap the caller may read: every class of the school for a principal or an operator, their own for a homeroom teacher. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable.", Errors: []int{404, 409, 422},
+	}, h.recapClasses)
 	app.Handle[foundationMonthInput, Result[FoundationMonth]](c, "foundation", "attendance.foundation_report.read", huma.Operation{
 		OperationID: "listFoundationAttendanceMonthlyReports", Method: "GET", Path: "/foundation/monthly-reports", Summary: "Lihat kelengkapan presensi yayasan",
 		Description: "Register coverage per unit for one month, without pupils or absences. Problems: attendance-month-closed, attendance-source-unavailable.", Errors: []int{422},

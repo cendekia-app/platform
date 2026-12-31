@@ -15,8 +15,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { downloadTable } from "~/lib/spreadsheet";
 
-import { classDay } from "../hooks/attendance-api";
-import { semesterRecap } from "../hooks/review-api";
+import { recapClasses, semesterRecap } from "../hooks/review-api";
 import { recapWorkbook, shortfall } from "../model/recap";
 import { plainDay, schoolToday } from "../model/school-day";
 import { SemesterSelect, useSemesters } from "./semester-picker";
@@ -34,12 +33,10 @@ export function SemesterPanel({
   const today = schoolToday();
   const [picked, setPicked] = useState("");
   const { query: years, options, semester } = useSemesters(unit, today, picked);
-  // The classes as they were on the semester's last day, so a recap stays readable between semesters.
-  const day = semester && (semester.endsOn < today ? semester.endsOn : today);
   const groups = useQuery({
-    queryKey: ["attendance-classes", unit, day],
-    queryFn: () => classDay(unit, day),
-    enabled: !!day,
+    queryKey: ["attendance-recap-classes", unit, semester?.id],
+    queryFn: () => recapClasses(unit, semester?.id ?? ""),
+    enabled: !!semester,
   });
   const classes = groups.data?.items ?? [];
   const classGroup = (classes.find(({ id }) => id === open) ?? classes[0])?.id ?? "";

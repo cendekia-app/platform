@@ -46,6 +46,10 @@ type Register struct {
 	Submitted time.Time     `json:"submittedAt" format:"date-time"`
 	Deadline  value.Date    `json:"correctThrough" format:"date" maxLength:"10"`
 }
+type DepartedPupil struct {
+	ID   value.ID `json:"id" format:"uuid" maxLength:"36"`
+	Name string   `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+}
 type RegisterPreview struct {
 	Semester value.ID   `json:"semesterId" format:"uuid" maxLength:"36"`
 	Basis    string     `json:"basis" minLength:"64" maxLength:"64" pattern:"^[a-f0-9]{64}$"`
@@ -57,6 +61,7 @@ type RegisterPreview struct {
 	Accepted *Register  `json:"accepted,omitempty"`
 	// SetAside, Voided and Pending serve the review of a held register and of a late correction.
 	SetAside *Register          `json:"setAside,omitempty" doc:"The held or voided register, for review. Its marks count nowhere."`
+	Departed []DepartedPupil    `json:"departed" maxItems:"200" nullable:"false" doc:"Pupils the set-aside register marks who are no longer in the class on that day."`
 	Voided   bool               `json:"voided" doc:"The set-aside register was voided."`
 	Pending  *CorrectionRequest `json:"pending,omitempty" doc:"The request that awaits a decision."`
 }
@@ -180,6 +185,7 @@ func (Class) SchemaDescription() string           { return "One accessible class
 func (ClassTotals) SchemaDescription() string     { return "Accepted totals of one class day." }
 func (Classes) SchemaDescription() string         { return "Classes for the selected school day." }
 func (Pupil) SchemaDescription() string           { return "A member of the dated class roster." }
+func (DepartedPupil) SchemaDescription() string   { return "A pupil who left the class." }
 func (Register) SchemaDescription() string        { return "An accepted revision." }
 func (RegisterPreview) SchemaDescription() string { return "Dated class roster and accepted revision." }
 func (Submission) SchemaDescription() string      { return "Complete marks for the dated roster." }

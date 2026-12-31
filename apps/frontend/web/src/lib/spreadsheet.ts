@@ -30,6 +30,13 @@ export function saveFile(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Excel refuses these characters in a sheet name, an apostrophe at either end, and more than 31 characters. */
+const sheetName = (name: string) =>
+  name
+    .replace(/[\\/?*:[\]]/g, "-")
+    .slice(0, 31)
+    .replace(/^'+|'+$/g, "") || "Data";
+
 /** Writes the table as a real CSV or Excel file and starts the download. ExcelJS loads only when Excel is chosen. */
 export async function downloadTable(t: ExportTable, base: string, format: "csv" | "xlsx") {
   if (format === "csv")
@@ -37,7 +44,7 @@ export async function downloadTable(t: ExportTable, base: string, format: "csv" 
   const { Workbook } = await import("exceljs");
   const wb = new Workbook();
   const sheet = (name: string, part: Pick<ExportTable, "header" | "rows" | "text">) => {
-    const ws = wb.addWorksheet(name.slice(0, 31));
+    const ws = wb.addWorksheet(sheetName(name));
     ws.addRow(part.header).font = { bold: true };
     part.rows.forEach((r) => ws.addRow(r));
     ws.columns.forEach((col, i) => {

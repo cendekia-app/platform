@@ -12,11 +12,12 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage, isClientError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { LeaveGuard } from "~/components/flow/leave-guard";
 
 import { preview } from "../hooks/attendance-api";
 import { change, type Change } from "../hooks/review-api";
@@ -47,28 +48,60 @@ type Props = {
   classGroup: { id: string; name: string };
   day: string;
   can: ReviewCan;
+  /** A request of a closed school year: its register no longer opens, so the request speaks for itself. */
+  closed?: CorrectionRequest;
+  onDirty: (dirty: boolean) => void;
   onClose: () => void;
 };
 
 /** One class day under review: what waits for a decision, or what can be asked for. */
 export function ReviewSheet(props: Props) {
-  const { unit, classGroup, day, onClose } = props;
+  const { unit, classGroup, day, closed, onClose } = props;
+  const [dirty, setDirty] = useState(false);
+  const report = useEffectEvent(props.onDirty);
+  useEffect(() => {
+    if (!dirty) return undefined;
+    report(true);
+    return () => report(false);
+  }, [dirty]);
+  const [leaving, setLeaving] = useState(false);
+  const write = useChange(props, () => setDirty(true));
   const query = useQuery({
     queryKey: ["attendance-register", unit, classGroup.id, day],
     queryFn: () => preview(unit, classGroup.id, day),
+    enabled: !closed,
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          if (dirty) setLeaving(true);
+          else onClose();
+        }
+      }}
+    >
+      {dirty && (
+        <LeaveGuard
+          active={false}
+          moved={leaving}
+          hint={m.grd_leave_hint()}
+          onStay={() => setLeaving(false)}
+          onLeave={onClose}
+        />
+      )}
       <SheetContent>
         <SheetHeader>
           <SheetTitle>{m.presence_class({ name: classGroup.name })}</SheetTitle>
           <SheetDescription>{longDay(day)}</SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-4">
-          {query.data ? (
-            <Body {...props} data={query.data} />
+          {closed ? (
+            <Closed {...props} request={closed} write={write} />
+          ) : query.data ? (
+            <Body {...props} data={query.data} write={write} />
           ) : (
             <ListState query={query} explain={errorMessage}>
               {() => null}
@@ -80,8 +113,7 @@ export function ReviewSheet(props: Props) {
   );
 }
 
-function Body({ data, ...props }: Props & { data: RegisterPreview }) {
-  const write = useChange(props);
+function Body({ data, write, ...props }: Props & { data: RegisterPreview; write: Write }) {
   if (data.pending) return <Waiting {...props} data={data} request={data.pending} write={write} />;
   if (!data.setAside && !data.accepted)
     return <p className="text-sm text-muted-foreground">{m.review_nothing()}</p>;
@@ -90,8 +122,24 @@ function Body({ data, ...props }: Props & { data: RegisterPreview }) {
   return <Ask {...props} data={data} write={write} />;
 }
 
+function Closed({
+  request,
+  write,
+  ...props
+}: Props & { request: CorrectionRequest; write: Write }) {
+  return (
+    <>
+      <Notice tone="warning" title={kinds[request.kind]()}>
+        {m.review_because({ reason: reasons[request.reason]() })}
+      </Notice>
+      <p className="text-sm">{m.review_year_closed()}</p>
+      <Verdict request={request} can={props.can} write={write} rejectOnly />
+    </>
+  );
+}
+
 /** One write with one key; without an answer the same command is sent again. */
-function useChange({ unit, classGroup, day, onClose }: Props) {
+function useChange({ unit, classGroup, day, onClose }: Props, edited: () => void) {
   const cache = useQueryClient();
   const refresh = () =>
     Promise.all(
@@ -125,6 +173,7 @@ function useChange({ unit, classGroup, day, onClose }: Props) {
   });
   const unanswered = mutation.isError && !isClientError(mutation.error);
   return {
+    edited,
     send: (command: Change) => mutation.mutate(command),
     resend: () => mutation.variables && mutation.mutate(mutation.variables),
     busy: mutation.isPending,
@@ -181,16 +230,8 @@ function Waiting({
   can,
   write,
 }: Props & { data: RegisterPreview; request: CorrectionRequest; write: Write }) {
-  const [reason, setReason] = useState<Reason>(request.reason);
   const now = (data.accepted ?? data.setAside)?.marks ?? [];
-  const changed = differences(data.pupils, now, request.marks ?? []);
-  const decide = (decision: "approve" | "reject") =>
-    write.send({
-      kind: "decide",
-      key: crypto.randomUUID(),
-      request: { id: request.id, version: request.version },
-      body: { decision, reason },
-    });
+  const changed = differences(data.pupils, now, request.marks ?? [], data.departed);
   return (
     <>
       <Notice tone="warning" title={kinds[request.kind]()}>
@@ -203,43 +244,69 @@ function Waiting({
           {changed.map(({ id, name, before, after }) => (
             <li key={id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0 wrap-anywhere">{name}</span>
-              <span className="shrink-0">
-                {before
+              <span className="max-w-3/5 text-right">
+                {before && after
                   ? m.review_change({ before: choiceLabel[before](), after: choiceLabel[after]() })
-                  : choiceLabel[after]()}
+                  : after
+                    ? choiceLabel[after]()
+                    : before && m.review_departed({ before: choiceLabel[before]() })}
               </span>
             </li>
           ))}
           {!changed.length && <li className="py-2">{m.review_no_change()}</li>}
         </ul>
       )}
-      {request.mine ? (
-        <p className="text-sm text-muted-foreground">{m.review_mine_hint()}</p>
-      ) : can.decide ? (
-        <>
-          <ReasonSelect
-            label={m.review_decision_reason()}
-            value={reason}
-            options={Object.keys(reasons) as Reason[]}
-            onChange={setReason}
-          />
-          <Outcome write={write} />
-          <div className="flex gap-2 *:min-h-11 *:flex-1">
-            <Button disabled={write.busy || write.unanswered} onClick={() => decide("reject")}>
-              {m.review_reject()}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={write.busy || write.unanswered}
-              onClick={() => decide("approve")}
-            >
-              {m.review_approve()}
-            </Button>
-          </div>
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">{m.review_principal_decides()}</p>
-      )}
+      <Verdict request={request} can={can} write={write} />
+    </>
+  );
+}
+
+/** The decision, for a principal who did not ask. */
+function Verdict({
+  request,
+  can,
+  write,
+  rejectOnly = false,
+}: {
+  request: CorrectionRequest;
+  can: ReviewCan;
+  write: Write;
+  rejectOnly?: boolean;
+}) {
+  const [reason, setReason] = useState<Reason>(request.reason);
+  if (request.mine) return <p className="text-sm text-muted-foreground">{m.review_mine_hint()}</p>;
+  if (!can.decide)
+    return <p className="text-sm text-muted-foreground">{m.review_principal_decides()}</p>;
+  const decide = (decision: "approve" | "reject") =>
+    write.send({
+      kind: "decide",
+      key: crypto.randomUUID(),
+      request: { id: request.id, version: request.version },
+      body: { decision, reason },
+    });
+  const waits = write.busy || write.unanswered;
+  return (
+    <>
+      <ReasonSelect
+        label={m.review_decision_reason()}
+        value={reason}
+        options={Object.keys(reasons) as Reason[]}
+        onChange={(next) => {
+          write.edited();
+          setReason(next);
+        }}
+      />
+      <Outcome write={write} />
+      <div className="flex gap-2 *:min-h-11 *:flex-1">
+        <Button disabled={waits} onClick={() => decide("reject")}>
+          {m.review_reject()}
+        </Button>
+        {!rejectOnly && (
+          <Button variant="primary" disabled={waits} onClick={() => decide("approve")}>
+            {m.review_approve()}
+          </Button>
+        )}
+      </div>
     </>
   );
 }
@@ -250,23 +317,39 @@ function allowed({ setAside, voided, eligible }: RegisterPreview): Kind[] {
   return [...(eligible ? ["rebase" as const] : []), ...(voided ? [] : ["void" as const])];
 }
 
-function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; write: Write }) {
-  const register = data.setAside ?? data.accepted;
+function useProposalKind(data: RegisterPreview) {
   const options = allowed(data);
-  const [kind, setKind] = useState<Kind | undefined>(options[0]);
+  const [selected, setKind] = useState<Kind | undefined>(
+    options[0] === "void" ? undefined : options[0],
+  );
+  const kind = selected && options.includes(selected) ? selected : undefined;
+  const choose = options.length > 1 || !kind || kind === "void";
+  return { kind, options, choose, setKind };
+}
+
+function proposalReasons(kind: Kind): Reason[] {
+  return kind === "amend"
+    ? ["entry_error", "guardian_confirmation", "reviewed_evidence"]
+    : ["roster_change", "calendar_change", "entry_error", "reviewed_evidence"];
+}
+
+function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; write: Write }) {
+  const { kind, options, choose, setKind } = useProposalKind(data);
+  const register = data.setAside ?? data.accepted;
   const [reason, setReason] = useState<Reason | "">("");
   const [draft, setDraft] = useState<Draft>({});
   const [problem, setProblem] = useState("");
-  if (!register || !kind)
+  if (!register || !options.length)
     return <p className="text-sm text-muted-foreground">{m.review_closed_day()}</p>;
   const saved = draftOf(register.marks);
   // A pupil who joined the class since is open until someone marks them.
   const shown: Draft = { ...saved, ...draft };
-  const open = kind === "void" ? 0 : openPupils(data.pupils, shown).length;
+
   function submit() {
     if (!register || !kind) return;
     const marks = kind === "void" ? undefined : (marksOf(data.pupils, shown) ?? undefined);
-    if (kind !== "void" && !marks) return setProblem(m.presence_missing({ count: open }));
+    if (kind !== "void" && !marks)
+      return setProblem(m.presence_missing({ count: openPupils(data.pupils, shown).length }));
     if (kind === "amend" && !differences(data.pupils, register.marks, marks ?? []).length)
       return setProblem(m.presence_unchanged());
     if (!reason) return setProblem(m.review_reason_needed());
@@ -285,15 +368,21 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
           {data.voided ? m.review_voided_why() : m.presence_held_why()}
         </Notice>
       )}
-      {options.length > 1 && (
+      {choose && (
         <Select
           aria-label={m.review_action()}
-          value={kind}
-          onValueChange={(next) => setKind(next as Kind)}
+          placeholder={m.review_action()}
+          value={kind ?? ""}
+          onValueChange={(next) => {
+            write.edited();
+            setKind(next as Kind);
+            setReason("");
+            setProblem("");
+          }}
           options={options.map((value) => ({ value, label: kinds[value]() }))}
         />
       )}
-      {kind === "void" ? (
+      {!kind ? null : kind === "void" ? (
         <p className="text-sm">{m.review_void_effect()}</p>
       ) : (
         <div className="@container -mx-3 sm:-mx-5">
@@ -304,25 +393,25 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
             editing
             locked={write.busy || write.unanswered}
             onPick={(pupil, choice) => {
+              write.edited();
               setProblem("");
               setDraft({ ...draft, [pupil]: choice });
             }}
           />
         </div>
       )}
-      <ReasonSelect
-        label={m.presence_reason()}
-        value={reason}
-        options={
-          kind === "amend"
-            ? ["entry_error", "guardian_confirmation", "reviewed_evidence"]
-            : ["roster_change", "calendar_change", "entry_error", "reviewed_evidence"]
-        }
-        onChange={(next) => {
-          setProblem("");
-          setReason(next);
-        }}
-      />
+      {kind && (
+        <ReasonSelect
+          label={m.presence_reason()}
+          value={reason}
+          options={proposalReasons(kind)}
+          onChange={(next) => {
+            write.edited();
+            setProblem("");
+            setReason(next);
+          }}
+        />
+      )}
       {problem && (
         <p role="alert" className="text-sm text-destructive-ink">
           {problem}
@@ -334,7 +423,7 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
         variant="primary"
         className="min-h-11"
         loading={write.busy}
-        disabled={write.unanswered}
+        disabled={write.unanswered || !kind}
         onClick={submit}
       >
         {m.review_ask()}

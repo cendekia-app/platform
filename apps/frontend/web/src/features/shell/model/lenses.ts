@@ -45,7 +45,7 @@ export function lensesFor(feature: Feature, access: Access): Lens[] {
   const granted = new Set<Lens>();
   const ownLens: Lens = access.roles.some((r) => family.has(r)) ? "pribadi" : "kelas";
   for (const held of access.permissions) {
-    if (resourceOf(held.key) !== feature.permission) continue;
+    if (resourceOf(held.key) !== feature.permission && !feature.reads?.includes(held.key)) continue;
     if (feature.actions && !isRead(held.key)) continue;
     if (held.relation === "own") granted.add(ownLens);
     else if (isRead(held.key) || access.readOnly) granted.add("pantau");

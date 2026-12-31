@@ -22,6 +22,7 @@ type Term struct {
 	Year        string
 	Number      int32
 	First, Last value.Date
+	Closed      bool // the school year has ended for good; only SemesterOn says so
 }
 
 // Identity names a pupil on a recap. NIS and NISN are empty when the school has not recorded them.
@@ -137,26 +138,35 @@ type Recap struct {
 	Pupils  []PupilTotals
 }
 
+// RecapClasses lists the classes whose recap of a semester the caller may read, with the semester and its last day so far.
+func (s *Service) RecapClasses(ctx context.Context, semester value.ID) (Term, value.Date, []Group, error) {
+	var through value.Date
+	actor, err := s.School.RecapViewer(ctx)
+	if err != nil {
+		return Term{}, through, nil, err
+	}
+	term, err := s.School.Semester(ctx, semester)
+	if err != nil {
+		return term, through, nil, err
+	}
+	today := s.Today()
+	through = term.Last
+	if through.After(today) {
+		through = today
+	}
+	if through.Before(term.First) {
+		return term, through, nil, d.ErrNoSemester
+	}
+	groups, err := s.School.ReportClasses(ctx, actor, through, today)
+	return term, through, groups, err
+}
+
 // Semester counts the semester of the pupils whose last class in it is this one, and logs the read before answering.
 func (s *Service) Semester(ctx context.Context, semester, class value.ID, purpose string) (Recap, error) {
 	var out Recap
-	actor, err := s.School.Viewer(ctx)
-	if err != nil {
-		return out, err
-	}
-	out.Term, err = s.School.Semester(ctx, semester)
-	if err != nil {
-		return out, err
-	}
-	today := s.Today()
-	out.Through = out.Term.Last
-	if out.Through.After(today) {
-		out.Through = today
-	}
-	if out.Through.Before(out.Term.First) {
-		return out, d.ErrNoSemester
-	}
-	_, groups, err := s.School.Classes(ctx, actor, out.Through, today)
+	var groups []Group
+	var err error
+	out.Term, out.Through, groups, err = s.RecapClasses(ctx, semester)
 	if err != nil {
 		return out, err
 	}
