@@ -37,14 +37,32 @@ type PupilRecap struct {
 
 // SemesterRecap is the semester of one class.
 type SemesterRecap struct {
-	Semester  value.ID     `json:"semesterId" format:"uuid" maxLength:"36"`
-	Class     value.ID     `json:"classGroupId" format:"uuid" maxLength:"36"`
-	ClassName string       `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
-	Year      string       `json:"schoolYear" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
-	Number    int32        `json:"semesterNumber" minimum:"1" maximum:"2"`
-	From      value.Date   `json:"from" format:"date" maxLength:"10"`
-	Through   value.Date   `json:"through" format:"date" maxLength:"10"`
-	Items     []PupilRecap `json:"items" maxItems:"500" nullable:"false"`
+	Semester    value.ID         `json:"semesterId" format:"uuid" maxLength:"36"`
+	Class       value.ID         `json:"classGroupId" format:"uuid" maxLength:"36"`
+	ClassName   string           `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	Year        string           `json:"schoolYear" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
+	Number      int32            `json:"semesterNumber" minimum:"1" maximum:"2"`
+	From        value.Date       `json:"from" format:"date" maxLength:"10"`
+	Through     value.Date       `json:"through" format:"date" maxLength:"10"`
+	Items       []PupilRecap     `json:"items" maxItems:"500" nullable:"false"`
+	Unconfirmed []UnconfirmedDay `json:"unconfirmedDays,omitempty" maxItems:"366" doc:"Past marks for viewing only, excluded from verified totals and exports."`
+}
+
+type UnconfirmedDay struct {
+	Day   value.Date       `json:"day" format:"date" maxLength:"10"`
+	Marks []HistoricalMark `json:"marks" maxItems:"500" nullable:"false"`
+}
+
+type HistoricalMark struct {
+	domain.Mark
+	Name string `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+}
+
+func (UnconfirmedDay) SchemaDescription() string {
+	return "A recorded day whose calendar is unconfirmed."
+}
+func (HistoricalMark) SchemaDescription() string {
+	return "A pupil's read-only mark, not a verified attendance count."
 }
 
 // RecapClass is a class whose recap the caller may read.
@@ -116,6 +134,13 @@ func (h Handler) recap(ctx context.Context, in *recapInput) (*Result[SemesterRec
 	}
 	for i, p := range r.Pupils {
 		body.Items[i] = PupilRecap{Student: p.ID, Name: p.Name, NIS: p.NIS, NISN: p.NISN, Complete: p.Complete(), DayTotals: dayTotals(p.Totals)}
+	}
+	for _, day := range r.Unconfirmed {
+		row := UnconfirmedDay{Day: day.Day, Marks: make([]HistoricalMark, len(day.Marks))}
+		for i, mark := range day.Marks {
+			row.Marks[i] = HistoricalMark{Mark: mark, Name: r.Names[mark.Student]}
+		}
+		body.Unconfirmed = append(body.Unconfirmed, row)
 	}
 	out := private(body)
 	return &out, nil

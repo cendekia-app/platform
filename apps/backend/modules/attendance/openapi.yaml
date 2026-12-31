@@ -721,6 +721,34 @@ components:
         - more
         - yearClosed
       type: object
+    HistoricalMark:
+      additionalProperties: false
+      description: A pupil's read-only mark, not a verified attendance count.
+      properties:
+        late:
+          type: boolean
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        status:
+          enum:
+            - hadir
+            - sakit
+            - izin
+            - alpa
+          maxLength: 5
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - name
+        - studentId
+        - status
+        - late
+      type: object
     LeaveNotice:
       additionalProperties: false
       description: A leave notice of the caller.
@@ -1327,6 +1355,12 @@ components:
           format: date
           maxLength: 10
           type: string
+        unconfirmedDays:
+          description: Past marks for viewing only, excluded from verified totals and exports.
+          items:
+            $ref: "#/components/schemas/UnconfirmedDay"
+          maxItems: 366
+          type: array
       required:
         - semesterId
         - classGroupId
@@ -1364,6 +1398,23 @@ components:
         - classGroupId
         - day
         - basis
+        - marks
+      type: object
+    UnconfirmedDay:
+      additionalProperties: false
+      description: A recorded day whose calendar is unconfirmed.
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        marks:
+          items:
+            $ref: "#/components/schemas/HistoricalMark"
+          maxItems: 500
+          type: array
+      required:
+        - day
         - marks
       type: object
     UnitCoverage:

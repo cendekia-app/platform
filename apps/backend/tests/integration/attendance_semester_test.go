@@ -387,7 +387,8 @@ func TestAttendanceCalendarReconfirmation(t *testing.T) {
 	const day = "2027-02-12"
 	group := "homeroom_a"
 	seven := []string{"a1", "a2", "desk"}
-	register := w.enter("principal", group, day, seven, nil)
+	w.enter("principal", group, "2027-02-11", seven, map[string]string{"a1": "sakit"})
+	register := w.enter("principal", group, day, seven, map[string]string{"a1": "alpa"})
 	original := w.preview("principal", group, day)
 	propose := func(date string, confirmed bool) *httptest.ResponseRecorder {
 		return w.call(w.subjects["operator"], "POST", "/setting/policy-changes", fmt.Sprintf(`{"key":"attendance.calendar_confirmed","value":{"boolean":%t},"effectiveFrom":%q,"reason":"Kalender sekolah"}`, confirmed, date))
@@ -408,15 +409,81 @@ func TestAttendanceCalendarReconfirmation(t *testing.T) {
 	}
 	confirm(day, false)
 	blocked()
+	path := "/attendance/semester-recaps?semesterId=" + w.cards.semester + "&classGroupId=" + w.cards.classA
+	history := func(who string) []map[string]any {
+		return rows(w.must(w.call(w.subjects[who], "GET", path+"&purpose=view", ""), 200), "unconfirmedDays")
+	}
+	if len(history("operator")) != 0 {
+		t.Fatal("same-day register exposed as history")
+	}
 	confirm(day, true)
 	if w.preview("principal", group, day)["accepted"] == nil {
 		t.Fatal("same-day reconfirmation did not restore the recorded day")
 	}
+	totals(t, "restored", w.recap("operator", group, "view")["a1"], map[string]any{"recorded": 2, "alpa": 1})
 	confirm(day, false)
 	w.clock.now = w.clock.now.AddDate(0, 0, 1)
 	w.refused(propose(day, true), 422, "effective-date-passed")
 	confirm("2027-02-13", true)
 	blocked()
+	for _, who := range []string{"operator", "principal", group} {
+		days := history(who)
+		if len(days) != 1 || days[0]["day"] != day || len(days[0]) != 2 {
+			t.Fatalf("%s: missing read-only history: %v", who, days)
+		}
+		marks := rows(days[0], "marks")
+		if len(marks) != 3 || !slices.ContainsFunc(marks, func(m map[string]any) bool {
+			return m["studentId"] == w.students["a1"].String() && m["status"] == "alpa" && m["name"] != "" && len(m) == 4
+		}) {
+			t.Fatalf("%s: original marks missing", who)
+		}
+		totals(t, who, w.recap(who, group, "view")["a1"], map[string]any{"recorded": 1, "sakit": 1, "alpa": 0, "held": 1, "complete": false})
+	}
+	if len(rows(w.must(w.call(w.cards.head, "GET", path+"&purpose=export", ""), 200), "unconfirmedDays")) != 0 {
+		t.Fatal("historical marks leaked into export")
+	}
+	w.refused(w.call(w.subjects["homeroom_b"], "GET", path, ""), 404, "attendance-class-unknown")
+	if w.call(w.subjects["teller"], "GET", path, "").Code != 403 {
+		t.Fatal("unauthorized historical read")
+	}
+	entry := w.body(group, day, original["basis"], "", w.marks(seven, nil)...)
+	w.refused(w.call(w.cards.head, "POST", "/attendance/registers", entry), 409, "attendance-calendar-unconfirmed")
+	body := w.body(group, day, original["basis"], `,"reason":"entry_error"`, w.marks(seven, nil)...)
+	w.refused(w.call(w.cards.head, "POST", "/attendance/registers/"+fmt.Sprint(register["id"])+"/corrections", body, "If-Match", `"1"`), 409, "attendance-calendar-unconfirmed")
+	sheet := w.must(w.call(w.cards.home, "GET", w.cards.report(), ""), 200)
+	found := false
+	for _, pupil := range rows(sheet, "items") {
+		if pupil["studentId"] == w.students["a1"].String() {
+			found = true
+			if pupil["register"] != nil {
+				t.Fatal("incomplete attendance supplied official report-card counts")
+			}
+		}
+	}
+	if !found {
+		t.Fatal("pupil missing from report card")
+	}
+	w.exec(`UPDATE roster.homeroom_assignment SET effective_from='2027-02-13' WHERE unit_id=$1`, w.unit)
+	if len(history(group)) != 0 {
+		t.Fatal("new teacher saw marks from before their assignment")
+	}
+	openNextAttendanceYear(w.attendanceWorld)
+	w.refused(w.call(w.cards.home, "GET", path, ""), 404, "attendance-class-unknown")
+	if len(history("operator")) != 1 || len(history("principal")) != 1 {
+		t.Fatal("closed-year history missing")
+	}
+}
+
+func TestAttendanceWithdrawalBlocksPendingApproval(t *testing.T) {
+	t.Parallel()
+	w := newReviewWorld(t)
+	const day = "2027-02-12"
+	w.enter("principal", "homeroom_a", day, []string{"a1", "a2", "desk"}, nil)
+	w.policy("holidays", `{"dates":["2027-02-12"]}`, day)
+	request := w.must(w.propose("principal", "homeroom_a", day, "void", "calendar_change", nil), 201)
+	w.policy("calendar_confirmed", `{"boolean":false}`, day)
+	w.clock.now = w.clock.now.AddDate(0, 0, 1)
+	w.refused(w.decide("second", request, "approve"), 409, "attendance-calendar-unconfirmed")
 }
 
 func TestVoidedRegisterStopsLeaveCorrection(t *testing.T) {

@@ -456,5 +456,15 @@ test("held and late days are settled by request and the semester recap follows",
   );
   expect(amended.accepted.version).toBe(2);
   expect(amended.accepted.marks.filter(({ status }) => status === "izin")).toHaveLength(1);
+  await fixture("withdraw-day", {});
+  expect((await preview(past)).status()).toBe(409);
+  await teacher.goto(`/attendance/students?unit=${unit}&tampilan=semester`);
+  await expect(main.getByText("Kalender belum terkonfirmasi", { exact: true })).toBeVisible();
+  const history = main.locator("details").filter({ hasText: pupil });
+  await history.locator("summary").click();
+  const original = history.getByRole("listitem").filter({ hasText: pupil });
+  await expect(original.getByText("Izin", { exact: true })).toBeVisible();
+  await expect(history.getByRole("button")).toHaveCount(0);
+  await shot(teacher, "15-riwayat");
   await teacher.context().close();
 });

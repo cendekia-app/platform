@@ -16,6 +16,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { downloadTable } from "~/lib/spreadsheet";
 
 import { recapClasses, semesterRecap } from "../hooks/review-api";
+import { choiceLabel, choiceOf } from "../model/marks";
 import { recapWorkbook, shortfall } from "../model/recap";
 import { plainDay, schoolToday } from "../model/school-day";
 import { SemesterSelect, useSemesters } from "./semester-picker";
@@ -145,6 +146,25 @@ function Recap({ unit, data }: { unit: string; data: SemesterRecap }) {
           {errorMessage(download.error)}
         </p>
       )}
+      {data.unconfirmedDays?.length ? (
+        <CardBody>
+          <h3 className="font-medium text-warning-ink">{m.recap_unconfirmed()}</h3>
+          <p className="text-sm text-muted-foreground">{m.recap_history_hint()}</p>
+          {data.unconfirmedDays.map(({ day, marks }) => (
+            <details key={day}>
+              <summary className="cursor-pointer py-3 text-sm font-medium">{plainDay(day)}</summary>
+              <ul className="divide-y text-sm">
+                {marks.map((mark) => (
+                  <li key={mark.studentId} className="flex justify-between gap-3 py-2">
+                    <span className="wrap-anywhere">{mark.name}</span>
+                    <span className="shrink-0">{choiceLabel[choiceOf(mark)]()}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </CardBody>
+      ) : null}
       {data.items.length ? (
         <>
           {short > 0 && (
@@ -177,12 +197,14 @@ function Recap({ unit, data }: { unit: string; data: SemesterRecap }) {
 }
 
 function cells(pupil: PupilRecap) {
+  const unavailable = pupil.held > 0 && pupil.recorded === 0;
+  const verified = (count: number) => (unavailable ? "—" : formatNumber(count));
   return [
     <span key="name" className="flex min-w-0 flex-col gap-1">
       <span className="wrap-anywhere">{pupil.name}</span>
       {/* A phone keeps only the Alpa column, and e-Rapor needs all three. */}
       <span className="text-xs text-muted-foreground @sm:hidden">
-        {m.recap_sick_excused({ sakit: pupil.sakit, izin: pupil.izin })}
+        {m.recap_sick_excused({ sakit: verified(pupil.sakit), izin: verified(pupil.izin) })}
       </span>
       {!pupil.complete && (
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -191,10 +213,10 @@ function cells(pupil: PupilRecap) {
         </span>
       )}
     </span>,
-    formatNumber(pupil.sakit),
-    formatNumber(pupil.izin),
-    formatNumber(pupil.alpa),
-    formatNumber(pupil.late),
+    verified(pupil.sakit),
+    verified(pupil.izin),
+    verified(pupil.alpa),
+    verified(pupil.late),
     formatNumber(pupil.missing),
     formatNumber(pupil.held),
   ];

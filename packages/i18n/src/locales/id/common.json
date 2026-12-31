@@ -920,6 +920,8 @@
   "recap_alpa_short": "Alpa",
   "recap_sick_excused": "Sakit {sakit}, izin {izin}",
   "recap_held_column": "Ditinjau",
+  "recap_unconfirmed": "Kalender belum terkonfirmasi",
+  "recap_history_hint": "Catatan ini hanya bisa dibaca. Tidak dihitung dalam rekap resmi atau rapor.",
   "recap_incomplete": "Belum lengkap",
   "recap_short": "{count} murid belum lengkap. Angka resminya dikosongkan di file unduhan.",
   "recap_missing": "{count} hari belum diisi",

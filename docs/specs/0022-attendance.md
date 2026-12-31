@@ -55,9 +55,17 @@ from the Contract, Data and Behaviour sections below, this part is what is built
 - **Recap.** `GET /semester-recaps?semesterId&classGroupId` returns one document with the pupils whose last placement
   in the semester, up to today, is that class. It is not paged: a class is one document, as the monthly recap is. The
   principal, an operator of the unit and the class's homeroom teacher read it (0005), with NIS and NISN for the transfer
-  to e-Rapor. An operator reads no register, held day or request. Once the school year is closed its homeroom teacher
+  to e-Rapor. An operator cannot open registers, the held-day queue or requests. Once the school year is closed its homeroom teacher
   loses the recap (0028 FR-008); the principal and the operator keep it. The read is audited before disclosure. The
   report card reads the same numbers through `attendance.Absences`.
+- **Calendar withdrawn (FR-004, FR-006).** For a recorded date before today whose calendar is no longer confirmed,
+  the audited recap view includes `unconfirmedDays` for the selected class: date and latest non-voided marks
+  (student ID, name, status, late) labelled **Kalender belum terkonfirmasi**. The principal and operator see their
+  school only. A homeroom teacher must also lead that class today and on the recorded date, in a non-closed year.
+  This is history only, separate from the ending cohort. It adds no verified days or absences to totals, report
+  cards or downloads. Show unavailable counts as dashes, not zeros. Omit the history from `purpose=export`.
+  No preview, entry, edit, approval or void is possible while unconfirmed. Same-day reconfirmation follows 0010;
+  no backdating or rewriting history (FR-007, BR-001).
 - **Picking a class.** `GET /semester-recaps/classes?semesterId` returns the name and ID of each class whose recap the
   caller may read, under `attendance.semester_recap.read` and the same rules. That permission alone also shows the
   attendance page in the menu, which then holds only the semester recap.

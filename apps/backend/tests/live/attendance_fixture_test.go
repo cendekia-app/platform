@@ -49,6 +49,12 @@ func attendanceFixture(api http.Handler, d *testpg.Database, school school) http
  VALUES ($1,$2,'attendance.calendar_confirmed','{"boolean":true}',$3,'approved','synthetic','operator','principal',now())`, value.NewID(), in.Unit, in.Day)
 		b.Queue(`UPDATE roster.homeroom_assignment SET effective_from=$3 WHERE unit_id=$1 AND class_group_id=$2 AND effective_from>$3`, in.Unit, in.Class, in.Day)
 	}))
+	mux.HandleFunc("POST /api/_live/attendance/withdraw-day", handle(func(in past, _ time.Time, b *pgx.Batch) {
+		b.Queue(`UPDATE setting.policy_change SET status='superseded',version=version+1
+ WHERE unit_id=$1 AND key='attendance.calendar_confirmed' AND effective_from=$2 AND status='approved'`, in.Unit, in.Day)
+		b.Queue(`INSERT INTO setting.policy_change(id,unit_id,key,value,effective_from,status,reason,proposed_by,decided_by,decided_at)
+ VALUES ($1,$2,'attendance.calendar_confirmed','{"boolean":false}',$3,'approved','synthetic','operator','principal',now())`, value.NewID(), in.Unit, in.Day)
+	}))
 	// Everyone present, correctable until the next day: a window of one school day, which a school may set.
 	mux.HandleFunc("POST /api/_live/attendance/register", handle(func(in past, day time.Time, b *pgx.Batch) {
 		marks := make([]map[string]any, len(in.Pupils))

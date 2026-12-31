@@ -51,7 +51,7 @@ func (s *Service) calendarDays(ctx context.Context, first, last value.Date) ([]d
 		}
 		confirmed = confirmed || cal.Confirmed
 		if !cal.Open(day) {
-			days = append(days, d.SchoolDay{Date: day})
+			days = append(days, d.SchoolDay{Date: day, Unconfirmed: !cal.Confirmed})
 			continue
 		}
 		rosters := rostersOn(day, placed)
@@ -81,11 +81,17 @@ func rostersOn(day value.Date, placed []Placement) map[value.ID][]value.ID {
 	return rosters
 }
 
-// tally counts every pupil of the unit over a period.
-func (s *Service) tally(ctx context.Context, first, last value.Date) (map[value.ID]d.Totals, []Placement, bool, error) {
+type period struct {
+	days      []d.SchoolDay
+	latest    map[d.ClassDate]*d.Revision
+	placed    []Placement
+	confirmed bool
+}
+
+func (s *Service) period(ctx context.Context, first, last value.Date) (period, error) {
 	days, placed, confirmed, err := s.calendarDays(ctx, first, last)
 	if err != nil {
-		return nil, nil, false, err
+		return period{}, err
 	}
 	var latest map[d.ClassDate]*d.Revision
 	err = s.Store.Within(ctx, false, func(tx Session) error {
@@ -93,10 +99,15 @@ func (s *Service) tally(ctx context.Context, first, last value.Date) (map[value.
 		latest, e = tx.AllBetween(ctx, first, last)
 		return e
 	})
+	return period{days, latest, placed, confirmed}, err
+}
+
+func (s *Service) tally(ctx context.Context, first, last value.Date) (map[value.ID]d.Totals, []Placement, bool, error) {
+	p, err := s.period(ctx, first, last)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	return d.Tally(days, latest), placed, confirmed, nil
+	return d.Tally(p.days, p.latest), p.placed, p.confirmed, nil
 }
 
 // Absences counts the days away of a class's pupils from first to last, or to today while the period runs. A pupil who
@@ -133,10 +144,50 @@ type PupilTotals struct {
 
 // Recap is the semester of one class.
 type Recap struct {
-	Term    Term
-	Class   Group
-	Through value.Date
-	Pupils  []PupilTotals
+	Term        Term
+	Class       Group
+	Through     value.Date
+	Pupils      []PupilTotals
+	Unconfirmed []RecordedDay
+	Names       map[value.ID]string
+}
+
+type RecordedDay struct {
+	Day   value.Date
+	Marks []d.Mark
+}
+
+func (s *Service) unconfirmed(ctx context.Context, p period, class value.ID) ([]RecordedDay, error) {
+	today := s.Today()
+	var days []RecordedDay
+	var viewer Actor
+	for _, day := range p.days {
+		if !day.Unconfirmed || !day.Date.Before(today) {
+			continue
+		}
+		r := p.latest[d.ClassDate{Class: class, Day: day.Date}]
+		if r == nil || r.Voided {
+			continue
+		}
+		if viewer == (Actor{}) {
+			actor, err := s.School.RecapViewer(ctx)
+			if err != nil {
+				return nil, err
+			}
+			viewer = actor
+		}
+		if !viewer.Principal && !viewer.Operator {
+			groups, err := s.School.ReportClasses(ctx, viewer, day.Date, today)
+			if err != nil {
+				return nil, err
+			}
+			if !slices.ContainsFunc(groups, func(g Group) bool { return g.ID == class }) {
+				continue
+			}
+		}
+		days = append(days, RecordedDay{Day: day.Date, Marks: r.Marks})
+	}
+	return days, nil
 }
 
 // RecapClasses lists the classes whose recap of a semester the caller may read, with the semester and its last day so far.
@@ -176,12 +227,32 @@ func (s *Service) Semester(ctx context.Context, semester, class value.ID, purpos
 		return out, d.ErrDenied
 	}
 	out.Class = groups[i]
-	totals, placed, _, err := s.tally(ctx, out.Term.First, out.Through)
+	p, err := s.period(ctx, out.Term.First, out.Through)
 	if err != nil {
 		return out, err
 	}
-	cohort := endingIn(class, out.Through, placed)
-	people, err := s.School.Identities(ctx, cohort)
+	totals := d.Tally(p.days, p.latest)
+	cohort := endingIn(class, out.Through, p.placed)
+	if purpose == "view" {
+		out.Unconfirmed, err = s.unconfirmed(ctx, p, class)
+		if err != nil {
+			return out, err
+		}
+	}
+	ids := cohort
+	inClass := make(map[value.ID]bool, len(ids))
+	for _, id := range cohort {
+		inClass[id] = true
+	}
+	for _, day := range out.Unconfirmed {
+		for _, mark := range day.Marks {
+			if _, known := inClass[mark.Student]; !known {
+				ids = append(ids, mark.Student)
+				inClass[mark.Student] = false
+			}
+		}
+	}
+	people, err := s.School.Identities(ctx, ids)
 	if err != nil {
 		return out, err
 	}
@@ -191,10 +262,14 @@ func (s *Service) Semester(ctx context.Context, semester, class value.ID, purpos
 		}
 		return strings.Compare(a.ID.String(), b.ID.String())
 	})
-	for _, p := range people {
-		out.Pupils = append(out.Pupils, PupilTotals{Identity: p, Totals: totals[p.ID]})
+	out.Names = make(map[value.ID]string, len(people))
+	for _, person := range people {
+		out.Names[person.ID] = person.Name
+		if inClass[person.ID] {
+			out.Pupils = append(out.Pupils, PupilTotals{Identity: person, Totals: totals[person.ID]})
+		}
 	}
-	return out, s.School.RecapRead(ctx, cohort, purpose)
+	return out, s.School.RecapRead(ctx, ids, purpose)
 }
 
 // endingIn lists the pupils whose last placement up to a day is that class.

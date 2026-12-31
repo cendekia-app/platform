@@ -30,10 +30,11 @@ func (r Revision) Held(f Facts) bool {
 
 // SchoolDay is what one date says: whether the school was open and who was in which class.
 type SchoolDay struct {
-	Date     value.Date
-	Semester value.ID
-	Open     bool
-	Rosters  map[value.ID][]value.ID // class to the pupils placed in it that day
+	Date        value.Date
+	Semester    value.ID
+	Open        bool
+	Unconfirmed bool
+	Rosters     map[value.ID][]value.ID // class to the pupils placed in it that day
 }
 
 // Facts are the facts of one class on the day.
