@@ -42,20 +42,64 @@ const request: CorrectionRequest = {
 };
 
 function open(mine: boolean, decide: boolean) {
-  render(
+  const hold = vi.fn<(dirty: boolean) => void>();
+  const close = vi.fn<() => void>();
+  const { unmount } = render(
     <QueryClientProvider client={new QueryClient()}>
       <ReviewSheet
         unit="unit"
         classGroup={{ id: request.classGroupId, name: request.classGroupName }}
         day={request.day}
         closed={{ ...request, mine }}
-        onDirty={vi.fn<(dirty: boolean) => void>()}
+        onDirty={hold}
         can={{ request: true, decide }}
-        onClose={vi.fn<() => void>()}
+        onClose={close}
       />
     </QueryClientProvider>,
   );
+  return { hold, close, unmount };
 }
+
+it("guards a default-reason decision through pending, offline and same-key recovery", async () => {
+  const { hold, close, unmount } = open(false, true);
+  const pending = Promise.withResolvers<CorrectionRequest>();
+  vi.mocked(change)
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue({ ...request, status: "rejected" });
+  fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+  await waitFor(() => expect(change).toHaveBeenCalledOnce());
+  const sent = structuredClone(vi.mocked(change).mock.calls[0]);
+  await waitFor(() => expect(hold).toHaveBeenLastCalledWith(true));
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tetap di sini" }));
+  pending.reject(new TypeError("offline"));
+  await screen.findByRole("button", { name: "Kirim ulang" });
+  expect(hold).toHaveBeenLastCalledWith(true);
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tetap di sini" }));
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.online(window);
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(change).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(change).mock.calls[1]).toEqual(sent);
+  unmount();
+  expect(hold).toHaveBeenLastCalledWith(false);
+});
+
+it("only drops an unanswered default-reason decision on explicit Leave", async () => {
+  const { hold, close, unmount } = open(false, true);
+  vi.mocked(change).mockRejectedValueOnce(new TypeError("offline"));
+  fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+  await screen.findByRole("button", { name: "Kirim ulang" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Tinggalkan" }));
+  expect(close).toHaveBeenCalledOnce();
+  unmount();
+  expect(hold).toHaveBeenLastCalledWith(false);
+  fireEvent.online(window);
+  expect(change).toHaveBeenCalledOnce();
+});
 
 it("only rejects a closed-year request without opening the register", async () => {
   vi.mocked(change).mockResolvedValue({ ...request, status: "rejected" });

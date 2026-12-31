@@ -42,8 +42,8 @@ CREATE POLICY correction_request_tenant ON correction_request
 GRANT SELECT, INSERT ON correction_request TO cendekia_app;
 GRANT UPDATE (status, version, decided_by, decided_at, decision_reason, decide_key, decide_fingerprint) ON correction_request TO cendekia_app;
 
--- A voided revision keeps the marks it set aside, and counts nowhere. Down keeps the column, so it may be there already.
-ALTER TABLE register_revision ADD COLUMN IF NOT EXISTS voided boolean NOT NULL DEFAULT false;
+-- A voided revision keeps the marks it set aside, and counts nowhere.
+ALTER TABLE register_revision ADD COLUMN voided boolean NOT NULL DEFAULT false;
 -- +goose StatementBegin
 DO $$
 DECLARE name text;
@@ -79,6 +79,22 @@ ORDER BY d.school_day DESC
 $$;
 
 -- +goose Down
+SET LOCAL row_security = off;
+LOCK TABLE correction_request, register_revision IN ACCESS EXCLUSIVE MODE;
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM correction_request) OR EXISTS (
+        SELECT 1 FROM register_revision WHERE voided OR NOT (
+            (revision = 1 AND reason = '') OR
+            (revision > 1 AND reason IN ('entry_error','guardian_confirmation','reviewed_evidence'))
+        )
+    ) THEN
+        RAISE EXCEPTION 'Attendance history requires migration 0006; roll forward' USING ERRCODE = '55000';
+    END IF;
+END
+$$;
+-- +goose StatementEnd
 CREATE OR REPLACE FUNCTION family_days() RETURNS TABLE (school_day date, status text, late boolean)
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = attendance, pg_temp
     AS $$
@@ -98,5 +114,8 @@ FROM mine d
 WHERE d.semester_id = (SELECT l.semester_id FROM mine l ORDER BY l.school_day DESC LIMIT 1)
 ORDER BY d.school_day DESC
 $$;
--- The reasons and the column stay: revisions that use them are history.
+ALTER TABLE register_revision DROP CONSTRAINT register_revision_reason,
+    DROP COLUMN voided,
+    ADD CHECK ((revision = 1 AND reason = '') OR
+        (revision > 1 AND reason IN ('entry_error','guardian_confirmation','reviewed_evidence')));
 DROP TABLE correction_request;

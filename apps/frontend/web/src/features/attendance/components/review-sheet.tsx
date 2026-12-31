@@ -57,7 +57,9 @@ type Props = {
 /** One class day under review: what waits for a decision, or what can be asked for. */
 export function ReviewSheet(props: Props) {
   const { unit, classGroup, day, closed, onClose } = props;
-  const [dirty, setDirty] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const write = useChange(props, () => setEdited(true));
+  const dirty = edited || write.locked;
   const report = useEffectEvent(props.onDirty);
   useEffect(() => {
     if (!dirty) return undefined;
@@ -65,7 +67,6 @@ export function ReviewSheet(props: Props) {
     return () => report(false);
   }, [dirty]);
   const [leaving, setLeaving] = useState(false);
-  const write = useChange(props, () => setDirty(true));
   const query = useQuery({
     queryKey: ["attendance-register", unit, classGroup.id, day],
     queryFn: () => preview(unit, classGroup.id, day),

@@ -381,6 +381,44 @@ func TestRecapHoldsAnAcceptedDayUntilVoid(t *testing.T) {
 	totals(t, "voided holiday", w.recap("principal", "homeroom_a", "view")["a1"], map[string]any{"expected": 4, "recorded": 4, "held": 0, "missing": 0, "sakit": 4, "complete": true})
 }
 
+func TestAttendanceCalendarReconfirmation(t *testing.T) {
+	t.Parallel()
+	w := newReviewWorld(t)
+	const day = "2027-02-12"
+	group := "homeroom_a"
+	seven := []string{"a1", "a2", "desk"}
+	register := w.enter("principal", group, day, seven, nil)
+	original := w.preview("principal", group, day)
+	propose := func(date string, confirmed bool) *httptest.ResponseRecorder {
+		return w.call(w.subjects["operator"], "POST", "/setting/policy-changes", fmt.Sprintf(`{"key":"attendance.calendar_confirmed","value":{"boolean":%t},"effectiveFrom":%q,"reason":"Kalender sekolah"}`, confirmed, date))
+	}
+	confirm := func(date string, confirmed bool) {
+		t.Helper()
+		id := w.id(w.must(propose(date, confirmed), 201))
+		w.must(w.call(w.cards.head, "POST", "/setting/policy-changes/"+id.String()+"/approve", `{}`), 200)
+	}
+	blocked := func() {
+		t.Helper()
+		w.refused(w.call(w.cards.head, "GET", "/attendance/class-groups/"+w.cards.classA+"/register-preview?day="+day, ""), 409, "attendance-calendar-unconfirmed")
+		void := w.body(group, day, original["basis"], `,"kind":"void","reason":"calendar_change"`)
+		w.refused(w.call(w.cards.head, "POST", "/attendance/registers/"+fmt.Sprint(register["id"])+"/correction-requests", void, "If-Match", `"1"`), 409, "attendance-calendar-unconfirmed")
+		for _, who := range []string{"principal", "operator", group} {
+			totals(t, who, w.recap(who, group, "view")["a1"], map[string]any{"held": 1, "complete": false})
+		}
+	}
+	confirm(day, false)
+	blocked()
+	confirm(day, true)
+	if w.preview("principal", group, day)["accepted"] == nil {
+		t.Fatal("same-day reconfirmation did not restore the recorded day")
+	}
+	confirm(day, false)
+	w.clock.now = w.clock.now.AddDate(0, 0, 1)
+	w.refused(propose(day, true), 422, "effective-date-passed")
+	confirm("2027-02-13", true)
+	blocked()
+}
+
 func TestVoidedRegisterStopsLeaveCorrection(t *testing.T) {
 	t.Parallel()
 	w := newReviewWorld(t)

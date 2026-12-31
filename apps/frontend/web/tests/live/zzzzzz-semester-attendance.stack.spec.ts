@@ -228,6 +228,8 @@ test("held and late days are settled by request and the semester recap follows",
   expect(own.status()).toBe(403);
 
   await openAttendance(principal, unit);
+  await principal.getByRole("tab", { name: "Semester" }).click();
+  await expect(principal).toHaveURL(/tampilan=semester/);
   await principal.getByRole("tab", { name: "Tinjauan" }).click();
   await shot(principal, "4-menunggu");
   await principal
@@ -236,6 +238,30 @@ test("held and late days are settled by request and the semester recap follows",
     .click();
   const decide = principal.getByRole("dialog");
   await expect(decide.getByText(newcomer)).toBeVisible();
+  const decisionPath = `**/attendance/correction-requests/${asked.id}/decide`;
+  await principal.route(decisionPath, (route) => route.abort("internetdisconnected"), { times: 1 });
+  await decide.getByRole("button", { name: "Tolak" }).click();
+  const retry = decide.getByRole("button", { name: "Kirim ulang" });
+  await expect(retry).toBeVisible();
+  await principal.goBack();
+  const confirm = principal.getByRole("alertdialog");
+  await confirm.getByRole("button", { name: "Tetap di sini" }).click();
+  await expect(retry).toBeVisible();
+  await expect(principal).toHaveURL(/tampilan=tinjauan/);
+  await principal.goBack();
+  await confirm.getByRole("button", { name: "Tinggalkan" }).click();
+  await expect(decide).toBeHidden();
+  await expect(principal.getByRole("tab", { name: "Semester" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await principal.goForward();
+  await principal
+    .getByRole("main")
+    .getByRole("button", { name: /Diajukan oleh Wati/ })
+    .click();
+  await expect(decide.getByText(newcomer)).toBeVisible();
+  await expect(retry).toHaveCount(0);
   await shot(principal, "5-putuskan");
   await decide.getByRole("button", { name: "Setujui" }).click();
   await expect(principal.getByText("Pengajuan disetujui")).toBeVisible();

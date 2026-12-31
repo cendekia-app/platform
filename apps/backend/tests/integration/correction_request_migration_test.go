@@ -3,20 +3,22 @@
 package integration
 
 import (
+	"errors"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"github.com/cendekia-app/platform/apps/backend/modules/attendance"
 )
 
 // attendanceSchema describes every object of the attendance schema: columns, constraints, indexes, row security,
 // policies, grants and functions.
 const attendanceSchema = `SELECT string_agg(line, E'\n' ORDER BY line) FROM (
-    SELECT concat_ws(' ', 'column', c.relname, a.attnum, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attacl) AS line
+    SELECT concat_ws(' ', 'column', c.relname, row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum), a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attacl) AS line
       FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
      WHERE c.relnamespace = 'attendance'::regnamespace AND c.relkind IN ('r', 'v') AND a.attnum > 0 AND NOT a.attisdropped
     UNION ALL SELECT concat_ws(' ', 'table', relname, relowner::regrole, relrowsecurity, relforcerowsecurity, relacl) FROM pg_class
@@ -34,26 +36,26 @@ const attendanceSchema = `SELECT string_agg(line, E'\n' ORDER BY line) FROM (
 func TestCorrectionRequestMigrationRunsAgain(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDatabase(t)
-	migrate(t, d.OwnerURL, attendance.Module)
-	file, err := os.ReadFile("../../modules/attendance/migrations/0006_add_correction_request.sql")
+	migrate(t, d.OwnerURL)
+	ctx := t.Context()
+	if _, err := d.Owner.Exec(ctx, "CREATE SCHEMA attendance"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := pgx.ParseConfig(d.OwnerURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	up, down, ok := strings.Cut(string(file), "-- +goose Down")
-	if !ok {
-		t.Fatal("the migration has no way down")
+	cfg.RuntimeParams["search_path"] = "attendance"
+	conn := stdlib.OpenDB(*cfg)
+	t.Cleanup(func() { _ = conn.Close() })
+	provider, err := goose.NewProvider(goose.DialectPostgres, conn, os.DirFS("../../modules/attendance/migrations"), goose.WithTableName("attendance.goose_db_version"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	run := func(name, sql string) {
+	up := func(version int64) {
 		t.Helper()
-		err := pgx.BeginFunc(t.Context(), d.Owner, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(t.Context(), "SET LOCAL search_path = attendance"); err != nil {
-				return err
-			}
-			_, err := tx.Exec(t.Context(), sql)
-			return err
-		})
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
+		if _, err := provider.UpTo(ctx, version); err != nil {
+			t.Fatal(err)
 		}
 	}
 	read := func(sql string) string {
@@ -69,23 +71,56 @@ func TestCorrectionRequestMigrationRunsAgain(t *testing.T) {
     VALUES ($1,$2,$2,$2,'2027-02-08',$2,$3,$2,$4,repeat('0',64),repeat('1',64),
      '[{"status":"hadir","late":false,"studentId":"00000000-0000-7000-8000-000000000001"}]',$5,$6,'2027-02-11',now())`
 	unit := value.NewID()
-	for _, r := range []struct {
-		number int
-		reason string
-		voided bool
-	}{{1, "", false}, {2, "roster_change", true}} {
-		if _, err := d.Owner.Exec(t.Context(), revision, value.NewID(), unit, r.number, r.reason+"key", r.reason, r.voided); err != nil {
+	add := func(number int, reason string, voided bool) {
+		t.Helper()
+		if _, err := d.Owner.Exec(ctx, revision, value.NewID(), unit, number, reason+"key", reason, voided); err != nil {
 			t.Fatal(err)
 		}
 	}
 	const kept = `SELECT string_agg(r::text, E'\n' ORDER BY revision) FROM attendance.register_revision r`
+	up(5)
+	original := read(attendanceSchema)
+	up(6)
+	add(1, "", false)
+	add(2, "entry_error", false)
 	schema, revisions := read(attendanceSchema), read(kept)
-	run("down", down)
-	run("up again", up)
-	if again := read(attendanceSchema); again != schema {
-		t.Errorf("the schema differs after running again:\n%s\n\n%s", schema, again)
+	if _, err := provider.Down(ctx); err != nil {
+		t.Fatal(err)
 	}
-	if again := read(kept); again != revisions {
-		t.Errorf("the revisions differ:\n%s\n%s", revisions, again)
+	if read(attendanceSchema) != original {
+		t.Error("Down did not restore migration 0005's schema")
 	}
+	up(6)
+	if read(attendanceSchema) != schema || read(kept) != revisions {
+		t.Fatal("re-up changed schema or revisions")
+	}
+	const requests = `SELECT coalesce(string_agg(r::text, E'\n' ORDER BY id),'') FROM attendance.correction_request r`
+	refused := func(reason string) {
+		t.Helper()
+		before, queue := read(kept), read(requests)
+		_, err := provider.Down(ctx)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "55000" {
+			t.Fatalf("%s: want preflight refusal, got %v", reason, err)
+		}
+		if read(attendanceSchema) != schema || read(kept) != before || read(requests) != queue {
+			t.Fatalf("%s: refusal changed schema, revisions or requests", reason)
+		}
+	}
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO attendance.correction_request
+ (id,unit_id,register_id,class_group_id,school_day,semester_id,base_revision,kind,reason,basis,maker_id,request_key,fingerprint,created_at)
+ VALUES ($1,$2,$2,$2,'2027-02-08',$2,2,'void','entry_error',repeat('1',64),$2,'key',repeat('0',64),now())`, value.NewID(), unit); err != nil {
+		t.Fatal(err)
+	}
+	refused("recorded request")
+	if _, err := d.Owner.Exec(ctx, `DELETE FROM attendance.correction_request WHERE unit_id=$1`, unit); err != nil {
+		t.Fatal(err)
+	}
+	add(3, "roster_change", false)
+	refused("new reason")
+	if _, err := d.Owner.Exec(ctx, `DELETE FROM attendance.register_revision WHERE unit_id=$1 AND revision=3`, unit); err != nil {
+		t.Fatal(err)
+	}
+	add(3, "reviewed_evidence", true)
+	refused("voided revision")
 }
