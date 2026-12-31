@@ -49,7 +49,9 @@ from the Contract, Data and Behaviour sections below, this part is what is built
   of each class day, the dated class placements and the calendar of each day. A school day without a register is
   missing. A register whose class or calendar changed since is held. Neither, nor a closed day, is ever an absence. A
   pupil who changed class keeps the days from both. A day before the school confirmed its calendar is not expected. A
-  recap is complete when the pupil has at least one expected day and none missing or held.
+  recap is complete when the pupil has at least one expected day and none missing or held. If the calendar closes
+  a previously recorded day, each pupil marked that day remains expected and held once, without an absence, until
+  an approved void removes the closed day from both counts. A closed day without a register adds nothing.
 - **Recap.** `GET /semester-recaps?semesterId&classGroupId` returns one document with the pupils whose last placement
   in the semester, up to today, is that class. It is not paged: a class is one document, as the monthly recap is. The
   principal, an operator of the unit and the class's homeroom teacher read it (0005), with NIS and NISN for the transfer

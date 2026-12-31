@@ -48,12 +48,14 @@ type ClassDate struct {
 }
 
 // Tally counts every pupil's school days, from the class each was in on each day. It is the one calculation behind the
-// semester recap, the report card and the foundation's coverage. A closed day counts nothing; a day without a register,
+// semester recap, the report card and the foundation's coverage. A day without a register,
 // or with a voided one, is missing; a register whose facts changed is held. None of those is an absence.
 func Tally(days []SchoolDay, latest map[ClassDate]*Revision) map[value.ID]Totals {
 	out := map[value.ID]Totals{}
+	closed := map[value.Date]SchoolDay{}
 	for _, day := range days {
 		if !day.Open {
+			closed[day.Date] = day
 			continue
 		}
 		for class, pupils := range day.Rosters {
@@ -78,7 +80,32 @@ func Tally(days []SchoolDay, latest map[ClassDate]*Revision) map[value.ID]Totals
 			}
 		}
 	}
+	holdClosed(out, closed, latest)
 	return out
+}
+
+// A register invalidated by a closure keeps its original pupils under review until a void removes the day.
+func holdClosed(out map[value.ID]Totals, closed map[value.Date]SchoolDay, latest map[ClassDate]*Revision) {
+	seen := map[value.Date]map[value.ID]bool{}
+	for key, r := range latest {
+		day, ok := closed[key.Day]
+		if !ok || r == nil || r.Voided || r.Basis == day.Facts(key.Class).Basis() {
+			continue
+		}
+		if seen[key.Day] == nil {
+			seen[key.Day] = map[value.ID]bool{}
+		}
+		for _, mark := range r.Marks {
+			if seen[key.Day][mark.Student] {
+				continue
+			}
+			seen[key.Day][mark.Student] = true
+			t := out[mark.Student]
+			t.Expected++
+			t.Held++
+			out[mark.Student] = t
+		}
+	}
 }
 
 // Complete reports whether a pupil's totals are official: they had school days, and none is missing or held.

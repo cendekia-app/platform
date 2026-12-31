@@ -67,7 +67,8 @@ const sheets = async (base: string) => {
   await downloadTable({ header: ["Nama"], rows: [["Ani"]] }, base, "xlsx");
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
-  await book.xlsx.load(await saved!.arrayBuffer());
+  if (!saved) throw new Error("The workbook download did not supply a Blob");
+  await book.xlsx.load(await saved.arrayBuffer());
   return book.worksheets.map(({ name }) => name);
 };
 

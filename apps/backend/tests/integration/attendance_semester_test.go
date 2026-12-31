@@ -93,7 +93,11 @@ func (w reviewWorld) recap(who, class, purpose string) map[string]map[string]any
 // recapClasses names the classes a person may pick a recap of; each row holds a name and an ID, nothing more.
 func (w reviewWorld) recapClasses(who string) []string {
 	w.t.Helper()
-	items := rows(w.must(w.call(w.subjects[who], "GET", "/attendance/semester-recaps/classes?semesterId="+w.cards.semester, ""), 200), "items")
+	response := w.call(w.subjects[who], "GET", "/attendance/semester-recaps/classes?semesterId="+w.cards.semester, "")
+	if response.Header().Get("Cache-Control") != "private, no-store" {
+		w.t.Error("recap class list must not be cached")
+	}
+	items := rows(w.must(response, 200), "items")
 	names := make([]string, 0, len(items))
 	for _, row := range items {
 		if len(row) != 2 || row["id"] == nil {
@@ -356,6 +360,25 @@ func openNextAttendanceYear(w attendanceWorld) {
 	year := value.NewID()
 	w.exec(`INSERT INTO roster.school_year(id,unit_id,name,starts_on,ends_on,status) VALUES ($1,$2,'2027/2028','2027-07-01','2028-06-30','active')`, year, w.unit)
 	w.exec(`INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,1,'2027-07-12','2027-12-18')`, value.NewID(), w.unit, year)
+}
+
+func TestRecapHoldsAnAcceptedDayUntilVoid(t *testing.T) {
+	t.Parallel()
+	w := newReviewWorld(t)
+	seven := []string{"a1", "a2", "desk"}
+	for _, day := range []string{"2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12"} {
+		w.enter("principal", "homeroom_a", day, seven, map[string]string{"a1": "sakit"})
+	}
+	const day = "2027-02-12"
+	w.policy("holidays", `{"dates":["2027-02-12"]}`, day)
+	if held := w.held("principal"); len(held) != 1 || held[0]["day"] != day {
+		t.Fatal("closed register not under review")
+	}
+	totals(t, "awaiting review", w.recap("principal", "homeroom_a", "export")["a1"], map[string]any{"expected": 5, "recorded": 4, "held": 1, "missing": 0, "sakit": 4, "complete": false})
+	totals(t, "other class", w.recap("principal", "homeroom_b", "view")["b1"], map[string]any{"expected": 4, "held": 0, "missing": 4})
+	request := w.must(w.propose("principal", "homeroom_a", day, "void", "calendar_change", nil), 201)
+	w.must(w.decide("second", request, "approve"), 200)
+	totals(t, "voided holiday", w.recap("principal", "homeroom_a", "view")["a1"], map[string]any{"expected": 4, "recorded": 4, "held": 0, "missing": 0, "sakit": 4, "complete": true})
 }
 
 func TestVoidedRegisterStopsLeaveCorrection(t *testing.T) {

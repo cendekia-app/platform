@@ -172,10 +172,17 @@ function useChange({ unit, classGroup, day, onClose }: Props, edited: () => void
     onError: (error) => isClientError(error) && void refresh(),
   });
   const unanswered = mutation.isError && !isClientError(mutation.error);
+  const resend = () => unanswered && mutation.variables && mutation.mutate(mutation.variables);
+  const resume = useEffectEvent(resend);
+  useEffect(() => {
+    window.addEventListener("online", resume);
+    return () => window.removeEventListener("online", resume);
+  }, []);
   return {
     edited,
     send: (command: Change) => mutation.mutate(command),
-    resend: () => mutation.variables && mutation.mutate(mutation.variables),
+    resend,
+    locked: mutation.isPending || unanswered,
     busy: mutation.isPending,
     unanswered,
     refusal: mutation.isError && !unanswered ? mutation.error : null,
@@ -206,16 +213,19 @@ function ReasonSelect({
   label,
   value,
   options,
+  disabled,
   onChange,
 }: {
   label: string;
   value: Reason | "";
   options: readonly Reason[];
+  disabled: boolean;
   onChange: (reason: Reason) => void;
 }) {
   return (
     <Select
       aria-label={label}
+      disabled={disabled}
       placeholder={label}
       value={value}
       onValueChange={(next) => onChange(next as Reason)}
@@ -284,11 +294,12 @@ function Verdict({
       request: { id: request.id, version: request.version },
       body: { decision, reason },
     });
-  const waits = write.busy || write.unanswered;
+  const waits = write.locked;
   return (
     <>
       <ReasonSelect
         label={m.review_decision_reason()}
+        disabled={waits}
         value={reason}
         options={Object.keys(reasons) as Reason[]}
         onChange={(next) => {
@@ -371,6 +382,7 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
       {choose && (
         <Select
           aria-label={m.review_action()}
+          disabled={write.locked}
           placeholder={m.review_action()}
           value={kind ?? ""}
           onValueChange={(next) => {
@@ -391,7 +403,7 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
             draft={shown}
             accepted={saved}
             editing
-            locked={write.busy || write.unanswered}
+            locked={write.locked}
             onPick={(pupil, choice) => {
               write.edited();
               setProblem("");
@@ -403,6 +415,7 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
       {kind && (
         <ReasonSelect
           label={m.presence_reason()}
+          disabled={write.locked}
           value={reason}
           options={proposalReasons(kind)}
           onChange={(next) => {

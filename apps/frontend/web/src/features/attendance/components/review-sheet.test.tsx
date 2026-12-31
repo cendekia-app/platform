@@ -93,8 +93,8 @@ const original: RegisterPreview = {
   departed: [],
   pupils: [{ id: "a", name: "Murid Satu" }],
 };
-async function edit() {
-  vi.mocked(preview).mockResolvedValue(original);
+async function edit(data = original) {
+  vi.mocked(preview).mockResolvedValue(data);
   const close = vi.fn<() => void>();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -135,6 +135,34 @@ it.each(["mark", "reason"])("keeps an unsent %s until dismissal is confirmed", a
 });
 
 const send = () => screen.getByRole("button", { name: "Ajukan" });
+
+it("freezes an unanswered replacement and retries the same proposal on reconnect", async () => {
+  await edit({ ...original, accepted: undefined, setAside: register, stale: true });
+  await pick("Alasan koreksi", "Daftar murid berubah");
+  vi.mocked(change).mockRejectedValueOnce(new TypeError("offline")).mockResolvedValue(request);
+  fireEvent.click(send());
+  await screen.findByRole("button", { name: "Kirim ulang" });
+  expect(screen.getByRole("combobox", { name: "Yang diajukan" })).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "Alasan koreksi" })).toBeDisabled();
+  fireEvent.online(window);
+  await waitFor(() => expect(change).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(change).mock.calls[1]).toEqual(vi.mocked(change).mock.calls[0]);
+});
+
+it("retries an unanswered decision once and never replays a refused command", async () => {
+  open(false, true);
+  vi.mocked(change)
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockRejectedValueOnce(new ApiError(409, "Sudah diputuskan"));
+  fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+  await screen.findByRole("button", { name: "Kirim ulang" });
+  expect(screen.getByRole("combobox", { name: "Alasan keputusan" })).toBeDisabled();
+  fireEvent.online(window);
+  await screen.findByText("Sudah diputuskan");
+  expect(vi.mocked(change).mock.calls[1]).toEqual(vi.mocked(change).mock.calls[0]);
+  fireEvent.online(window);
+  expect(change).toHaveBeenCalledTimes(2);
+});
 
 it("requires a fresh choice and reason when an amendment conflicts with a closed day", async () => {
   await edit();

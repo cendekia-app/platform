@@ -51,6 +51,7 @@ func (s *Service) calendarDays(ctx context.Context, first, last value.Date) ([]d
 		}
 		confirmed = confirmed || cal.Confirmed
 		if !cal.Open(day) {
+			days = append(days, d.SchoolDay{Date: day})
 			continue
 		}
 		rosters := rostersOn(day, placed)

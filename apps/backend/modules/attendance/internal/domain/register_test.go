@@ -91,6 +91,23 @@ func TestTally(t *testing.T) {
 	}
 }
 
+func TestClosedDayHoldsEachRecordedPupilOnce(t *testing.T) {
+	pupil, other := value.NewID(), value.NewID()
+	date := day(t, "2027-02-12")
+	closed := SchoolDay{Date: date, Semester: value.NewID()}
+	latest := map[ClassDate]*Revision{}
+	for range 2 {
+		class := value.NewID()
+		accepted := Facts{Day: date, Semester: closed.Semester, Class: class, Open: true, Pupils: []value.ID{pupil}}
+		latest[ClassDate{class, date}] = &Revision{Basis: accepted.Basis(), Marks: []Mark{{Student: pupil, Status: "alpa"}}}
+	}
+	latest[ClassDate{value.NewID(), date}] = &Revision{Voided: true, Marks: []Mark{{Student: other, Status: "sakit"}}}
+	got := Tally([]SchoolDay{closed}, latest)
+	if len(got) != 1 || got[pupil] != (Totals{Expected: 1, Held: 1}) {
+		t.Error("a closed day should hold each recorded pupil once, without counting absences or voids")
+	}
+}
+
 func TestCoverageHidesSmallCounts(t *testing.T) {
 	pupils := func(n int, each Totals) map[value.ID]Totals {
 		out := map[value.ID]Totals{}

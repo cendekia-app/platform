@@ -1505,9 +1505,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -1625,9 +1623,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1730,9 +1726,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1860,9 +1854,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1991,9 +1983,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -2122,9 +2112,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -2242,9 +2230,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2344,9 +2330,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2434,9 +2418,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2757,9 +2739,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2847,9 +2827,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2952,9 +2930,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -3070,9 +3046,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -3174,9 +3148,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -3283,9 +3255,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -3380,9 +3350,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -3496,9 +3464,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -3609,9 +3575,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -3746,9 +3710,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -3895,9 +3857,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -4041,9 +4001,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -4147,9 +4105,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:

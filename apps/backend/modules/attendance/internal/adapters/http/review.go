@@ -105,7 +105,7 @@ type (
 		Body  Decision
 	}
 	requested struct {
-		Cache  string `header:"Cache-Control" enum:"private, no-store" doc:"Private attendance data cannot be cached."`
+		Cache  string `header:"Cache-Control" pattern:"^private, no-store$" doc:"Private attendance data cannot be cached."`
 		Body   CorrectionRequest
 		Replay string `header:"Idempotent-Replayed" enum:"true" doc:"True for an accepted retry."`
 	}
