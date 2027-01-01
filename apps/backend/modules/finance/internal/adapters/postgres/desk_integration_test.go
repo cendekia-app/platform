@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
@@ -20,6 +21,10 @@ type deskPeople struct {
 	calls    atomic.Int32
 }
 
+func (p *deskPeople) Student(ctx context.Context, id value.ID) (people.StudentInfo, error) {
+	scope, _ := tenancy.From(ctx)
+	return people.StudentInfo{ID: id, UnitID: scope.Unit, FullName: "Murid Uji", Status: "active"}, nil
+}
 func (p *deskPeople) GuardianAuthority(_ context.Context, _, g value.ID, on value.Date) (value.ID, value.Date, *value.Date, error) {
 	if g != p.guardian {
 		return value.ID{}, on, nil, people.ErrNotFound

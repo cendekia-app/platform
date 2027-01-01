@@ -56,7 +56,7 @@ export function CommandPalette() {
         onClick={() => setOpen(true)}
         aria-label={m.shell_search()}
         aria-keyshortcuts={hint.aria}
-        className="mr-1.5 flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-faint-foreground transition-colors outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:w-56 sm:bg-card sm:shadow-control xl:w-72"
+        className="mr-1.5 flex h-9 items-center justify-center gap-2 rounded-lg px-2.5 text-sm text-faint-foreground transition-colors outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:w-56 sm:bg-card sm:shadow-control xl:w-72 pointer-coarse:mr-0 pointer-coarse:h-11 pointer-coarse:min-w-11"
       >
         <MagnifyingGlassMini className="size-4 shrink-0" />
         <span className="hidden flex-1 truncate text-left sm:block">{m.shell_search()}</span>

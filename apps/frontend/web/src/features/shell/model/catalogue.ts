@@ -301,6 +301,8 @@ export type Feature = {
    * stays hidden.
    */
   permission: PermissionResource;
+  /** Reads of other resources that open the page too, for a person who may see only that part of it. */
+  reads?: readonly string[];
   /** Related writes available only when the primary resource is readable. */
   actions?: readonly string[];
   /** Lenses available on this page, from the prototype's lens matrix (ST-73.10). */
@@ -644,7 +646,13 @@ export const sections: readonly Section[] = [
         icon: FingerprintIcon,
         route: "/attendance/students",
         permission: "attendance.register",
-        actions: ["attendance.register.create", "attendance.correction.create"],
+        reads: ["attendance.semester_recap.read"],
+        actions: [
+          "attendance.register.create",
+          "attendance.correction.create",
+          "attendance.correction_request.create",
+          "attendance.correction_request.decide",
+        ],
         flag: "attendance.daily_register",
         lenses: ["kelola", "pantau", "kelas"],
       },
@@ -2077,6 +2085,15 @@ export const sections: readonly Section[] = [
         icon: BuildingsIcon,
         route: "/foundation-org/institutions",
         permission: "consolidation.overview",
+        flag: "consolidation.foundation",
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "attendance",
+        label: m.coverage_title,
+        icon: FingerprintIcon,
+        route: "/foundation-org/attendance",
+        permission: "attendance.foundation_report",
         flag: "consolidation.foundation",
         lenses: ["kelola", "pantau"],
       },

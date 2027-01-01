@@ -24,12 +24,14 @@ type reportWorld struct {
 
 func newReportWorld(t *testing.T, also ...string) reportWorld {
 	t.Helper()
-	w := reportWorld{savingsWorld: savingsWorldOn(t, nil, append(also, "academic", "grading", "attendance")...)}
+	return reportWorldFor(savingsWorldOn(t, nil, append(also, "academic", "grading", "attendance")...))
+}
+
+func reportWorldFor(school *savingsWorld) reportWorld {
+	school.t.Helper()
+	w := reportWorld{savingsWorld: school, semester: school.semesterID.String(), year: school.yearID.String()}
 	w.operator, w.head, w.home, w.classA = w.subjects["operator"], w.principal("kepala"), w.subjects["homeroom_a"], w.classes["homeroom_a"].String()
 	w.maths = w.member("maths", "teacher")
-	if err := w.db.Owner.QueryRow(t.Context(), `SELECT s.id::text,s.school_year_id::text FROM roster.semester s WHERE unit_id=$1 AND number=2`, w.unit).Scan(&w.semester, &w.year); err != nil {
-		t.Fatal(err)
-	}
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('grading.report_cards',$1,true),('roster.rollover',$1,true)`, w.unit)
 	return w
 }

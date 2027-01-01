@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import { DiscardDialog } from "~/components/desk/discard-dialog";
 import { CashWriteState } from "~/components/states/cash-write-state";
+import { ignoreHeldEnter } from "~/lib/held-enter";
 
 import { useCustodyChange } from "../hooks/use-custody";
 
@@ -63,6 +64,7 @@ function CashSheet({
         <form
           noValidate
           className="flex min-h-0 flex-1 flex-col"
+          onKeyDownCapture={ignoreHeldEnter}
           onSubmit={(event) => {
             event.preventDefault();
             onSubmit(event.currentTarget);

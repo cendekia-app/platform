@@ -197,8 +197,8 @@ var unbuilt = []string{
 var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0030", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0063", "0064", "0065", "0066", "0070", "0071", "0072", "0073", "0074", "0080", "0081", "0082", "0083", "0084", "0085", "0086"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
-// sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
-// rest of attendance (0022).
+// sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) and
+// the school reviews a semester (0022) before lesson registers and export jobs.
 var builtRows = []string{
 	"finance.gateway_bank_import.create", "finance.gateway_bank_import.read", "finance.gateway_payment.read",
 	"finance.collection_refund.read", "finance.collection_refund.create", "finance.collection_refund.decide",
@@ -207,6 +207,8 @@ var builtRows = []string{
 	"auth.guardian_pairing.confirm", "auth.guardian_account_link.read", "auth.guardian_account_link.revoke",
 	"communication.thread.read", "communication.thread.create", "communication.message.read", "communication.message.create",
 	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
+	"attendance.correction_request.read", "attendance.correction_request.create", "attendance.correction_request.decide",
+	"attendance.semester_recap.read", "attendance.foundation_report.read",
 }
 
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are

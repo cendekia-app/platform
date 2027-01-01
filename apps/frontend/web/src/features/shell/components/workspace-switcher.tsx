@@ -1,5 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@cendekia/ui/components/dialog";
+import {
   Menu,
   MenuContent,
   MenuLabel,
@@ -7,8 +14,9 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@cendekia/ui/components/menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@cendekia/ui/components/popover";
 import { cn } from "@cendekia/ui/lib/utils";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import type { WorkspaceUnit } from "../model/shell-repository";
@@ -27,7 +35,7 @@ import {
 const overview = "";
 
 const trigger =
-  "group flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm outline-none transition-colors hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover";
+  "group flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm outline-none transition-colors hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover max-sm:h-11 pointer-coarse:h-11";
 
 /**
  * The workspace as one line in the top bar (spec 0031 FR-008): yayasan / lembaga. Someone who acts across units
@@ -49,7 +57,9 @@ export function WorkspaceSwitcher() {
       <span className="flex shrink-0 max-sm:hidden">
         <OrgTile icon={unit ? AcademicCapOutline : Squares2X2Micro} size="xs" />
       </span>
-      <span className="truncate font-medium">{unitName}</span>
+      <span className="line-clamp-2 font-medium wrap-anywhere sm:block sm:truncate">
+        {unitName}
+      </span>
     </>
   );
 
@@ -67,7 +77,7 @@ export function WorkspaceSwitcher() {
       )}
 
       {units.length + (withOverview ? 1 : 0) < 2 ? (
-        <span className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm">{unitLabel}</span>
+        <SingleUnit key={unitName} name={unitName} />
       ) : (
         <UnitMenu
           label={unitLabel}
@@ -80,6 +90,63 @@ export function WorkspaceSwitcher() {
         />
       )}
     </nav>
+  );
+}
+
+function SingleUnit({ name }: { name: string }) {
+  const [clipped, setClipped] = useState(false);
+  function observe(text: HTMLSpanElement | null) {
+    if (!text) return undefined;
+    const measure = () =>
+      setClipped(text.scrollHeight > text.clientHeight || text.scrollWidth > text.clientWidth);
+    if (typeof ResizeObserver === "undefined") {
+      measure();
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }
+  const content = (
+    <>
+      <span className="flex shrink-0 max-sm:hidden">
+        <OrgTile icon={AcademicCapOutline} size="xs" />
+      </span>
+      <span ref={observe} className="line-clamp-2 font-medium wrap-anywhere sm:block sm:truncate">
+        {name}
+      </span>
+    </>
+  );
+  if (!clipped)
+    return (
+      <span className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm max-sm:h-11">
+        {content}
+      </span>
+    );
+  const button = (
+    <button type="button" className={cn(trigger, "text-left")}>
+      {content}
+    </button>
+  );
+  if (typeof ResizeObserver === "undefined")
+    return (
+      <Dialog>
+        <DialogTrigger asChild>{button}</DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle className="wrap-anywhere">{name}</DialogTitle>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+    );
+  return (
+    <Popover>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
+      <PopoverContent align="start" aria-label={name} className="w-72">
+        <span className="block text-sm wrap-anywhere">{name}</span>
+      </PopoverContent>
+    </Popover>
   );
 }
 

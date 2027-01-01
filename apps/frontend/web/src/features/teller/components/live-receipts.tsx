@@ -67,11 +67,9 @@ function SlipName({ receipt }: { receipt: Receipt }) {
     <span className="flex min-w-0 flex-col gap-1 wrap-anywhere">
       {receipt.studentName}
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground">
-        {receipt.className && (
-          <span>
-            {m.teller_group()} {receipt.className}
-          </span>
-        )}
+        <span>
+          {receipt.className ? `${m.teller_group()} ${receipt.className}` : m.teller_no_class()}
+        </span>
         <span>
           <span className="sr-only">{m.teller_receipt_number()} </span>
           <span>{receipt.number}</span>
@@ -202,7 +200,7 @@ function ReceiptSheet({ receipt, onClose }: { receipt: Receipt; onClose: () => v
             visual={<Avatar aria-hidden name={receipt.studentName} size="lg" />}
             title={receipt.studentName}
             status={status}
-            facts={receipt.className && <Tag>{receipt.className}</Tag>}
+            facts={<Tag>{receipt.className ?? m.teller_no_class()}</Tag>}
             figureLabel={m.teller_amount()}
             figure={formatRupiah(receipt.amount)}
           />

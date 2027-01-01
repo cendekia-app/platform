@@ -1,7 +1,6 @@
 import type { Export } from "@cendekia/api-client/importer";
 import { formatDateTime, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
@@ -11,6 +10,7 @@ import {
   BooksIcon,
   CalendarBlankIcon,
   ChartBarIcon,
+  CaretDownIcon,
   CloudArrowDownIcon,
   DownloadSimpleIcon,
   FileZipIcon,
@@ -20,6 +20,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -53,6 +54,64 @@ export function SchoolCopyPage({ unit }: { unit: string | null }) {
   );
 }
 
+const reasons = [
+  [
+    m.copy_restricted,
+    [m.copy_aid_reason, m.copy_notes_reason, m.copy_messages_reason, m.copy_identity_reason],
+  ],
+  [m.copy_security, [m.copy_security_reason, m.copy_checks_reason]],
+  [m.copy_derived, [m.copy_derived_reason]],
+  [
+    m.copy_system,
+    [
+      m.copy_counters_reason,
+      m.copy_period_reason,
+      m.copy_work_reason,
+      m.copy_service_reason,
+      m.copy_integrations_reason,
+      m.copy_platform_reason,
+    ],
+  ],
+] as const;
+
+function Exclusions() {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  return (
+    <div className="border-t px-5 pt-4 text-sm">
+      <h3 className="font-medium">{m.copy_left_out()}</h3>
+      <p className="mt-1">{m.copy_nik()}</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {[m.copy_no_secrets, m.copy_no_notes, m.copy_no_messages].map((line) => (
+          <li key={line()}>{line()}</li>
+        ))}
+      </ul>
+      <Button
+        variant="link"
+        className="my-2 min-h-11"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {m.copy_reasons()}
+        <CaretDownIcon aria-hidden className={expanded ? "rotate-180" : undefined} />
+      </Button>
+      <div id={id} hidden={!expanded} className="max-w-prose space-y-4 pb-4">
+        {reasons.map(([title, lines]) => (
+          <div key={title()}>
+            <h4 className="font-medium">{title()}</h4>
+            <ul className="mt-1 list-disc space-y-2 pl-5 text-muted-foreground">
+              {lines.map((line) => (
+                <li key={line()}>{line()}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SchoolCopy({ unit }: { unit: string }) {
   const client = useQueryClient();
   const withProof = useWithProof();
@@ -78,17 +137,7 @@ function SchoolCopy({ unit }: { unit: string }) {
   );
   return (
     <Page>
-      <PageHeader
-        title={m.nav_data_export()}
-        actions={<span className="contents max-sm:hidden">{make}</span>}
-      />
-      {making.failure && (
-        <Block>
-          <p role="alert" className="text-sm text-destructive-ink">
-            {making.failure}
-          </p>
-        </Block>
-      )}
+      <PageHeader title={m.nav_data_export()} />
       <Block>
         <Card>
           <CardHeader icon={<CloudArrowDownIcon />} title={m.copy_history()} />
@@ -129,10 +178,21 @@ function SchoolCopy({ unit }: { unit: string }) {
               </li>
             ))}
           </ul>
-          <p className="border-t px-5 py-3 text-sm text-muted-foreground">{m.copy_left_out()}</p>
+          <div className="border-t px-5 py-4 text-sm">
+            <h3 className="font-medium">{m.copy_sensitive()}</h3>
+            <p className="mt-1 max-w-prose">{m.copy_sensitive_detail()}</p>
+          </div>
+          <Exclusions />
+          <div className="flex flex-col items-stretch gap-2 px-5 pt-1 pb-5 sm:items-end">
+            {making.failure && (
+              <p role="alert" className="text-sm text-destructive-ink">
+                {making.failure}
+              </p>
+            )}
+            {make}
+          </div>
         </Card>
       </Block>
-      <ActionDock>{make}</ActionDock>
     </Page>
   );
 }

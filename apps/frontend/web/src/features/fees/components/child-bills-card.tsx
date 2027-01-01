@@ -1,9 +1,9 @@
-import type { ChildBill } from "@cendekia/api-client/finance";
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { ReceiptIcon } from "@phosphor-icons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -14,14 +14,26 @@ import { dayText } from "../model/periods";
 import { BillDialog } from "./bill-dialog";
 
 const icon = <ReceiptIcon />;
+
+/**
+ * The child's bills, once the school has confirmed that it shows them. Until then nothing here names fees: a refusal, a
+ * failure and a slow answer look alike, and an address that points here gets the portal's ordinary empty card.
+ */
 export function ChildBillsCard({ child }: { child: string }) {
   const query = useInfiniteQuery(billsQuery(child));
-  const [selected, select] = useState<ChildBill>();
-  const first = query.data?.pages[0];
-  if (query.isPending || first === null) return null;
-  const items = query.data?.pages.flatMap((page) => page?.items ?? []) ?? [];
+  const [selected, select] = useState<string>();
+  const pages = query.data?.pages;
+  if (!pages || pages.includes(null))
+    return !query.isPending && window.location.hash === "#child-bills" ? (
+      <Card>
+        <EmptyState title={m.my_children_none()} />
+      </Card>
+    ) : null;
+  const [first] = pages;
+  const items = pages.flatMap((page) => page?.items ?? []);
+  const current = items.find((bill) => bill.id === selected);
   return (
-    <Card aria-label={m.fee_online_child()}>
+    <Card aria-label={m.fee_online_child()} data-bills="">
       <CardHeader icon={icon} title={m.fee_online_child()} />
       <CardBody>
         {query.isError ? (
@@ -51,7 +63,7 @@ export function ChildBillsCard({ child }: { child: string }) {
                     </span>
                   </div>
                   {(bill.instructionId || (first?.canPay && bill.balance > 0)) && (
-                    <Button className="min-h-11" onClick={() => select(bill)}>
+                    <Button className="min-h-11" onClick={() => select(bill.id)}>
                       {bill.instructionId ? m.fee_online_details() : m.fee_online_choose()}
                     </Button>
                   )}
@@ -69,10 +81,10 @@ export function ChildBillsCard({ child }: { child: string }) {
             )}
           </>
         )}
-        {selected && (
+        {current && (
           <BillDialog
             child={child}
-            bill={items.find((bill) => bill.id === selected.id) ?? selected}
+            bill={current}
             canPay={!!first?.canPay}
             close={() => {
               select(undefined);

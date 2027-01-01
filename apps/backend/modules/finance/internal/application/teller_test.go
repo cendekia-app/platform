@@ -44,3 +44,23 @@ func TestTellerRules(t *testing.T) {
 		t.Fatal(err, f.calls)
 	}
 }
+
+func TestTellerClasslessRules(t *testing.T) {
+	staff := value.NewID()
+	classless := application.Access{Role: "teller", Staff: staff, Classless: true}
+	if got, err := classless.TellerClass(); err != nil || got != (value.ID{}) {
+		t.Fatalf("verified classless teller: %v %v", got, err)
+	}
+	treasurer := application.Access{Role: "treasurer", Staff: staff, Classless: true}
+	if got, err := treasurer.TellerClass(); err != nil || got != (value.ID{}) {
+		t.Fatalf("verified classless treasurer: %v %v", got, err)
+	}
+	for _, a := range []application.Access{
+		{Role: "homeroom_teacher", Staff: staff, Classless: true},
+		{Role: "teller", Staff: staff, Classes: []value.ID{{}}},
+	} {
+		if _, err := a.TellerClass(); !errors.Is(err, domain.ErrForbidden) && !errors.Is(err, domain.ErrNotRegistered) {
+			t.Fatalf("unexpected %+v: %v", a, err)
+		}
+	}
+}

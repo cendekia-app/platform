@@ -16,6 +16,7 @@ const record: AidRecord = {
   decision: "pending",
 };
 const batch = { source: record.source, period: "2027", decidedOn: "2027-02-01" };
+const rows = (...nisn: string[]) => nisn.map((one) => ({ nisn: one, amount: 450000 }));
 
 describe("aid register", () => {
   it("guesses no step from another (AC-009)", () => {
@@ -45,7 +46,6 @@ describe("aid register", () => {
   });
 
   it("says why a row cannot be saved (AC-012)", () => {
-    const rows = (...nisn: string[]) => nisn.map((one) => ({ nisn: one, amount: 450000 }));
     const why = (nisn: string[], records = [record], on = batch) =>
       matchResult(rows(...nisn), records, on).map((found) => found.refusal);
     expect(why([record.nisn])).toEqual([undefined]);

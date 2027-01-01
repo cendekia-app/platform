@@ -102,7 +102,7 @@ func anyCovers(notices []Leave, day value.Date) bool {
 func (l Leave) ToCheck(registers map[value.Date]*Revision, today value.Date) []value.Date {
 	out := []value.Date{}
 	for day := l.First; !day.After(l.Last); day = day.AddDays(1) {
-		if r := registers[day]; r != nil && !today.After(r.Deadline) && r.marks(l.Student, "alpa") {
+		if r := registers[day]; r != nil && !r.Voided && !today.After(r.Deadline) && r.marks(l.Student, "alpa") {
 			out = append(out, day)
 		}
 	}

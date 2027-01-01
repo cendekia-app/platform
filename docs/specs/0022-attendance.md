@@ -1,17 +1,17 @@
 # 0022. Attendance
 
-Status: Adopted for build under Fariz's delegation, 2026-12-23; awaiting his review
+Status: Adopted for build under Fariz's delegation, 2026-12-30; awaiting his review
 Owner: Fariz
 Lane: 3
 Release: v0.4.0
 Epics: EP-28
 Modules: attendance, roster, people, access, entitlement, setting, audit, privacy, notify, org, document
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0010, 0015
-Updated: 2026-12-23
+Updated: 2026-12-30
 
 ## Daily build boundary
 
-This section governs the first release candidate. The extended requirements and schemas below describe subsequent
+This section governs the first release candidate, in two parts: daily entry, then the semester part below. The extended requirements and schemas below describe subsequent
 work wherever they go beyond this boundary. Keep the attendance entitlement and `attendance.daily_register` off
 until the school confirms its calendar and the access and offline checks pass.
 
@@ -36,9 +36,68 @@ until the school confirms its calendar and the access and offline checks pass.
   principal may, and the audit entry carries `late_entry`. A correction closes on the deadline stored at first entry.
 - A register whose class or calendar later changes is held. It counts as held in the recap, never as absence, and
   cannot be edited until review exists.
-- Refuse late corrections until independent review exists. Never alter an accepted revision in place. Defer lesson
-  registers, grading, exports, foundation aggregates and parent communication. A parent receives no notice or
-  inference about a child's attendance. Collect no face, location, medical notes or free-text explanation.
+- Never alter an accepted revision in place. A parent receives no notice or inference about a child's attendance.
+  Collect no face, location, medical notes or free-text explanation. Lesson registers, guardian notices, the encrypted
+  offline queue and the ministry's own workbook layout stay deferred.
+
+### Semester recap, late corrections, held registers and board coverage (#988)
+
+This part builds FR-003, FR-004, FR-006, FR-007, FR-011 (manual workbook only), FR-012 and FR-013. Where it differs
+from the Contract, Data and Behaviour sections below, this part is what is built.
+
+- **One calculation.** The semester recap, the report card and the board count the same way, from the latest revision
+  of each class day, the dated class placements and the calendar of each day. A school day without a register is
+  missing. A register whose class or calendar changed since is held. Neither, nor a closed day, is ever an absence. A
+  pupil who changed class keeps the days from both. A day before the school confirmed its calendar is not expected. A
+  recap is complete when the pupil has at least one expected day and none missing or held. If the calendar closes
+  a previously recorded day, each pupil marked that day remains expected and held once, without an absence, until
+  an approved void removes the closed day from both counts. A closed day without a register adds nothing.
+- **Recap.** `GET /semester-recaps?semesterId&classGroupId` returns one document with the pupils whose last placement
+  in the semester, up to today, is that class. It is not paged: a class is one document, as the monthly recap is. The
+  principal, an operator of the unit and the class's homeroom teacher read it (0005), with NIS and NISN for the transfer
+  to e-Rapor. An operator cannot open registers, the held-day queue or requests. Once the school year is closed its homeroom teacher
+  loses the recap (0028 FR-008); the principal and the operator keep it. The read is audited before disclosure. The
+  report card reads the same numbers through `attendance.Absences`.
+- **Calendar withdrawn (FR-004, FR-006).** For a recorded date before today whose calendar is no longer confirmed,
+  the audited recap view includes `unconfirmedDays` for the selected class: date and latest non-voided marks
+  (student ID, name, status, late) labelled **Kalender belum terkonfirmasi**. The principal and operator see their
+  school only. A homeroom teacher must also lead that class today and on the recorded date, in a non-closed year.
+  This is history only, separate from the ending cohort. It adds no verified days or absences to totals, report
+  cards or downloads. Show unavailable counts as dashes, not zeros. Omit the history from `purpose=export`.
+  No preview, entry, edit, approval or void is possible while unconfirmed. Same-day reconfirmation follows 0010;
+  no backdating or rewriting history (FR-007, BR-001).
+- **Picking a class.** `GET /semester-recaps/classes?semesterId` returns the name and ID of each class whose recap the
+  caller may read, under `attendance.semester_recap.read` and the same rules. That permission alone also shows the
+  attendance page in the menu, which then holds only the semester recap.
+- **Workbook.** The browser builds it from a fresh read with `purpose=export`, audited as an export, with the app's own
+  spreadsheet helper. There is no export job, stored file or link. The first sheet has **No**, **Nama Siswa**,
+  **NISN**, **NIS**, **Sakit**, **Izin**, **Tanpa Keterangan**, with identity as text and blank totals for an
+  incomplete pupil. A second sheet lists the incomplete pupils and why. The columns follow the guides named under
+  Calculations, exports and reporting: not checked, the guides were not opened for this change.
+- **Late corrections.** After the stored deadline, `POST /registers/{registerId}/correction-requests` (kind `amend`,
+  full class, reason code) records a proposal. A principal other than its maker decides it at
+  `POST /correction-requests/{correctionRequestId}/decide`; the database also refuses the same account. Two accounts of
+  one person count as one (`422 same-person-refused`, 0005 FR-024). Approval appends a revision; the earlier ones stay. A proposal whose register or class facts
+  changed meanwhile becomes `stale` (200, nothing applied). One request per register may be pending.
+- **Held registers.** `GET /held-registers?semesterId` lists class days that are held or voided. A request of kind
+  `rebase` replaces the register with marks for today's roster of that day; `void` sets it aside, and an open day then
+  counts as missing until a replacement is approved. The homeroom teacher or the principal proposes, and a principal
+  other than the maker decides, so a school with one principal can still release a register.
+- The register preview returns the set-aside register and its marks for review, and the pending request. It replaces
+  `GET /registers/{registerId}`. For a pending replacement, the principal also sees which pupils left the class and
+  what their old marks were. These pupils are not added to the current roster.
+- **Closed years.** Requests and held-day lists report `yearClosed`. A principal other than the maker may only reject
+  a pending request, with the usual reason and audit entry. This never changes a revision, recap or report card.
+  A principal can still read the held-day list, not open the register. No one can approve, replace or void it.
+- **Board.** `GET /foundation/monthly-reports?month` returns, per readable entitled unit, only register coverage:
+  expected, recorded, missing and held pupil-days. No pupil, class or absence category leaves the school. A month is
+  `pending` until the seventh day of the next month. A unit is `suppressed` when fewer than five pupils are expected,
+  or when recorded, missing or held is above zero and covers fewer than five pupil-days or five pupils. `off` means the
+  daily register is not switched on, `unconfirmed` that no day of the month had a confirmed calendar. Nothing is
+  stored: no absence category is released, so there is no earlier disclosure to protect.
+- Every figure is computed on read. There are no projection, watermark, dirty-range or job tables. The new table is
+  `attendance.correction_request`; `register_revision` gains `voided` and two reason codes (`roster_change`,
+  `calendar_change`).
 
 ## Objective
 
@@ -77,7 +136,7 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 
 - UX-001: When marking a class not sent yet, the system shall start every pupil at `Hadir` except those a guardian wrote about, change a mark with one tap on the pupil, name every letter beside its total, keep late apart from absences, and name who is not present before the class is sent. A correction shall show a pupil without a mark as open and refuse to save until one is chosen.
 - UX-002: While queuing or syncing, the system shall distinguish `Draf di perangkat`, `Menunggu koneksi`, `Terkirim` and `Periksa perubahan`. Conflicts shall show saved and pending selections side by side. The commit time appears after server acknowledgement.
-- UX-003: When previewing a report or export, the system shall show unit, covered dates, scope, as-of day, withheld/missing counts and source version. The workbook for manually entering e-Rapor counts shall be labelled `Salin rekap ke e-Rapor`.
+- UX-003: When previewing a report or export, the system shall show unit, covered dates, scope, as-of day, withheld/missing counts and source version. The workbook for manually entering e-Rapor counts shall be downloaded by a button labelled `Unduh rekap`.
 - UX-004: When an absence notice is delivered, the system shall use neutral Indonesian and an authenticated destination. It shall omit the pupil's name, class, illness and absence category from email, push and lock-screen copy.
 
 ## Business Rules
@@ -104,22 +163,23 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 
 ### Operations (`attendance`)
 
-| Operation                                | Method and path                                          | Permission                                                                                                                  | Idempotency    | Success                         | Errors (codes)                                                                                                                                                                                                                                                           | Covers                                               |
-| ---------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `getAttendanceRegisterPreview`           | `GET /class-groups/{classGroupId}/register-preview`      | `attendance.register.read` (principal, own class or assigned slot)                                                          | —              | 200 RegisterPreview             | `attendance-source-unavailable`, `attendance-semester-missing`, `attendance-lesson-disabled`                                                                                                                                                                             | FR-001, FR-008, FR-010, BR-001                       |
-| `getAttendanceRegister`                  | `GET /registers/{registerId}`                            | `attendance.register.read` (same relation)                                                                                  | —              | 200 Register                    | shared                                                                                                                                                                                                                                                                   | FR-001, FR-003, BR-001                               |
-| `createAttendanceRegister`               | `POST /registers`                                        | `attendance.register.create` (principal, own class or assigned slot)                                                        | key            | 201 Register                    | `attendance-day-closed`, `attendance-basis-conflict`, `attendance-register-exists`, `attendance-roster-mismatch`, `attendance-class-limit`, `attendance-source-unavailable`, `attendance-semester-missing`, `attendance-lesson-disabled`, `attendance-correction-window` | FR-002, FR-004, FR-008–FR-010, BR-002–BR-004, BR-008 |
-| `createAttendanceCorrection`             | `POST /registers/{registerId}/corrections`               | `attendance.correction.create` (principal, own class or assigned slot)                                                      | key + If-Match | 201 Register                    | `attendance-correction-window`, `attendance-basis-conflict`, `attendance-roster-mismatch`, `attendance-exception-open`, `attendance-source-unavailable`                                                                                                                  | FR-003–FR-005, BR-004, BR-008                        |
-| `listAttendanceCorrectionRequests`       | `GET /correction-requests`                               | `attendance.correction_request.read` (principal or own requests while scoped)                                               | —              | 200 CorrectionRequestPage       | shared                                                                                                                                                                                                                                                                   | FR-003, FR-012, BR-001                               |
-| `createAttendanceCorrectionRequest`      | `POST /registers/{registerId}/correction-requests`       | `attendance.correction_request.create` (principal, own class or assigned slot for correction; principal for rebase or void) | key + If-Match | 201 CorrectionRequest           | `attendance-request-pending`, `attendance-basis-conflict`, `attendance-roster-mismatch`, `attendance-source-unavailable`                                                                                                                                                 | FR-003, FR-012, BR-004                               |
-| `decideAttendanceCorrectionRequest`      | `POST /correction-requests/{correctionRequestId}/decide` | `attendance.correction_request.decide` (principal other than maker)                                                         | key + If-Match | 200 CorrectionRequest           | `attendance-maker-checker`, `attendance-request-decided`, `attendance-basis-conflict`, `attendance-source-unavailable`                                                                                                                                                   | FR-003–FR-005, FR-012, BR-004                        |
-| `listAttendanceSemesterRecaps`           | `GET /semester-recaps`                                   | `attendance.semester_recap.read` (principal, report-card operator or own class)                                             | —              | 200 SemesterRecapPage           | `attendance-semester-missing`, `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                              | FR-006, FR-013, BR-001, BR-009                       |
-| `listAttendanceMonthlyReports`           | `GET /monthly-reports`                                   | `attendance.monthly_report.read` (unit principal)                                                                           | —              | 200 MonthlyReportPage           | `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                                                             | FR-007, BR-001, BR-009                               |
-| `listFoundationAttendanceMonthlyReports` | `GET /foundation/monthly-reports`                        | `attendance.foundation_report.read` (board, scoped units)                                                                   | —              | 200 FoundationMonthlyReportPage | `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                                                             | FR-007, BR-006, BR-007, BR-009                       |
-| `createAttendanceExport`                 | `POST /exports`                                          | `attendance.export.create` (principal or authorised operator with full cohort scope)                                        | key            | 202 AttendanceExportJob         | `attendance-profile-unavailable`, `attendance-export-incomplete`, `attendance-report-pending`                                                                                                                                                                            | FR-006, FR-011, BR-005, BR-006, BR-009               |
-| `getAttendanceExportJob`                 | `GET /jobs/{jobId}`                                      | `attendance.export.read` (requester with current scope and export rights)                                                   | —              | 200 AttendanceExportJob         | `attendance-source-unavailable`                                                                                                                                                                                                                                          | FR-011, BR-004, BR-006                               |
+| Operation                                | Method and path                                          | Permission                                                                                                                                                                                  | Idempotency    | Success                         | Errors (codes)                                                                                                                                                                                                                                                           | Covers                                               |
+| ---------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `getAttendanceRegisterPreview`           | `GET /class-groups/{classGroupId}/register-preview`      | `attendance.register.read` (principal, own class or assigned slot)                                                                                                                          | —              | 200 RegisterPreview             | `attendance-source-unavailable`, `attendance-semester-missing`, `attendance-lesson-disabled`                                                                                                                                                                             | FR-001, FR-008, FR-010, BR-001                       |
+| `getAttendanceRegister`                  | `GET /registers/{registerId}`                            | `attendance.register.read` (same relation)                                                                                                                                                  | —              | 200 Register                    | shared                                                                                                                                                                                                                                                                   | FR-001, FR-003, BR-001                               |
+| `createAttendanceRegister`               | `POST /registers`                                        | `attendance.register.create` (principal, own class or assigned slot)                                                                                                                        | key            | 201 Register                    | `attendance-day-closed`, `attendance-basis-conflict`, `attendance-register-exists`, `attendance-roster-mismatch`, `attendance-class-limit`, `attendance-source-unavailable`, `attendance-semester-missing`, `attendance-lesson-disabled`, `attendance-correction-window` | FR-002, FR-004, FR-008–FR-010, BR-002–BR-004, BR-008 |
+| `createAttendanceCorrection`             | `POST /registers/{registerId}/corrections`               | `attendance.correction.create` (principal, own class or assigned slot)                                                                                                                      | key + If-Match | 201 Register                    | `attendance-correction-window`, `attendance-basis-conflict`, `attendance-roster-mismatch`, `attendance-exception-open`, `attendance-source-unavailable`                                                                                                                  | FR-003–FR-005, BR-004, BR-008                        |
+| `listAttendanceCorrectionRequests`       | `GET /correction-requests`                               | `attendance.correction_request.read` (principal or own requests while scoped)                                                                                                               | —              | 200 CorrectionRequestPage       | shared                                                                                                                                                                                                                                                                   | FR-003, FR-012, BR-001                               |
+| `createAttendanceCorrectionRequest`      | `POST /registers/{registerId}/correction-requests`       | `attendance.correction_request.create` (principal, own class or assigned slot for correction; own-class homeroom teacher or principal proposes rebase or void; non-maker principal decides) | key + If-Match | 201 CorrectionRequest           | `attendance-request-pending`, `attendance-basis-conflict`, `attendance-roster-mismatch`, `attendance-source-unavailable`                                                                                                                                                 | FR-003, FR-012, BR-004                               |
+| `decideAttendanceCorrectionRequest`      | `POST /correction-requests/{correctionRequestId}/decide` | `attendance.correction_request.decide` (principal other than maker)                                                                                                                         | key + If-Match | 200 CorrectionRequest           | `same-person-refused`, `attendance-request-decided`, `attendance-basis-conflict`, `attendance-source-unavailable`                                                                                                                                                        | FR-003–FR-005, FR-012, BR-004                        |
+| `listAttendanceSemesterRecaps`           | `GET /semester-recaps`                                   | `attendance.semester_recap.read` (principal, report-card operator or own class)                                                                                                             | —              | 200 SemesterRecapPage           | `attendance-semester-missing`, `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                              | FR-006, FR-013, BR-001, BR-009                       |
+| `listAttendanceRecapClasses`             | `GET /semester-recaps/classes`                           | `attendance.semester_recap.read` (principal, report-card operator or own class)                                                                                                             | —              | 200 RecapClasses                | `attendance-semester-missing`, `attendance-source-unavailable`                                                                                                                                                                                                           | FR-006                                               |
+| `listAttendanceMonthlyReports`           | `GET /monthly-reports`                                   | `attendance.monthly_report.read` (unit principal)                                                                                                                                           | —              | 200 MonthlyReportPage           | `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                                                             | FR-007, BR-001, BR-009                               |
+| `listFoundationAttendanceMonthlyReports` | `GET /foundation/monthly-reports`                        | `attendance.foundation_report.read` (board, scoped units)                                                                                                                                   | —              | 200 FoundationMonthlyReportPage | `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                                                             | FR-007, BR-006, BR-007, BR-009                       |
+| `createAttendanceExport`                 | `POST /exports`                                          | `attendance.export.create` (principal or authorised operator with full cohort scope)                                                                                                        | key            | 202 AttendanceExportJob         | `attendance-profile-unavailable`, `attendance-export-incomplete`, `attendance-report-pending`                                                                                                                                                                            | FR-006, FR-011, BR-005, BR-006, BR-009               |
+| `getAttendanceExportJob`                 | `GET /jobs/{jobId}`                                      | `attendance.export.read` (requester with current scope and export rights)                                                                                                                   | —              | 200 AttendanceExportJob         | `attendance-source-unavailable`                                                                                                                                                                                                                                          | FR-011, BR-004, BR-006                               |
 
-Tag all operations `attendance`. Summaries in table order: `Siapkan absensi kelas`, `Lihat absensi`, `Kirim absensi`, `Koreksi absensi`, `Lihat pengajuan koreksi`, `Ajukan koreksi`, `Putuskan pengajuan koreksi`, `Lihat rekap semester`, `Lihat rekap bulanan sekolah`, `Lihat rekap bulanan yayasan`, `Siapkan unduhan absensi`, `Lihat status unduhan`. Describe respectively preview basis, accepted register, complete submission, appended correction, request queue, proposal, independent decision, pupil totals, class totals, disclosed unit totals, workbook job and protected retrieval.
+Tag all operations `attendance`. Summaries in table order: `Siapkan absensi kelas`, `Lihat absensi`, `Kirim absensi`, `Koreksi absensi`, `Lihat pengajuan koreksi`, `Ajukan koreksi`, `Putuskan pengajuan koreksi`, `Lihat rekap semester`, `Lihat rombel rekap semester`, `Lihat rekap bulanan sekolah`, `Lihat rekap bulanan yayasan`, `Siapkan unduhan absensi`, `Lihat status unduhan`. Describe respectively preview basis, accepted register, complete submission, appended correction, request queue, proposal, independent decision, pupil totals, classes to pick a recap from, class totals, disclosed unit totals, workbook job and protected retrieval.
 
 Seed register read/create and correction create to homeroom and principal with the stated relation checks.
 Seed request read/create to those roles and review to principal and authorised acting principal, subject to
@@ -140,6 +200,7 @@ Use `X-Unit-ID` except foundation GET, which uses `X-Foundation-ID`. All path ID
 | createAttendanceCorrectionRequest      | RegisterPath, CorrectionProposal          |
 | decideAttendanceCorrectionRequest      | CorrectionRequestPath, CorrectionDecision |
 | listAttendanceSemesterRecaps           | SemesterRecapQuery                        |
+| listAttendanceRecapClasses             | RecapClassesQuery                         |
 | listAttendanceMonthlyReports           | MonthQuery                                |
 | listFoundationAttendanceMonthlyReports | MonthQuery                                |
 | createAttendanceExport                 | AttendanceExportCreate                    |
@@ -512,6 +573,13 @@ components:
             "cursor": { "$ref": "#/components/schemas/AttendanceCursor" },
           },
       }
+    RecapClassesQuery:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["semesterId"],
+        "properties": { "semesterId": { "$ref": "#/components/schemas/AttendanceID" } },
+      }
     MonthQuery:
       {
         "type": "object",
@@ -615,6 +683,32 @@ components:
                 "items": { "$ref": "#/components/schemas/CorrectionRequest" },
               },
             "nextCursor": { "$ref": "#/components/schemas/AttendanceCursor" },
+          },
+      }
+    RecapClass:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties":
+          {
+            "id": { "$ref": "#/components/schemas/AttendanceID" },
+            "name": { "type": "string", "maxLength": 50, "pattern": "^[^\\x00-\\x1f]*$" },
+          },
+      }
+    RecapClasses:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items"],
+        "properties":
+          {
+            "items":
+              {
+                "type": "array",
+                "maxItems": 500,
+                "items": { "$ref": "#/components/schemas/RecapClass" },
+              },
           },
       }
     SemesterRecapPage:
@@ -813,7 +907,7 @@ Write headers use AttendanceKey and AttendanceIfMatch. Scoped GETs have no reque
 | `attendance-exception-open`      | 409    | Presensi perlu ditinjau                 | Held register requires principal review.                                                                          |
 | `attendance-request-pending`     | 409    | Masih ada pengajuan koreksi             | One request for the register is already pending.                                                                  |
 | `attendance-request-decided`     | 409    | Pengajuan sudah diproses                | Request terminal or superseded.                                                                                   |
-| `attendance-maker-checker`       | 422    | Pengajuan perlu ditinjau petugas lain   | Maker and reviewer identify the same person.                                                                      |
+| `same-person-refused`            | 422    | Persetujuan harus oleh orang lain       | Maker and reviewer identify the same person.                                                                      |
 | `attendance-report-pending`      | 409    | Rekap belum siap                        | Report generation, recomputation or a requested historical watermark is unavailable.                              |
 | `attendance-profile-unavailable` | 422    | Format unduhan belum tersedia           | Profile and template unsupported for the current institution/version.                                             |
 | `attendance-export-incomplete`   | 422    | Rekap belum lengkap untuk format ini    | Held/unrecorded pupil-days, missing required identity, or no verified profile matches.                            |
@@ -1229,6 +1323,21 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 
 ## Open Questions
 
+Choices in #988 that are Fariz's, each with the answer that was built:
+
+- [NON-BLOCKING] Should a homeroom teacher propose a replacement or void of a held register? Built: yes, a principal
+  decides. With the principal alone proposing, a school with one principal could never release one.
+- [NON-BLOCKING] Should the homeroom teacher's recap include a pupil's days in an earlier class? Built: yes, totals
+  only, the same numbers the report card already shows them.
+- [NON-BLOCKING] Should the board see absence categories? Built: no, coverage only. Releasing them needs a frozen
+  monthly release and therefore a scheduled write.
+- [NON-BLOCKING] Are five pupil-days and five pupils the right suppression thresholds? Built: five, this spec's own
+  proposal, with no outside source. Zero is shown.
+- [NON-BLOCKING] Should school days before the calendar was confirmed count as missing? Built: no, as the monthly
+  recap already counts.
+- [NON-BLOCKING] Should a pupil who joined during the semester get official totals? Built: yes, when every school day
+  since joining has a mark.
+
 - [BLOCKING] Which exact e-Rapor levels/builds actually import attendance counts, and can the operator supply a blank official template and round-trip proof for each? Blocks native profile only. The verified workbook mirrors the displayed fields for manual transfer.
 - [BLOCKING] What authenticated guardian surface and verified contact channel can show the attendance notice to the right guardian for the right pupil? Blocks external delivery only.
 - [NON-BLOCKING] Confirm the academic slot contract and a cancellation/fact revision signal. Default assumed: lesson flag off until scheduling is available.
@@ -1237,6 +1346,9 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 - [NON-BLOCKING] Confirm unit controller retention schedules, readiness of the report recipient role and whether the proposed board suppression thresholds and publication delay fit foundation reporting. Default assumed: no widening or publication until approved.
 
 ## Changes
+
+- 2026-12-30: Adopted the semester recap, late correction requests, held register review, board coverage and the
+  workbook (#988) under delegation, pending review.
 
 - 2026-12-27: Adopted for build at Fariz's request: the register is a grid of pupils with a round one-letter button. It starts present instead of empty, "Hadir semua" brings it back to that start, and _alpa_ reads "Tanpa keterangan", the e-Rapor term.
 

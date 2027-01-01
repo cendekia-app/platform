@@ -44,9 +44,10 @@ func (s Deposits) Suggestions(ctx context.Context, q domain.Selection) (domain.F
 
 // Access contains the recorder and relations verified for this operation and day.
 type Access struct {
-	Staff   value.ID
-	Role    string
-	Classes []value.ID
+	Staff     value.ID
+	Role      string
+	Classes   []value.ID
+	Classless bool
 }
 
 // Class resolves an omitted class only for a single homeroom.

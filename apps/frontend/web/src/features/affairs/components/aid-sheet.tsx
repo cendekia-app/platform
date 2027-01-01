@@ -15,7 +15,7 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { Check } from "~/components/forms/check";
-import { FormDialog } from "~/components/forms/form-sheet";
+import { FormDialog, type FormErrors } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { affairsApi, keys } from "../hooks/affairs-api";
@@ -128,84 +128,121 @@ export function AidSheet({
               defaultValue={one?.ground}
             />
           </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label={m.aff_aid_proposed_on()} error={errors.proposedOn}>
-              <DatePicker
-                name="proposedOn"
-                required
-                max={today}
-                value={proposedOn}
-                onChange={(on) => {
-                  changed();
-                  setProposed(on);
-                }}
-              />
-            </Field>
-            <Field label={m.aff_aid_decision()}>
-              <Select
-                value={decision}
-                options={Object.values(AidProposalDecision).map((value) => ({
-                  value,
-                  label: decisions[value](),
-                }))}
-                onValueChange={(value) => {
-                  changed();
-                  setDecision(
-                    Object.values(AidProposalDecision).find((known) => known === value) ?? decision,
-                  );
-                }}
-              />
-            </Field>
-            {decision !== "pending" && (
-              <Field label={m.aff_aid_decided_on()} error={errors.decidedOn}>
-                <DatePicker
-                  name="decidedOn"
-                  required
-                  max={today}
-                  defaultValue={one?.decidedOn}
-                  onChange={changed}
-                />
-              </Field>
-            )}
-            {decision === "awarded" && (
-              <Field
-                label={m.aff_aid_amount()}
-                hint={m.aff_aid_amount_hint()}
-                error={errors.amount}
-              >
-                <RupiahInput
-                  value={amount}
-                  onValueChange={(value) => {
-                    changed();
-                    setAmount(value);
-                  }}
-                />
-              </Field>
-            )}
-            <Field label={m.aff_aid_active_on()} error={errors.activeOn}>
-              <DatePicker
-                name="activeOn"
-                clearable
-                max={today}
-                defaultValue={one?.activeOn}
-                onChange={changed}
-              />
-            </Field>
-            {decision === "awarded" && (
-              <Field label={m.aff_aid_received_on()} error={errors.receivedOn}>
-                <DatePicker
-                  name="receivedOn"
-                  clearable
-                  max={today}
-                  defaultValue={one?.receivedOn}
-                  onChange={changed}
-                />
-              </Field>
-            )}
-          </div>
+          <Milestones
+            {...{
+              one,
+              today,
+              proposedOn,
+              setProposed,
+              decision,
+              setDecision,
+              amount,
+              setAmount,
+              errors,
+              changed,
+            }}
+          />
         </>
       )}
     </FormDialog>
+  );
+}
+
+function Milestones({
+  one,
+  today,
+  proposedOn,
+  setProposed,
+  decision,
+  setDecision,
+  amount,
+  setAmount,
+  errors,
+  changed,
+}: {
+  one: AidRecord | undefined;
+  today: string;
+  proposedOn: string;
+  setProposed: (value: string) => void;
+  decision: AidRecord["decision"];
+  setDecision: (value: AidRecord["decision"]) => void;
+  amount: number;
+  setAmount: (value: number) => void;
+  errors: FormErrors;
+  changed: () => void;
+}) {
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <Field label={m.aff_aid_proposed_on()} error={errors.proposedOn}>
+        <DatePicker
+          name="proposedOn"
+          required
+          max={today}
+          value={proposedOn}
+          onChange={(on) => {
+            changed();
+            setProposed(on);
+          }}
+        />
+      </Field>
+      <Field label={m.aff_aid_decision()}>
+        <Select
+          value={decision}
+          options={Object.values(AidProposalDecision).map((value) => ({
+            value,
+            label: decisions[value](),
+          }))}
+          onValueChange={(value) => {
+            changed();
+            setDecision(
+              Object.values(AidProposalDecision).find((known) => known === value) ?? decision,
+            );
+          }}
+        />
+      </Field>
+      {decision !== "pending" && (
+        <Field label={m.aff_aid_decided_on()} error={errors.decidedOn}>
+          <DatePicker
+            name="decidedOn"
+            required
+            max={today}
+            defaultValue={one?.decidedOn}
+            onChange={changed}
+          />
+        </Field>
+      )}
+      {decision === "awarded" && (
+        <Field label={m.aff_aid_amount()} hint={m.aff_aid_amount_hint()} error={errors.amount}>
+          <RupiahInput
+            value={amount}
+            onValueChange={(value) => {
+              changed();
+              setAmount(value);
+            }}
+          />
+        </Field>
+      )}
+      <Field label={m.aff_aid_active_on()} error={errors.activeOn}>
+        <DatePicker
+          name="activeOn"
+          clearable
+          max={today}
+          defaultValue={one?.activeOn}
+          onChange={changed}
+        />
+      </Field>
+      {decision === "awarded" && (
+        <Field label={m.aff_aid_received_on()} error={errors.receivedOn}>
+          <DatePicker
+            name="receivedOn"
+            clearable
+            max={today}
+            defaultValue={one?.receivedOn}
+            onChange={changed}
+          />
+        </Field>
+      )}
+    </div>
   );
 }
 
@@ -227,6 +264,7 @@ function Eligibility({
   const { data, isError } = useQuery({
     queryKey: keys.biodata(unit, studentId),
     queryFn: () => affairsApi.biodata(unit, studentId),
+    gcTime: 0,
   });
   const warnings = [
     data && outsideAge(data.birthDate, proposedOn) && m.aff_aid_warn_age(),

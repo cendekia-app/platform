@@ -53,6 +53,7 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
   const query = useQuery({
     queryKey: keys.aid(unit),
     queryFn: () => allPages((next) => affairsApi.aid(unit, next)),
+    gcTime: 0,
   });
   const records = query.data ?? [];
   const empty = query.data?.length === 0;
@@ -69,6 +70,36 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
     setRefused(failed);
     if (saved) toast.success(m.aff_aid_pasted({ count: formatNumber(saved) }));
   };
+  function dialog() {
+    switch (asking?.kind) {
+      case "add":
+        return <AidSheet unit={unit} onSaved={() => done(m.aff_aid_added())} onClose={close} />;
+      case "paste":
+        return <AidPaste unit={unit} records={records} onSaved={pasted} onClose={close} />;
+      case "read":
+        return (
+          <Reader
+            one={asking.one}
+            onEdit={canWrite ? () => ask({ kind: "edit", one: asking.one }) : undefined}
+            onClose={close}
+          />
+        );
+      case "edit":
+        return (
+          <AidSheet
+            unit={unit}
+            one={asking.one}
+            onSaved={() => done(m.aff_aid_saved())}
+            onClose={() => {
+              refresh();
+              close();
+            }}
+          />
+        );
+      default:
+        return null;
+    }
+  }
   const add = canWrite && (
     <Button variant="primary" onClick={() => ask({ kind: "add" })}>
       <PlusIcon aria-hidden />
@@ -103,24 +134,7 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           </div>
         )}
         {!empty && query.data && (
-          <Select
-            aria-label={m.aff_aid_stage()}
-            className="sm:w-64"
-            value={stage ?? "all"}
-            onValueChange={(value) => setStage(isStage(value) ? value : undefined)}
-            options={[
-              {
-                value: "all",
-                label: m.aff_aid_stage_all({ count: formatNumber(records.length) }),
-              },
-              ...Object.keys(stages)
-                .filter(isStage)
-                .map((value) => ({
-                  value,
-                  label: `${stages[value]()} (${formatNumber(records.filter((one) => stageOf(one) === value).length)})`,
-                })),
-            ]}
-          />
+          <StageFilter records={records} stage={stage} setStage={setStage} />
         )}
         <Card>
           <ListState
@@ -146,31 +160,39 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           </ListState>
         </Card>
       </Block>
-      {asking?.kind === "add" && (
-        <AidSheet unit={unit} onSaved={() => done(m.aff_aid_added())} onClose={close} />
-      )}
-      {asking?.kind === "paste" && (
-        <AidPaste unit={unit} records={records} onSaved={pasted} onClose={close} />
-      )}
-      {asking?.kind === "read" && (
-        <Reader
-          one={asking.one}
-          onEdit={canWrite ? () => ask({ kind: "edit", one: asking.one }) : undefined}
-          onClose={close}
-        />
-      )}
-      {asking?.kind === "edit" && (
-        <AidSheet
-          unit={unit}
-          one={asking.one}
-          onSaved={() => done(m.aff_aid_saved())}
-          onClose={() => {
-            refresh();
-            close();
-          }}
-        />
-      )}
+      {dialog()}
     </Page>
+  );
+}
+
+function StageFilter({
+  records,
+  stage,
+  setStage,
+}: {
+  records: readonly AidRecord[];
+  stage: Stage | undefined;
+  setStage: (value: Stage | undefined) => void;
+}) {
+  return (
+    <Select
+      aria-label={m.aff_aid_stage()}
+      className="sm:w-64"
+      value={stage ?? "all"}
+      onValueChange={(value) => setStage(isStage(value) ? value : undefined)}
+      options={[
+        {
+          value: "all",
+          label: m.aff_aid_stage_all({ count: formatNumber(records.length) }),
+        },
+        ...Object.keys(stages)
+          .filter(isStage)
+          .map((value) => ({
+            value,
+            label: `${stages[value]()} (${formatNumber(records.filter((one) => stageOf(one) === value).length)})`,
+          })),
+      ]}
+    />
   );
 }
 

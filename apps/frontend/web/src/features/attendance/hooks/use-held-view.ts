@@ -3,7 +3,7 @@ import { parseAsIsoDate, parseAsString, parseAsStringLiteral, useQueryStates } f
 import { useUnitParameter } from "~/hooks";
 import { useHeld } from "~/hooks/use-held";
 
-export const views = ["harian", "bulanan"] as const;
+export const views = ["harian", "bulanan", "semester", "tinjauan"] as const;
 const parameters = {
   tanggal: parseAsIsoDate,
   // The header's class selector writes the same parameter.

@@ -3,10 +3,14 @@
 package integration
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/affairs"
 )
@@ -27,62 +31,67 @@ func TestAidRecordIsolation(t *testing.T) {
  VALUES (gen_random_uuid(),$1,gen_random_uuid(),'kemendikdasmen','2027','KIP','2027-01-10','pending',gen_random_uuid(),'k','h')`
 	const count = `SELECT count(*) FROM affairs.aid_record`
 
-	in := func(settings map[string]string, run func(exec func(string, ...any) error, rows func() int)) {
+	check := func(t *testing.T, scope tenancy.Scope, register bool, want int) error {
 		t.Helper()
-		tx, err := app.Begin(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = tx.Rollback(t.Context()) }()
-		for key, v := range settings {
-			if _, err := tx.Exec(t.Context(), `SELECT set_config($1,$2,true)`, key, v); err != nil {
+		ctx := tenancy.With(t.Context(), scope)
+		return db.InTenantTx(ctx, app, "check aid isolation", func(tx db.TenantTx) error {
+			if register {
+				if _, err := tx.Exec(ctx, `SELECT set_config('affairs.aid','on',true)`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var writable, readable, enabled bool
+			if err := tx.QueryRow(ctx, `SELECT tenancy.current_unit() IS NOT NULL, $1::uuid = ANY(tenancy.readable_units()),
+ coalesce(current_setting('affairs.aid',true)='on',false)`, unitA).Scan(&writable, &readable, &enabled); err != nil {
 				t.Fatal(err)
 			}
-		}
-		run(func(query string, args ...any) error {
-			_, err := tx.Exec(t.Context(), query, args...)
-			return err
-		}, func() int {
+			if writable != scope.Write || readable != (scope.Unit != unitB) || enabled != register {
+				t.Fatal("unexpected unit scope or register setting")
+			}
 			var n int
-			if err := tx.QueryRow(t.Context(), count).Scan(&n); err != nil {
+			if err := tx.QueryRow(ctx, count).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
-			return n
+			if n != want {
+				t.Errorf("visible aid records: got %d, want %d", n, want)
+			}
+			if want == 1 {
+				return nil
+			}
+			if _, err := tx.Exec(ctx, insert, unitA); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, count).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n != 1 {
+				t.Errorf("writer sees %d records after insert, want 1", n)
+			}
+			return nil
 		})
-		if err := tx.Commit(t.Context()); err != nil && err.Error() != "commit unexpectedly resulted in rollback" {
-			t.Fatal(err)
-		}
 	}
-	register := func(unit value.ID) map[string]string {
-		return map[string]string{"app.unit_id": unit.String(), "affairs.aid": "on"}
+	owner := tenancy.Scope{Unit: unitA, Write: true}
+	if err := check(t, owner, true, 0); err != nil {
+		t.Fatal(err)
 	}
-
-	in(register(unitA), func(exec func(string, ...any) error, rows func() int) {
-		if err := exec(insert, unitA); err != nil || rows() != 1 {
-			t.Fatalf("unit A writing its own record: %v", err)
-		}
-	})
-	in(map[string]string{"app.unit_id": unitA.String()}, func(exec func(string, ...any) error, rows func() int) {
-		if n := rows(); n != 0 {
-			t.Errorf("%d records without the register's setting", n)
-		}
-		if err := exec(insert, unitA); err == nil {
-			t.Error("a record was written without the register's setting")
-		}
-	})
-	in(register(unitB), func(exec func(string, ...any) error, rows func() int) {
-		if n := rows(); n != 0 {
-			t.Errorf("unit B sees %d of unit A's records", n)
-		}
-		if err := exec(insert, unitA); err == nil {
-			t.Error("unit B wrote a record into unit A")
-		}
-	})
-	foundation := register(unitB)
-	foundation["app.readable_units"] = "{" + unitA.String() + "}"
-	in(foundation, func(_ func(string, ...any) error, rows func() int) {
-		if n := rows(); n != 0 {
-			t.Errorf("a foundation scope sees %d records", n)
-		}
-	})
+	for _, test := range []struct {
+		name     string
+		scope    tenancy.Scope
+		register bool
+	}{
+		{"without register setting", owner, false},
+		{"other unit", tenancy.Scope{Unit: unitB, Write: true}, true},
+		{"read-only unit", tenancy.Scope{Unit: unitA}, true},
+		{"foundation", tenancy.Scope{Foundation: value.NewID(), Units: []value.ID{unitB, unitA}}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var denied *pgconn.PgError
+			if err := check(t, test.scope, test.register, 0); !errors.As(err, &denied) || denied.Code != "42501" {
+				t.Fatal("expected RLS to deny insert with 42501")
+			}
+		})
+	}
+	if err := check(t, owner, true, 1); err != nil {
+		t.Fatal(err)
+	}
 }

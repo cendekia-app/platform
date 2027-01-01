@@ -86,6 +86,10 @@ type ReportPlacements interface {
 	ReportSpans(context.Context, value.Date, value.Date) ([]ReportSpan, error)
 }
 
+type ReportCalendar interface {
+	ReportSemester(ctx context.Context, on value.Date) (semester SemesterInfo, closed bool, err error)
+}
+
 type ReportSpan struct {
 	Student, Class, Grade value.ID
 	Name                  string

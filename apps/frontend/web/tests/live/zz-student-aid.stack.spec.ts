@@ -17,11 +17,27 @@ async function shot(page: Page, width: number, name: string) {
   });
 }
 
+async function openRegister(page: Page, width: number, picture: string) {
+  await page.goto(`/?unit=${unit()}`);
+  const menu = page.getByRole("button", { name: "Buka menu" });
+  if (width < 1024) await menu.click();
+  await page.getByRole("button", { name: "Kesiswaan", exact: true }).click();
+  if (width < 1024) {
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await menu.click();
+  }
+  const link = page.getByRole("link", { name: /^Bantuan PIP$/i });
+  await link.scrollIntoViewIfNeeded();
+  await shot(page, width, picture);
+  await link.click();
+  await expect(page).toHaveURL(/\/student-affairs\/aid/);
+}
+
 // Runs first, while the register holds nothing.
 test("the empty register offers the first proposal", async ({ browser }) => {
   for (const width of [360, 1280]) {
     const page = await asRole(browser, "operator", { width });
-    await page.goto(`/student-affairs/aid?unit=${unit()}`);
+    await openRegister(page, width, "00-menu");
     await expect(page.getByRole("main").getByText("Belum ada usulan bantuan")).toBeVisible();
     await shot(page, width, "01-kosong");
     await page.context().close();
@@ -58,7 +74,7 @@ for (const { width, group } of [
     const headers = { "X-Unit-ID": unit() };
     const path = `/api/v1/people/students/${pupil.studentId}`;
     const found = await office.request.get(path, { headers });
-    expect(found.ok(), await found.text()).toBe(true);
+    expect(found.ok(), `Read pupil: ${found.status()}`).toBe(true);
     const { version } = (await found.json()) as { version: number };
     const patched = await office.request.patch(path, {
       headers: { ...headers, "If-Match": `"${version}"` },
@@ -70,9 +86,9 @@ for (const { width, group } of [
         ],
       },
     });
-    expect(patched.ok(), await patched.text()).toBe(true);
+    expect(patched.ok(), `Update pupil: ${patched.status()}`).toBe(true);
 
-    await office.goto(`/student-affairs/aid?unit=${unit()}`);
+    await openRegister(office, width, "01-menu-operator");
     await expect(button("Catat usulan")).toBeVisible();
 
     const propose = async () => {
@@ -129,10 +145,9 @@ for (const { width, group } of [
     await row().click();
     await expect(dialog.getByText("Belum dilaporkan")).toBeVisible();
     await shot(office, width, "07-rincian");
-    await office.context().close();
 
     const principal = await asRole(browser, "principal", { width });
-    await principal.goto(`/student-affairs/aid?unit=${unit()}`);
+    await openRegister(principal, width, "07-menu-kepala");
     const view = principal.getByRole("main");
     await view.getByRole("combobox", { name: "Tahap" }).press("Enter");
     await principal.getByRole("option", { name: /Belum terima dana/ }).press("Enter");
@@ -141,6 +156,19 @@ for (const { width, group } of [
     await expect(view.getByRole("button", { name: "Tempel hasil resmi" })).toHaveCount(0);
     await shot(principal, width, "08-kepala-sekolah");
     await principal.context().close();
+
+    await dialog.getByRole("button", { name: "Ubah" }).click();
+    await pickDate(dialog, "Dana diterima", today());
+    await send("Simpan");
+    await expect(row()).toContainText("Dana diterima");
+    await openRegister(office, width, "08-menu-kembali");
+    await expect(row()).toContainText("Dana diterima");
+    await row().click();
+    await expect(dialog.getByText(period, { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/Rp\s*450\.000/)).toBeVisible();
+    await expect(dialog.getByText("Belum dilaporkan")).toHaveCount(0);
+    await shot(office, width, "08-diterima");
+    await office.context().close();
 
     // A teacher has neither the page nor the data behind it.
     const teacher = await asRole(browser, "teacher", { width });

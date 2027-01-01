@@ -13,9 +13,15 @@ func Datasets() []export.Dataset {
 		{
 			Name: "presensi", Title: "Presensi harian", Tables: []string{"attendance.register_revision"},
 			SQL: `SELECT r.class_group_id AS "ID kelas", r.school_day AS "Tanggal", r.semester_id AS "ID semester", mark->>'studentId' AS "ID siswa", mark->>'status' AS "Status",
- coalesce((mark->>'late')::boolean, false) AS "Terlambat", r.revision AS "Revisi", r.reason AS "Alasan perbaikan", r.created_at AS "Dicatat pada"
+ coalesce((mark->>'late')::boolean, false) AS "Terlambat", r.revision AS "Revisi", r.reason AS "Alasan perbaikan", r.voided AS "Dibatalkan", r.created_at AS "Dicatat pada"
 FROM attendance.register_revision r CROSS JOIN LATERAL jsonb_array_elements(r.marks) mark
 WHERE r.unit_id = tenancy.current_unit() ORDER BY r.school_day, r.class_group_id, r.revision, mark->>'studentId'`,
+		},
+		{
+			Name: "pengajuan-koreksi-presensi", Title: "Pengajuan koreksi presensi", Tables: []string{"attendance.correction_request"},
+			SQL: `SELECT id AS "ID", register_id AS "ID presensi", class_group_id AS "ID kelas", school_day AS "Tanggal", kind AS "Jenis", reason AS "Alasan",
+ status AS "Status", marks::text AS "Usulan", created_at AS "Diajukan pada", decided_at AS "Diputuskan pada", decision_reason AS "Alasan keputusan"
+FROM attendance.correction_request WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
 		},
 		{
 			Name: "surat-izin", Title: "Surat izin dari wali", Tables: []string{"attendance.leave_notice"},

@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -36,6 +37,8 @@ type PolicyStore interface {
 	InForce(ctx context.Context, key string, on value.Date) (*domain.Change, error)
 	// InForceAll is InForce for several keys in one query. A key on its default is left out.
 	InForceAll(ctx context.Context, keys []string, on value.Date) (map[string]domain.Change, error)
+	// InForceBetween returns, oldest first, each key's change in force on first and every later one up to last.
+	InForceBetween(ctx context.Context, keys []string, first, last value.Date) ([]domain.Change, error)
 	Overview(ctx context.Context, today value.Date) (domain.Overview, error)
 	Changes(ctx context.Context, f ChangeFilter) ([]domain.Change, error)
 	Change(ctx context.Context, id value.ID) (domain.Change, error)
@@ -104,6 +107,37 @@ func (p *Policies) Values(ctx context.Context, keys []string, on value.Date) (ma
 	}
 	for key, c := range changes {
 		out[key] = c.Value
+	}
+	return out, nil
+}
+
+// Dated holds the values in force from a day until the next one.
+type Dated struct {
+	From   value.Date
+	Values map[string]domain.Value
+}
+
+// History returns the values of keys on day first, then one entry for each later day up to last on which one changes,
+// oldest first, in one query.
+func (p *Policies) History(ctx context.Context, keys []string, first, last value.Date) ([]Dated, error) {
+	held := make(map[string]domain.Value, len(keys))
+	for _, key := range keys {
+		d, ok := p.Def(key)
+		if !ok {
+			return nil, fmt.Errorf("policy %q: %w", key, domain.ErrUnknownPolicy)
+		}
+		held[key] = d.Default
+	}
+	changes, err := p.Store.InForceBetween(ctx, keys, first, last)
+	if err != nil {
+		return nil, fmt.Errorf("policies: %w", err)
+	}
+	out := []Dated{{From: first, Values: held}}
+	for _, c := range changes {
+		if c.EffectiveFrom.After(out[len(out)-1].From) {
+			out = append(out, Dated{From: c.EffectiveFrom, Values: maps.Clone(out[len(out)-1].Values)})
+		}
+		out[len(out)-1].Values[c.Key] = c.Value
 	}
 	return out, nil
 }

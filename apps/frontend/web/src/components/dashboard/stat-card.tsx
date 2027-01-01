@@ -60,7 +60,7 @@ function Facts({ facts }: { facts: Fact[] }) {
 function Footer({ note, linked }: { note: string | undefined; linked: boolean }) {
   return (
     <span className="mt-auto flex min-h-9 items-center gap-2 border-t border-border/70 px-4 py-2 text-xs @3xs:min-h-11 @3xs:px-5 @3xs:py-2.5 @3xs:text-sm">
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">{note}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere text-muted-foreground">{note}</span>
       {linked && (
         <ArrowRightIcon
           aria-hidden
@@ -92,8 +92,8 @@ function Figure({ value, money, of }: Pick<StatCardProps, "value" | "money" | "o
 }
 
 /**
- * KPI card. Top row: a neutral raised icon tile and, on the right, the change as a pill. Then the label and the figure,
- * an optional meter, and a footer that always exists, so a row of cards lines up: facts in a quiet inset under the
+ * KPI card. The tile sits beside the figure unless a change pill needs the top row. Below them are
+ * an optional meter and a footer that always exists, so a row of cards lines up: facts in a quiet inset under the
  * figure, or one line of context with an arrow when the card opens a page.
  */
 export function StatCard({
@@ -112,7 +112,12 @@ export function StatCard({
   const hasChange = change !== undefined && change !== null;
   const body = (
     <>
-      <span className="flex flex-col gap-3 p-4 @3xs:gap-4 @3xs:p-5 @3xs:pb-4">
+      <span
+        className={cn(
+          "grid gap-3 p-4 @3xs:p-5 @3xs:pb-4",
+          !hasChange && "@3xs:grid-cols-[auto_minmax(0,1fr)] @3xs:items-center",
+        )}
+      >
         <span className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <span className="grid size-8 shrink-0 place-items-center rounded-md bg-card text-foreground shadow-control @3xs:size-10">
             <Glyph aria-hidden className="size-4 @3xs:size-5" />
@@ -135,11 +140,15 @@ export function StatCard({
             </span>
           )}
         </span>
-        <span className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-sm wrap-anywhere text-muted-foreground">{title}</span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="text-md font-semibold tracking-snug wrap-anywhere text-muted-foreground">
+            {title}
+          </span>
           <Figure value={value} money={money} of={of} />
         </span>
-        {meter !== undefined && <Progress value={meter} aria-label={title} />}
+        {meter !== undefined && (
+          <Progress className="col-span-full" value={meter} aria-label={title} />
+        )}
       </span>
       {facts ? (
         <Facts facts={facts} />

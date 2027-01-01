@@ -31,7 +31,7 @@ func (r *SavingsRepository) DepositPage(ctx context.Context, f application.Depos
     AND dc.replacement_line_id IS NOT NULL AND `+lineHiddenFromCounter("dc.replacement_line_id", "$13", "$14")+`)))
  ORDER BY a.posted_on DESC,a.id DESC LIMIT $12
  )
- SELECT p.id,p.posted_on,p.class_group_id,p.recorded_by,p.channel,coalesce(p.note,''),
+ SELECT p.id,p.posted_on,coalesce(p.class_group_id,'00000000-0000-0000-0000-000000000000'::uuid),p.recorded_by,p.channel,coalesce(p.note,''),
  l.id,l.account_id,e.amount,l.journal_id,l.receipt_id,l.receipt_number,e.status,
  CASE WHEN e.status='corrected' THEN (SELECT coalesce(c.corrected_amount,0) FROM deposit_correction c
   WHERE (c.unit_id,c.deposit_line_id)=(l.unit_id,l.id) AND c.status='approved') END

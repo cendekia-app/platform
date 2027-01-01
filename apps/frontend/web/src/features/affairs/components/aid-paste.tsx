@@ -56,8 +56,9 @@ export function AidPaste({
         if (!ready.length) throw new FormError(m.aff_aid_paste_nothing());
         const result: PasteResult = { saved: 0, failed: [] };
         // One at a time: each row has its own version, and one refusal must not stop the rest.
-        for (const { record, amount } of ready) {
-          if (!record || !amount) continue;
+        await ready.reduce(async (previous, { record, amount }) => {
+          await previous;
+          if (!record || !amount) return;
           try {
             await affairsApi.saveAid(unit, record, {
               ...progressOf(record),
@@ -70,7 +71,7 @@ export function AidPaste({
             const name = record.name || record.nisn;
             result.failed.push({ id: record.id, name, reason: errorMessage(error) });
           }
-        }
+        }, Promise.resolve());
         return result;
       }}
       onSaved={onSaved}

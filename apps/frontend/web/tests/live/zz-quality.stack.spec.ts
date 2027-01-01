@@ -1,6 +1,8 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 import { pickDate } from "../pick-date";
+import { confirmCalendar } from "./attendance-calendar";
+import { call } from "./lessons";
 import { asRole, type Role, school } from "./stack";
 
 async function as(browser: Browser, role: Role, width: number) {
@@ -44,22 +46,39 @@ for (const width of [360, 1280]) {
   // Everybody reads the school today, each from the modules they may read (spec 0056, AC-001).
   test(`the home follows what a person may read at ${width} px`, async ({ browser }) => {
     test.setTimeout(120_000);
-    const principal = await as(browser, "principal", width);
-    await principal.open("/");
-    await expect(principal.main.getByText("Hadir hari ini")).toBeVisible();
-    await expect(principal.main.getByText("Biaya diterima")).toBeVisible();
-    await principal.shot("01-beranda-kepala");
-    const treasurer = await as(browser, "treasurer", width);
-    await treasurer.open("/");
-    await expect(treasurer.main.getByText("Biaya diterima")).toBeVisible();
-    await treasurer.shot("02-beranda-bendahara");
-    const teacher = await as(browser, "teacher", width);
-    await teacher.open("/");
-    await expect(teacher.main.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(teacher.main.getByText("Biaya diterima")).toHaveCount(0);
-    await expect(teacher.main).not.toContainText("Rp");
-    await teacher.shot("03-beranda-guru");
-    await Promise.all([principal, treasurer, teacher].map(({ page }) => page.context().close()));
+    const pages: Page[] = [];
+    const open = async (role: Role) => {
+      const view = await as(browser, role, width);
+      pages.push(view.page);
+      return view;
+    };
+    let failure;
+    try {
+      const principal = await open("principal");
+      const office = await asRole(browser, "operator", { width });
+      pages.push(office);
+      await confirmCalendar(office, principal.page);
+      await office.context().close();
+      pages.pop();
+      await principal.open("/");
+      await expect(principal.main.getByText("Hadir hari ini")).toBeVisible();
+      await expect(principal.main.getByText("Biaya diterima")).toBeVisible();
+      await principal.shot("01-beranda-kepala");
+      const treasurer = await open("treasurer");
+      await treasurer.open("/");
+      await expect(treasurer.main.getByText("Biaya diterima")).toBeVisible();
+      await treasurer.shot("02-beranda-bendahara");
+      const teacher = await open("teacher");
+      await teacher.open("/");
+      await expect(teacher.main.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(teacher.main.getByText("Biaya diterima")).toHaveCount(0);
+      await expect(teacher.main).not.toContainText("Rp");
+      await teacher.shot("03-beranda-guru");
+    } finally {
+      const closed = await Promise.allSettled(pages.map(async (page) => page.context().close()));
+      failure = closed.find((result) => result.status === "rejected");
+    }
+    if (failure) throw failure.reason;
   });
 
   // The school judges itself, plans the grant for what it found and keeps the cash book (AC-008).
@@ -70,7 +89,8 @@ for (const width of [360, 1280]) {
     const head = await as(browser, "principal", width);
     const money = await as(browser, "treasurer", width);
     // Each width has its own year, because a school has one evaluation and one regular grant a year.
-    const year = new Date().getFullYear() - (width === 360 ? 0 : 1);
+    const { today } = await call<{ today: string }>(head.page, "GET", "/quality/grants");
+    const year = Number(today.slice(0, 4)) - (width === 360 ? 0 : 1);
     const evaluation = `/quality/self-eval?tahun=${year}`;
     const improve = `Guru saling mengamati kelas ${width}`;
     const grant = `BOS Reguler ${year}`;
@@ -160,15 +180,26 @@ for (const width of [360, 1280]) {
     }
     await head.press("Setujui rencana");
     await expect(head.dialog).toContainText("Rencana ini di luar batas aturan");
-    await pickDate(
-      head.dialog,
-      "Tanggal rapat dengan komite sekolah",
-      `${new Date().getFullYear()}-01-15`,
-    );
+    const metOn = `${today.slice(0, 8)}01`;
+    await head.dialog
+      .getByRole("button", { name: "Tanggal rapat dengan komite sekolah", exact: true })
+      .press("Enter");
+    const meetingDay = head.page.locator(`button[data-date="${metOn}"]`);
+    await expect(meetingDay).toBeEnabled();
+    await meetingDay.press("Enter");
+    await expect(head.dialog.locator('input[name="metOn"]')).toHaveValue(metOn);
     await head.dialog.getByLabel("Alasannya").fill("Buku sudah dibantu dinas");
     await head.shot("10-setujui");
     await head.send("Setujui rencana");
-    await expect(head.main).toContainText(`Disepakati rapat 15 Jan ${new Date().getFullYear()}`);
+    const meetingDate = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(metOn));
+    await expect(
+      head.main.getByText(`Disepakati rapat ${meetingDate}`, { exact: true }),
+    ).toBeVisible();
 
     const id = new URL(money.page.url()).searchParams.get("dana") ?? "";
     await money.open(`/quality/bku?dana=${id}`);

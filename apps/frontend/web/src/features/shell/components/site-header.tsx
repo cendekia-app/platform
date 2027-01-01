@@ -66,7 +66,7 @@ export function SiteHeader() {
 
         <div className="flex-1" />
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5 pointer-coarse:mr-1.5">
           <CommandPalette />
           <Tooltip content={dark ? m.shell_theme_light() : m.shell_theme_dark()} side="bottom">
             <Button
@@ -83,7 +83,7 @@ export function SiteHeader() {
           <Notifications />
         </div>
         <span className="mx-1.5 hidden h-5 w-px bg-border sm:block" aria-hidden />
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center pointer-coarse:[&>button]:h-11 pointer-coarse:[&>button]:min-w-11 pointer-coarse:[&>button]:justify-center">
           <AssistantButton onClick={() => setAssistantOpen(true)} />
         </div>
       </header>

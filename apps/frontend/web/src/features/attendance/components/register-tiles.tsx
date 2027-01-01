@@ -73,7 +73,9 @@ export function RegisterTiles({
             onPick(id, next);
             setLast(`${name}: ${choiceLabel[next]()}`);
           };
-          const look = cn("flex min-h-11 w-full items-center gap-3 rounded-lg py-1 text-left");
+          const look = cn(
+            "-mb-px flex min-h-11 w-full items-center gap-3 rounded-lg py-1 text-left",
+          );
           const body = (
             <>
               {editing && (
