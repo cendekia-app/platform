@@ -112,7 +112,6 @@ for (const width of [360, 1280] as const) {
       }
       const guardian = await send(operator, "/people/guardians", {
         fullName: "Wali Contoh",
-        phone: "+6281298712345",
         link: { studentId, relationship: "mother", isPrimary: true },
       });
       const [link] = guardian.links;
