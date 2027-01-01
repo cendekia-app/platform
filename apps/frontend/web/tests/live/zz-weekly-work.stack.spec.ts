@@ -145,7 +145,9 @@ for (const { width, group, homeroom, hour } of [
     await expect(button(new RegExp(title))).toBeVisible();
     // Without its class column a phone would show the same work for two classes alike.
     if (width < 768)
-      await expect(main.getByText(group, { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(
+        button(new RegExp(title)).getByText(group, { exact: true }).filter({ visible: true }),
+      ).toBeVisible();
     await shot("16-daftar");
 
     // The office has no way in, and the grade book has the scores.

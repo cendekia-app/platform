@@ -1,8 +1,11 @@
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
 
+import { enrolForPosting } from "./posting-day";
 import { asRole, type Role, school } from "./stack";
 
 const savings = "/api/v1/finance/savings";
+
+test.beforeAll(async ({ browser }) => enrolForPosting(browser, { "4A": [3, 4], "4B": [0, 3, 4] }));
 
 const shot = async (page: Page, width: number, name: string) => {
   const dir = process.env.CDK_LIVE_SHOTS;
