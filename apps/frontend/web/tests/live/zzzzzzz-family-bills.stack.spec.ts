@@ -37,6 +37,12 @@ async function letGuardianIn(browser: Browser, width: number) {
   const card = office.locator('[data-slot="card"]').filter({ hasText: "Akses portal wali" });
   const consent = card.getByRole("link", { name: "Catat persetujuan" });
   const invite = card.getByRole("button", { name: "Undang wali" });
+  const end = card.getByRole("button", { name: "Akhiri akses" });
+  await expect(consent.or(invite).or(end)).toBeVisible();
+  if (await end.isVisible()) {
+    await end.click();
+    await office.getByRole("dialog").getByRole("button", { name: "Akhiri akses" }).click();
+  }
   await expect(consent.or(invite)).toBeVisible();
   if (await consent.isVisible()) {
     await consent.click();
