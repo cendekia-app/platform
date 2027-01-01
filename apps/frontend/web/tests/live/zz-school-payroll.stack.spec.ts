@@ -4,6 +4,14 @@ import { pickDate } from "../pick-date";
 import { asRole, type Role, school } from "./stack";
 
 const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
+const monthLabel = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  month: "long",
+  year: "numeric",
+});
+const first = new Date(`${today.slice(0, 8)}01`);
+const currentMonth = monthLabel.format(first);
+const nextMonth = monthLabel.format(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1));
 
 const at = (page: Page, width: number) => {
   const main = page.getByRole("main");
@@ -92,7 +100,7 @@ const opensMonth = async (desk: Desk) => {
 
 for (const { width, extra } of [
   { width: 360, extra: true },
-  // The second month: the setup stands, and rates begin again in the new year.
+  // The second month keeps the setup and starts new rates.
   { width: 1280, extra: false },
 ]) {
   test(`the school pays its staff at ${width} px`, async ({ browser }) => {
@@ -153,7 +161,8 @@ for (const { width, extra } of [
     await treasurer.tab("Tarif");
     await expect(treasurer.main.getByRole("link").first()).toBeVisible();
     await treasurer.button("Tambah tarif").click();
-    await treasurer.choose("Berlaku mulai", extra ? "Desember 2026" : "Januari 2027");
+    const month = extra ? currentMonth : nextMonth;
+    await treasurer.choose("Berlaku mulai", month);
     await treasurer.field("Batas upah Jaminan Pensiun").fill("10547400");
     await treasurer.field("Upah minimum daerah").fill(extra ? "3000000" : "3200000");
     await treasurer.field("Dasar angka").fill("Angka contoh untuk uji");
@@ -206,7 +215,6 @@ for (const { width, extra } of [
     // A payslip shows once the money went out.
     const teacher = await as(browser, "teacher", width);
     await teacher.open("/payroll/payslips");
-    const month = extra ? "Desember 2026" : "Januari 2027";
     await expect(teacher.main.getByRole("heading", { name: "Slip gaji" })).toBeVisible();
     await expect(teacher.main.getByText(month)).toHaveCount(0);
     await treasurer.page.reload();
@@ -227,8 +235,8 @@ for (const { width, extra } of [
     await treasurer.shot("25-jurnal");
     await teacher.page.reload();
     await teacher.shot("30-slip-saya");
-    await expect(teacher.main.getByText("Januari 2027")).toHaveCount(0);
-    await teacher.button(/Desember 2026/).click();
+    await expect(teacher.main.getByText(nextMonth)).toHaveCount(0);
+    await teacher.button(currentMonth).click();
     await expect(teacher.main.getByText(/4\.840\.000/).first()).toBeVisible();
     await teacher.shot("31-slip");
     const paper = await teacher.printed(() => teacher.button("Cetak slip").click(), "slip");
