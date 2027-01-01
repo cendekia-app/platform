@@ -51,15 +51,8 @@ func (s Accounts) Create(ctx context.Context, id value.ID, key string) (domain.A
 		return domain.Account{}, domain.ErrAccountForbidden
 	}
 	day := value.Today(s.Clock)
-	student, err := s.People.Student(ctx, id)
-	if errors.Is(err, people.ErrNotFound) {
-		return domain.Account{}, domain.ErrStudentNotRegistered
-	}
-	if err != nil {
+	if err := VerifyActiveStudent(ctx, s.People, id, day); err != nil {
 		return domain.Account{}, err
-	}
-	if student.ID != id || student.UnitID != scope.Unit || student.Status != "active" || student.StatusSince.After(day) {
-		return domain.Account{}, domain.ErrStudentNotRegistered
 	}
 	group, err := s.Roster.ClassGroupOf(ctx, id, day)
 	if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
@@ -91,4 +84,22 @@ func (s Accounts) Change(ctx context.Context, c domain.ChangeStatus) (domain.Acc
 	c.Actor, c.On = actor, value.Today(s.Clock)
 	c.Principal, c.Treasurer = slices.Contains(held, "principal"), slices.Contains(held, "treasurer")
 	return s.Store.ChangeStatus(ctx, c)
+}
+
+func VerifyActiveStudent(ctx context.Context, directory StudentDirectory, id value.ID, day value.Date) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) {
+		return domain.ErrForbidden
+	}
+	student, err := directory.Student(ctx, id)
+	if errors.Is(err, people.ErrNotFound) {
+		return domain.ErrStudentNotRegistered
+	}
+	if err != nil {
+		return err
+	}
+	if student.ID != id || student.UnitID != scope.Unit || student.Status != "active" || student.StatusSince.After(day) {
+		return domain.ErrStudentNotRegistered
+	}
+	return nil
 }

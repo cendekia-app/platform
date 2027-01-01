@@ -15,6 +15,8 @@ func requestProblem(err error) error {
 		status      int
 		kind, title string
 	}{
+		{domain.ErrStudentLookup, 503, "student-status-unavailable", "Status murid belum bisa diperiksa. Coba lagi sebentar lagi."},
+		{domain.ErrStudentNotRegistered, 422, "student-not-registered", "Murid belum terdaftar di sekolah ini"},
 		{application.ErrGuardian, 422, "guardian-not-linked", "Wali ini tidak terdaftar untuk murid tersebut"},
 		{application.ErrSource, 403, "custody-account-not-yours", "Kas ini bukan milik Anda"},
 		{application.ErrPayable, 422, "exceeds-payable", "Jumlah melebihi dana tujuan yang terkumpul"},

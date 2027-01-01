@@ -91,3 +91,10 @@ type RecordedDeposit struct {
 	Lines            []RecordedLine
 	Replayed         bool
 }
+
+func (d RecordedDeposit) ClassID() *value.ID {
+	if d.Class == (value.ID{}) {
+		return nil
+	}
+	return &d.Class
+}

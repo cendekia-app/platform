@@ -141,6 +141,30 @@ afterEach(() => {
 });
 
 describe("live teller desk", () => {
+  it("uses the posting-day receipt instead of the class shown at selection", async () => {
+    server.use(
+      ...roster(account),
+      usual(),
+      recordDeposits([], () =>
+        HttpResponse.json(
+          {
+            id: "d1",
+            channel: "teller",
+            count: 1,
+            total: 10_000,
+            lines: [{ receiptNumber: "RC-0042", amount: 10_000 }],
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    renderCard();
+    await pickStudent();
+    fireEvent.click(recordButton());
+    expect(await screen.findByText("Rombel: Belum ada rombel")).toBeVisible();
+    expect(screen.queryByText("4A")).toBeNull();
+  });
+
   it("offers manual entry when the camera permission is denied", async () => {
     server.use(...roster(account), usual());
     const getUserMedia = vi

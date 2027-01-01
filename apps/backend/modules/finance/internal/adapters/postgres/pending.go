@@ -232,14 +232,14 @@ func (x session) claim(ctx context.Context, d domain.Submission, out *domain.Rec
 	}
 	if tag.RowsAffected() == 1 {
 		_, err = x.tx.Exec(ctx, `INSERT INTO deposit(id,request_hash,channel,class_group_id,recorded_by,posted_on,note)
- VALUES ($1,$2,$3,$4,$5,$6,$7)`, out.ID, hash[:], out.Channel, out.Class, out.Staff, out.On, out.Note)
+ VALUES ($1,$2,$3,$4,$5,$6,$7)`, out.ID, hash[:], out.Channel, optionalID(out.Class), out.Staff, out.On, out.Note)
 		if err != nil {
 			return false, fmt.Errorf("save deposit: %w", err)
 		}
 		return false, nil
 	}
 	var saved []byte
-	err = x.tx.QueryRow(ctx, `SELECT d.id,d.request_hash,d.posted_on,d.class_group_id FROM idempotency i
+	err = x.tx.QueryRow(ctx, `SELECT d.id,d.request_hash,d.posted_on,coalesce(d.class_group_id,'00000000-0000-0000-0000-000000000000'::uuid) FROM idempotency i
  JOIN deposit d ON (d.unit_id,d.id)=(i.unit_id,i.batch_id) WHERE i.key=$1`, d.Key).Scan(&out.ID, &saved, &out.On, &out.Class)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, domain.ErrIdempotencyKeyReused
@@ -250,7 +250,7 @@ func (x session) claim(ctx context.Context, d domain.Submission, out *domain.Rec
 	if !bytes.Equal(saved, hash[:]) {
 		return false, domain.ErrIdempotencyKeyReused
 	}
-	if out.Class != x.class {
+	if !d.Teller && out.Class != x.class {
 		return false, domain.ErrForbidden
 	}
 	rows, err := x.tx.Query(ctx, `SELECT id,account_id,amount,journal_id,receipt_id,receipt_number
@@ -332,7 +332,7 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 		return err
 	}
 	scope, _ := tenancy.From(ctx)
-	event := domain.DepositCreatedV1{SchemaVersion: 1, UnitID: &scope.Unit, BatchID: out.ID, Channel: &out.Channel, PostedOn: &out.On, RecordedBy: &out.Staff, ClassGroupID: &out.Class, Total: d.Total(), Count: len(d.Lines)}
+	event := domain.DepositCreatedV1{SchemaVersion: 1, UnitID: &scope.Unit, BatchID: out.ID, Channel: &out.Channel, PostedOn: &out.On, RecordedBy: &out.Staff, ClassGroupID: out.ClassID(), Total: d.Total(), Count: len(d.Lines)}
 	if err := s.postLines(ctx, x, d, cash, clearing, out); err != nil {
 		return err
 	}
@@ -345,7 +345,7 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 		suggestion := suggestions[l.AccountID]
 		batch.Queue(`INSERT INTO deposit_line(id,deposit_id,position,account_id,student_id,journal_id,amount,
  receipt_id,receipt_number,balance_after,pending_amount,actor_role,basis,suggestion,student_name,staff_name,class_name)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14::bigint,0),$15,$16,$17)`,
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14::bigint,0),$15,$16,nullif($17,''))`,
 			l.ID, out.ID, i+1, l.AccountID, a.Student, l.Journal, l.Amount, l.Receipt, l.Number, a.Balance, a.Pending+l.Amount, x.access.Role, suggestion.Basis, suggestion.Amount, a.Name, staffName, className)
 		event.Lines = append(event.Lines, domain.DepositEventLine{LineID: l.ID, AccountID: l.AccountID, StudentID: a.Student, Amount: l.Amount, ReceiptID: l.Receipt})
 	}
@@ -389,7 +389,7 @@ func (s PendingStore) snapshotNames(ctx context.Context, out *domain.RecordedDep
 	if err != nil {
 		return "", "", fmt.Errorf("receipt names: %w", err)
 	}
-	if staff == "" || class == "" {
+	if staff == "" || out.Class != (value.ID{}) && class == "" {
 		return "", "", domain.ErrUnavailable
 	}
 	return staff, class, nil
