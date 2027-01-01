@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 const destination =
   "min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-center text-sm font-medium wrap-anywhere text-foreground outline-none hover:bg-subtle focus-visible:shadow-focus active:bg-muted md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3";
 
-/** The school may not offer bills. Keep its shortcut out until the injected card exists. */
+/** The school may not offer bills. Keep its shortcut out until the injected card holds confirmed bills. */
 export function ChildIndex({ name, bills }: { name: string; bills: boolean }) {
   return (
     <nav
@@ -25,7 +25,7 @@ export function ChildIndex({ name, bills }: { name: string; bills: boolean }) {
       {bills && (
         <a
           href="#child-bills"
-          className={`hidden group-has-[#child-bills:not(:empty)]/child:flex ${destination}`}
+          className={`hidden group-has-[#child-bills_[data-bills]]/child:flex ${destination}`}
         >
           <ReceiptIcon aria-hidden className="size-5" />
           {m.portal_bills()}

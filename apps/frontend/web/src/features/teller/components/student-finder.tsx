@@ -15,16 +15,26 @@ import { tellerProblemOf } from "../model/teller-problem";
 export type DeskPick = DeskStudent & { cardId?: string };
 
 /** Keep the full name and class visible before and after the cash is recorded. */
-export function DepositStudent({ student }: { student: DeskPick }) {
+export function DepositStudent({
+  student,
+  unplaced = false,
+}: {
+  student: DeskPick;
+  unplaced?: boolean;
+}) {
   return (
     <span className="flex min-w-0 items-center gap-3">
       <Avatar aria-hidden name={student.studentName} size="lg" />
       <span className="flex min-w-0 flex-col items-start gap-1">
         <strong className="text-md font-semibold wrap-anywhere">{student.studentName}</strong>
-        {student.className && (
-          <Tag>
-            {m.teller_group()} <span>{student.className}</span>
-          </Tag>
+        {unplaced ? (
+          <Tag>{m.teller_no_class()}</Tag>
+        ) : (
+          student.className && (
+            <Tag>
+              {m.teller_group()} <span>{student.className}</span>
+            </Tag>
+          )
         )}
       </span>
     </span>

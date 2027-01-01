@@ -29,7 +29,10 @@ export function DepositReceipt({
       <CardBody>
         <output className="flex flex-col gap-3">
           <span className="flex flex-wrap items-center justify-between gap-3">
-            <DepositStudent student={student} />
+            <DepositStudent
+              student={student}
+              unplaced={deposit.channel === "teller" && !deposit.classGroupId}
+            />
             <Badge tone="success">{m.teller_recorded()}</Badge>
           </span>
           <span className="flex flex-wrap items-center justify-between gap-2">

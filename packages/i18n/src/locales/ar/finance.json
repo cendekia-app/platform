@@ -15,6 +15,7 @@
   "teller_next": "الإيداع التالي",
   "teller_value": "المبلغ",
   "teller_group": "الصف",
+  "teller_no_class": "الصف: لم يُحدّد بعد",
   "teller_find": "اسم الطالب أو رمز البطاقة",
   "teller_camera_close": "إغلاق الكاميرا",
   "teller_card_is_blocked": "البطاقة محظورة. الرصيد آمن. يمكن تسجيل الإيداع باسم الطالب.",
