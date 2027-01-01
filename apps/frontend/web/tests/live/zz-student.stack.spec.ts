@@ -35,9 +35,26 @@ const widths = [
 
 type Version = { version: number };
 
+type PortalRole = "operator" | "principal" | "homeroom_4b" | "teacher";
+
 async function preparePortal(browser: Browser) {
-  const open = (role: "operator" | "principal" | "homeroom_4b" | "teacher") =>
-    asRole(browser, role, { width: 1280 });
+  const pages: Page[] = [];
+  const open = async (role: PortalRole) => {
+    const page = await asRole(browser, role, { width: 1280 });
+    pages.push(page);
+    return page;
+  };
+  let failure;
+  try {
+    await preparePortalRecords(open);
+  } finally {
+    const closed = await Promise.allSettled(pages.map(async (page) => page.context().close()));
+    failure = closed.find((result) => result.status === "rejected");
+  }
+  if (failure) throw failure.reason;
+}
+
+async function preparePortalRecords(open: (role: PortalRole) => Promise<Page>) {
   const office = await open("operator");
   const head = await open("principal");
   const home = await open("homeroom_4b");
@@ -102,9 +119,7 @@ async function preparePortal(browser: Browser) {
       filled.version,
     );
     await call(head, "POST", `${report}/publish`, undefined, submitted.version);
-    await teacher.context().close();
   }
-  for (const page of [office, head, home]) await page.context().close();
 }
 
 test.beforeAll(async ({ browser }) => preparePortal(browser));
