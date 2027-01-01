@@ -959,6 +959,7 @@
   "review_change": "{before} menjadi {after}",
   "review_departed": "{before}, sudah keluar dari rombel",
   "review_year_closed": "Tahun ajaran sudah ditutup. Pengajuan ini hanya bisa ditolak.",
+  "review_calendar_withdrawn": "Kalender belum terkonfirmasi. Rincian presensi tidak tersedia. Pengajuan ini hanya bisa ditolak.",
   "review_held_closed": "Tahun ajaran sudah ditutup. Presensi ini tidak bisa dibuka lagi.",
   "review_no_change": "Tidak ada tanda yang berubah.",
   "review_mine_hint": "Ini pengajuan Anda. Kepala sekolah yang bukan pengaju memutuskannya.",

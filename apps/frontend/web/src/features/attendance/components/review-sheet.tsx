@@ -11,16 +11,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage, isClientError } from "~/api/errors";
+import { errorMessage, isClientError, isNetworkError, problemCode } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { LeaveGuard } from "~/components/flow/leave-guard";
 
-import { preview } from "../hooks/attendance-api";
 import { change, type Change } from "../hooks/review-api";
+import { useRegisterPreview } from "../hooks/use-register-preview";
 import { choiceLabel, draftOf, marksOf, openPupils, type Draft } from "../model/marks";
 import { differences } from "../model/review";
 import { longDay } from "../model/school-day";
@@ -48,15 +48,14 @@ type Props = {
   classGroup: { id: string; name: string };
   day: string;
   can: ReviewCan;
-  /** A request of a closed school year: its register no longer opens, so the request speaks for itself. */
-  closed?: CorrectionRequest;
+  queued?: CorrectionRequest;
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
 };
 
 /** One class day under review: what waits for a decision, or what can be asked for. */
 export function ReviewSheet(props: Props) {
-  const { unit, classGroup, day, closed, onClose } = props;
+  const { unit, classGroup, day, queued, onClose } = props;
   const [edited, setEdited] = useState(false);
   const write = useChange(props, () => setEdited(true));
   const dirty = edited || write.locked;
@@ -67,13 +66,11 @@ export function ReviewSheet(props: Props) {
     return () => report(false);
   }, [dirty]);
   const [leaving, setLeaving] = useState(false);
-  const query = useQuery({
-    queryKey: ["attendance-register", unit, classGroup.id, day],
-    queryFn: () => preview(unit, classGroup.id, day),
-    enabled: !closed,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-  });
+  const query = useRegisterPreview(unit, classGroup.id, day, !queued?.yearClosed);
+  const withdrawn =
+    isClientError(query.error) &&
+    query.error.status === 409 &&
+    problemCode(query.error) === "attendance-calendar-unconfirmed";
   return (
     <Sheet
       open
@@ -99,9 +96,9 @@ export function ReviewSheet(props: Props) {
           <SheetDescription>{longDay(day)}</SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-4">
-          {closed ? (
-            <Closed {...props} request={closed} write={write} />
-          ) : query.data ? (
+          {queued && (queued.yearClosed || (withdrawn && props.can.decide && !queued.mine)) ? (
+            <RejectOnly {...props} request={queued} write={write} />
+          ) : query.data && (!query.isError || isNetworkError(query.error)) ? (
             <Body {...props} data={query.data} write={write} />
           ) : (
             <ListState query={query} explain={errorMessage}>
@@ -123,7 +120,7 @@ function Body({ data, write, ...props }: Props & { data: RegisterPreview; write:
   return <Ask {...props} data={data} write={write} />;
 }
 
-function Closed({
+function RejectOnly({
   request,
   write,
   ...props
@@ -133,7 +130,9 @@ function Closed({
       <Notice tone="warning" title={kinds[request.kind]()}>
         {m.review_because({ reason: reasons[request.reason]() })}
       </Notice>
-      <p className="text-sm">{m.review_year_closed()}</p>
+      <p className="text-sm">
+        {request.yearClosed ? m.review_year_closed() : m.review_calendar_withdrawn()}
+      </p>
       <Verdict request={request} can={props.can} write={write} rejectOnly />
     </>
   );
@@ -168,12 +167,12 @@ function useChange({ unit, classGroup, day, onClose }: Props, edited: () => void
               ? m.review_approved()
               : m.review_rejected(),
       );
-      onClose();
     },
     onError: (error) => isClientError(error) && void refresh(),
   });
   const unanswered = mutation.isError && !isClientError(mutation.error);
-  const resend = () => unanswered && mutation.variables && mutation.mutate(mutation.variables);
+  const send = (command: Change) => mutation.mutate(command, { onSuccess: onClose });
+  const resend = () => unanswered && mutation.variables && send(mutation.variables);
   const resume = useEffectEvent(resend);
   useEffect(() => {
     window.addEventListener("online", resume);
@@ -181,7 +180,7 @@ function useChange({ unit, classGroup, day, onClose }: Props, edited: () => void
   }, []);
   return {
     edited,
-    send: (command: Change) => mutation.mutate(command),
+    send,
     resend,
     locked: mutation.isPending || unanswered,
     busy: mutation.isPending,

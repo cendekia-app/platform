@@ -5,7 +5,7 @@ import {
   type RegisterPreview,
 } from "@cendekia/api-client/attendance";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { preview } from "../hooks/attendance-api";
@@ -50,7 +50,7 @@ function open(mine: boolean, decide: boolean) {
         unit="unit"
         classGroup={{ id: request.classGroupId, name: request.classGroupName }}
         day={request.day}
-        closed={{ ...request, mine }}
+        queued={{ ...request, mine }}
         onDirty={hold}
         can={{ request: true, decide }}
         onClose={close}
@@ -288,6 +288,159 @@ const page = (items: CorrectionRequest[], nextCursor?: string) => ({
   headers: new Headers(),
   data: { items, nextCursor },
 });
+
+function queue(items: CorrectionRequest[], decide = true) {
+  vi.mocked(listAttendanceCorrectionRequests).mockResolvedValue(page(items));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ReviewPanel
+        unit="unit"
+        can={{ request: true, decide }}
+        onDirty={vi.fn<(dirty: boolean) => void>()}
+      />
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+it("keeps an edited replacement sheet open when a departed decision succeeds", async () => {
+  const first = Promise.withResolvers<CorrectionRequest>();
+  vi.mocked(change).mockReturnValueOnce(first.promise);
+  const client = queue([
+    { ...request, makerName: "Guru A" },
+    { ...request, id: "second", makerName: "Guru B", day: "2027-02-11" },
+  ]);
+  fireEvent.click(await screen.findByText("Diajukan oleh Guru A"));
+  fireEvent.click(await screen.findByRole("button", { name: "Tolak" }));
+  await waitFor(() => expect(change).toHaveBeenCalledOnce());
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tinggalkan" }));
+  fireEvent.click(await screen.findByText("Diajukan oleh Guru B"));
+  await pick("Alasan keputusan", "Salah isi");
+  first.resolve({ ...request, status: "rejected" });
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  expect(listAttendanceCorrectionRequests).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("combobox", { name: "Alasan keputusan" })).toHaveTextContent("Salah isi");
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.click(await screen.findByRole("button", { name: "Tetap di sini" }));
+  expect(screen.getByRole("combobox", { name: "Alasan keputusan" })).toHaveTextContent("Salah isi");
+});
+
+const withdrawn = new ApiError(
+  409,
+  "Kalender belum terkonfirmasi",
+  undefined,
+  "https://cendekia.app/problems/attendance-calendar-unconfirmed",
+);
+
+it.each([new ApiError(403, "Tidak diizinkan"), withdrawn])(
+  "requires a fresh authorized preview after $status and a failed reconnect",
+  async (denial) => {
+    const pending: CorrectionRequest = {
+      ...request,
+      yearClosed: false,
+      makerName: "Guru A",
+      marks: [{ studentId: "a", status: "sakit", late: false }],
+    };
+    const allowed = { ...original, pending };
+    const recovery = Promise.withResolvers<RegisterPreview>();
+    vi.mocked(preview)
+      .mockResolvedValueOnce(allowed)
+      .mockRejectedValueOnce(denial)
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockReturnValueOnce(recovery.promise);
+    const client = queue([pending]);
+    const refresh = () => client.invalidateQueries({ queryKey: ["attendance-register"] });
+    const hidden = () => {
+      expect(client.getQueryData(["attendance-register", "unit", "class", request.day])).toBeNull();
+      expect(screen.queryByText("Murid Satu")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Setujui" })).toBeNull();
+    };
+    fireEvent.click(await screen.findByText("Diajukan oleh Guru A"));
+    expect(await screen.findByText("Murid Satu")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Setujui" })).toBeVisible();
+    await act(refresh);
+    await screen.findByText(denial.title, { exact: false });
+    hidden();
+    expect(screen.queryAllByRole("button", { name: "Tolak" })).toHaveLength(
+      denial === withdrawn ? 1 : 0,
+    );
+    await act(refresh);
+    await waitFor(() => expect(screen.queryByText(denial.title, { exact: false })).toBeNull());
+    hidden();
+    const retried = refresh();
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(4));
+    hidden();
+    recovery.resolve({ ...allowed, pupils: [{ id: "a", name: "Murid Terbaru" }] });
+    await act(() => retried);
+    expect(await screen.findByText("Murid Terbaru")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Setujui" })).toBeEnabled();
+    expect(change).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps the draft through a lost refresh but hides cached details after withdrawal", async () => {
+  const pending = { ...request, yearClosed: false, makerName: "Guru A" };
+  vi.mocked(preview)
+    .mockResolvedValueOnce({ ...original, pending })
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockRejectedValue(withdrawn);
+  const client = queue([pending]);
+  fireEvent.click(await screen.findByText("Diajukan oleh Guru A"));
+  await screen.findByRole("button", { name: "Setujui" });
+  await pick("Alasan keputusan", "Salah isi");
+  const refresh = () => client.invalidateQueries({ queryKey: ["attendance-register"] });
+  await act(refresh);
+  await waitFor(() =>
+    expect(
+      client.getQueryState(["attendance-register", "unit", "class", request.day])?.status,
+    ).toBe("error"),
+  );
+  expect(screen.getByRole("combobox", { name: "Alasan keputusan" })).toHaveTextContent("Salah isi");
+  await act(refresh);
+  await screen.findByText(/Kalender belum terkonfirmasi/);
+  expect(screen.queryByRole("button", { name: "Setujui" })).toBeNull();
+  expect(screen.queryByText("Murid Satu")).toBeNull();
+});
+
+it("allows only rejection from the queue when the calendar was withdrawn", async () => {
+  vi.mocked(preview).mockRejectedValue(withdrawn);
+  vi.mocked(change).mockResolvedValue({ ...request, status: "rejected" });
+  queue([{ ...request, makerName: "Guru A", yearClosed: false }]);
+  fireEvent.click(await screen.findByText("Diajukan oleh Guru A"));
+  const reject = await screen.findByRole("button", { name: "Tolak" });
+  expect(screen.queryByRole("button", { name: /Setujui|Ajukan/ })).toBeNull();
+  expect(screen.getByText(/Kalender belum terkonfirmasi/)).toBeVisible();
+  fireEvent.click(reject);
+  await waitFor(() =>
+    expect(change).toHaveBeenCalledWith(
+      "unit",
+      expect.objectContaining({
+        request: { id: request.id, version: request.version },
+        body: { decision: "reject", reason: request.reason },
+      }),
+    ),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it.each([
+  [true, true, withdrawn],
+  [false, false, withdrawn],
+  [false, true, new ApiError(403, "Tidak diizinkan")],
+  [false, true, new ApiError(409, "Versi berubah")],
+] as const)(
+  "does not offer decisions for mine=%s, decide=%s and %s",
+  async (mine, decide, error) => {
+    vi.mocked(preview).mockRejectedValue(error);
+    queue([{ ...request, mine, makerName: "Guru A", yearClosed: false }], decide);
+    fireEvent.click(await screen.findByText(mine ? "Diajukan oleh Anda" : "Diajukan oleh Guru A"));
+    await screen.findByText(error.title, { exact: false });
+    expect(screen.queryByRole("button", { name: /Setujui|Tolak/ })).toBeNull();
+    expect(change).not.toHaveBeenCalled();
+  },
+);
 
 it("pages past 200 requests by the maker to reject an older closed-year request", async () => {
   const recent = Array.from({ length: 200 }, (_, i) => ({

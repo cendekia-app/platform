@@ -20,7 +20,7 @@ import { SemesterSelect, useSemesters } from "./semester-picker";
 type Target = {
   classGroup: { id: string; name: string };
   day: string;
-  closed?: CorrectionRequest;
+  queued?: CorrectionRequest;
 };
 
 /** Requests that wait for a decision, and the registers that count nowhere until someone reviews them. */
@@ -72,7 +72,7 @@ export function ReviewPanel({
                   setTarget({
                     classGroup: { id: item.classGroupId, name: item.classGroupName },
                     day: item.day,
-                    closed: item.yearClosed ? item : undefined,
+                    queued: item,
                   }),
               }))}
             />

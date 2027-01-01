@@ -7,15 +7,14 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Notice } from "@cendekia/ui/components/notice";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 
-import { preview } from "../hooks/attendance-api";
 import { useRegister } from "../hooks/use-register";
+import { useRegisterPreview } from "../hooks/use-register-preview";
 import { exceptionsFirst, openPupils } from "../model/marks";
 import { plainDay } from "../model/school-day";
 import { RegisterBar } from "./register-bar";
@@ -36,13 +35,7 @@ type PanelProps = {
 /** One class on one day: mark everyone, check the totals, send once. */
 export function RegisterPanel(props: PanelProps) {
   const { unit, classGroup, day } = props;
-  const query = useQuery({
-    queryKey: ["attendance-register", unit, classGroup.id, day],
-    queryFn: () => preview(unit, classGroup.id, day),
-    // Pupils' marks leave memory with the screen, and never change under a teacher's thumb on a tab switch.
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-  });
+  const query = useRegisterPreview(unit, classGroup.id, day);
   if (query.data) return <Register {...props} data={query.data} />;
   return (
     <Card>
