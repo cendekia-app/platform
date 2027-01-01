@@ -2616,6 +2616,8 @@
   "imp_teacher": "Rombel dengan wali kelas",
   "imp_empty": "Belum ada berkas yang diimpor",
   "imp_invalid_date": "Tanggal tidak sesuai",
+  "imp_source_limit": "Periksa berkas asli.",
+  "imp_no_submission": "Belum ada kiriman",
   "imp_missing": "Data rujukan tidak ditemukan",
   "imp_duplicate": "Baris ganda",
   "imp_other": "Perlu diperiksa",

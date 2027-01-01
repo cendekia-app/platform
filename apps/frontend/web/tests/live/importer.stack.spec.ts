@@ -82,7 +82,14 @@ for (const width of [360, 1280]) {
       await page.goto("/data-quality/readiness?unit=" + unit);
       await expect(page.getByText("Data yang sudah terisi")).toBeVisible();
       await capture(page, "completeness", width);
-      await page.goto("/data-quality/import?unit=" + unit);
+      await expect(page.getByText("Tanggal tidak sesuai", { exact: true })).toBeVisible();
+      await expect(page.getByText("Periksa berkas asli.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Belum ada kiriman", { exact: true })).toHaveCount(3);
+      await expect(page.getByRole("progressbar", { name: "Murid", exact: true })).toBeVisible();
+      await page.getByRole("main").getByRole("link", { name: "Impor data" }).click();
+      await expect(page).toHaveURL(
+        (url) => url.pathname === "/data-quality/import" && url.searchParams.get("unit") === unit,
+      );
       await expect(page.getByText("sekolah.csv").first()).toBeVisible();
       await capture(page, "imports", width);
     } finally {
