@@ -67,7 +67,10 @@ export async function assignMaths(operator: Page, group: string) {
       {
         schoolYearId: year.id,
         items: [
-          ...row.items.map(({ subjectId, staffId }) => ({ subjectId, staffId })),
+          ...row.items.map(({ subjectId, staffId: assignedStaffId }) => ({
+            subjectId,
+            staffId: assignedStaffId,
+          })),
           { subjectId: maths, staffId },
         ],
       },
