@@ -21,7 +21,7 @@
     "@cendekia/ui": "workspace:*",
     "@clerk/react": "^6.19.7",
     "@heroicons/react": "catalog:",
-    "@tanstack/react-hotkeys": "^0.35.0",
+    "@tanstack/react-hotkeys": "^1.1.0",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "^1.170.46",
     "motion": "catalog:",

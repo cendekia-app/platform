@@ -30,7 +30,7 @@
     "@heroicons/react": "catalog:",
     "@phosphor-icons/react": "catalog:",
     "@tanstack/react-form": "catalog:",
-    "@tanstack/react-hotkeys": "^0.35.0",
+    "@tanstack/react-hotkeys": "^1.1.0",
     "@tanstack/react-pacer": "^0.24.1",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-query-devtools": "^5.108.7",
