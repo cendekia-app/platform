@@ -4,8 +4,14 @@ import { asRole, school } from "./stack";
 
 const long = "SD Contoh Pendidikan Bersama bagi Semua Anak Nusantara Barat";
 
-for (const width of [320, 360]) {
-  test(`a principal can read a clipped school name without switching schools at ${width}px`, async ({
+for (const { width, observer } of [
+  { width: 320, observer: true },
+  { width: 360, observer: true },
+  { width: 320, observer: false },
+  { width: 360, observer: false },
+]) {
+  const mode = observer ? "" : " without ResizeObserver";
+  test(`a principal can read a clipped school name without switching schools at ${width}px${mode}`, async ({
     browser,
   }) => {
     const principal = await asRole(browser, "principal", { width });
@@ -20,6 +26,10 @@ for (const width of [320, 360]) {
       serviceWorkers: "block",
     });
     const home = `/?unit=${school().units[0]}`;
+    if (!observer)
+      await page.addInitScript(() => {
+        Reflect.deleteProperty(window, "ResizeObserver");
+      });
     const workspace = page.getByRole("navigation", { name: "Lembaga aktif" });
     let name = long;
     await page.route("**/api/v1/org/me/units**", async (route) => {
@@ -32,6 +42,11 @@ for (const width of [320, 360]) {
     await page.goto(home);
     const current = workspace.getByRole("button", { name: long, exact: true });
     await expect(current).toBeVisible();
+    const menu = page.getByRole("button", { name: "Buka menu", exact: true });
+    await menu.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
     const url = page.url();
     const label = page.getByRole("dialog", { name: long }).getByText(long, { exact: true });
     for (const input of ["touch", "keyboard"]) {

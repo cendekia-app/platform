@@ -1,5 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@cendekia/ui/components/dialog";
+import {
   Menu,
   MenuContent,
   MenuLabel,
@@ -92,6 +99,11 @@ function SingleUnit({ name }: { name: string }) {
     if (!text) return undefined;
     const measure = () =>
       setClipped(text.scrollHeight > text.clientHeight || text.scrollWidth > text.clientWidth);
+    if (typeof ResizeObserver === "undefined") {
+      measure();
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(text);
     return () => observer.disconnect();
@@ -112,13 +124,25 @@ function SingleUnit({ name }: { name: string }) {
         {content}
       </span>
     );
+  const button = (
+    <button type="button" className={cn(trigger, "text-left")}>
+      {content}
+    </button>
+  );
+  if (typeof ResizeObserver === "undefined")
+    return (
+      <Dialog>
+        <DialogTrigger asChild>{button}</DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle className="wrap-anywhere">{name}</DialogTitle>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+    );
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" className={cn(trigger, "text-left")}>
-          {content}
-        </button>
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
       <PopoverContent align="start" aria-label={name} className="w-72">
         <span className="block text-sm wrap-anywhere">{name}</span>
       </PopoverContent>
