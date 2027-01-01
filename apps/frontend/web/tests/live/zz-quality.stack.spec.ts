@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 import { pickDate } from "../pick-date";
+import { confirmCalendar } from "./attendance-calendar";
 import { asRole, type Role, school } from "./stack";
 
 async function as(browser: Browser, role: Role, width: number) {
@@ -45,6 +46,9 @@ for (const width of [360, 1280]) {
   test(`the home follows what a person may read at ${width} px`, async ({ browser }) => {
     test.setTimeout(120_000);
     const principal = await as(browser, "principal", width);
+    const office = await asRole(browser, "operator", { width });
+    await confirmCalendar(office, principal.page);
+    await office.context().close();
     await principal.open("/");
     await expect(principal.main.getByText("Hadir hari ini")).toBeVisible();
     await expect(principal.main.getByText("Biaya diterima")).toBeVisible();

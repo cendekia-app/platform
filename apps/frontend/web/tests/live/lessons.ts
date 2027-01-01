@@ -32,12 +32,7 @@ type Teaching = {
   items: { id: string; staffId: string; subjectId: string; subjectName: string }[];
 };
 
-/** Tari teaches mathematics in the class, and its grade book is open: the report card journey may have closed it. */
-export async function openMaths(
-  pages: Record<"operator" | "principal" | "homeroom", Page>,
-  group: string,
-) {
-  const { operator, principal, homeroom } = pages;
+export async function assignMaths(operator: Page, group: string) {
   await call(operator, "POST", "/academic/subjects/preset");
   const subjects = await call<List<{ id: string; name: string }>>(
     operator,
@@ -69,30 +64,49 @@ export async function openMaths(
       operator,
       "PUT",
       `/academic/classes/${row.classGroupId}/teaching`,
-      { schoolYearId: year.id, items: [{ subjectId: maths, staffId }] },
+      {
+        schoolYearId: year.id,
+        items: [
+          ...row.items.map(({ subjectId, staffId }) => ({ subjectId, staffId })),
+          { subjectId: maths, staffId },
+        ],
+      },
       row.version,
     );
     row = await read();
   }
   const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
   const semester = year.semesters.find((s) => s.startsOn <= today && today <= s.endsOn)?.id;
-  type State = { status: string; version: number };
-  const report = `/grading/class-reports/${row.classGroupId}/${semester}`;
-  const { status, version } = await call<State>(principal, "GET", report);
-  if (status !== "draft")
-    await call(principal, "POST", `${report}/return`, { reason: "Ujian susulan" }, version);
   const teaching = row.items.find(({ subjectId }) => subjectId === maths)?.id;
-  const path = `/grading/gradebooks/${teaching}/${semester}`;
-  const book = await call<State>(homeroom, "GET", path);
-  if (book.status === "submitted")
-    await call(homeroom, "POST", `${path}/return`, { reason: "Ujian susulan" }, book.version);
-  if (!maths || !semester) throw new Error("The stack teaches mathematics today");
+  if (!maths || !semester || !teaching) throw new Error("The stack teaches mathematics today");
   return {
     schoolYearId: year.id,
     classGroupId: row.classGroupId,
-    teachingId: teaching ?? "",
+    teachingId: teaching,
     subjectId: maths,
+    semester,
+    today,
   };
+}
+
+/** Tari teaches mathematics in the class, and its grade book is open: the report card journey may have closed it. */
+export async function openMaths(
+  pages: Record<"operator" | "principal" | "homeroom", Page>,
+  group: string,
+) {
+  const { operator, principal, homeroom } = pages;
+  const assignment = await assignMaths(operator, group);
+  const { classGroupId, semester, teachingId } = assignment;
+  type State = { status: string; version: number };
+  const report = `/grading/class-reports/${classGroupId}/${semester}`;
+  const { status, version } = await call<State>(principal, "GET", report);
+  if (status !== "draft")
+    await call(principal, "POST", `${report}/return`, { reason: "Ujian susulan" }, version);
+  const path = `/grading/gradebooks/${teachingId}/${semester}`;
+  const book = await call<State>(homeroom, "GET", path);
+  if (book.status === "submitted")
+    await call(homeroom, "POST", `${path}/return`, { reason: "Ujian susulan" }, book.version);
+  return assignment;
 }
 
 type Post = { weekday: number; hour: number; teachingId: string };

@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { enrolForPosting } from "./posting-day";
 import { asRole, type Role, school } from "./stack";
+
+test.beforeAll(async ({ browser }) => enrolForPosting(browser, { "4B": [1, 2] }));
 
 // Runs last: it locks the PIN of two guardians and closes a colleague's account for a moment.
 for (const [index, width] of [360, 1280].entries()) {

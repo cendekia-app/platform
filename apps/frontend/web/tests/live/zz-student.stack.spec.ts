@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
+import { confirmCalendar } from "./attendance-calendar";
 import {
   fillRegister,
   gallery,
@@ -8,6 +9,7 @@ import {
   recordConsent,
   shot as shoot,
 } from "./family";
+import { assignMaths, call } from "./lessons";
 import { asRole, school } from "./stack";
 
 /** Every pupil of the seeded school is born on this day. */
@@ -31,6 +33,82 @@ const widths = [
   { width: 1280, role: "second_student", index: 1 },
 ] as const;
 
+type Version = { version: number };
+
+async function preparePortal(browser: Browser) {
+  const open = (role: "operator" | "principal" | "homeroom_4b" | "teacher") =>
+    asRole(browser, role, { width: 1280 });
+  const office = await open("operator");
+  const head = await open("principal");
+  const home = await open("homeroom_4b");
+  await confirmCalendar(office, head);
+  const news = "/communication/announcements";
+  const published = await call<{ items: unknown[] }>(head, "GET", `${news}?status=published`);
+  if (!published.items.length) {
+    const draft = await call<Version & { id: string }>(head, "POST", news, {
+      title: "Jadwal belajar",
+      body: "Bawa buku latihan.",
+      audience: "school",
+    });
+    await call(head, "POST", `${news}/${draft.id}/publish`, undefined, draft.version);
+  }
+  const { classGroupId, semester, teachingId } = await assignMaths(office, "4B");
+  const report = `/grading/class-reports/${classGroupId}/${semester}`;
+  const draft = await call<Version & { status: string }>(home, "GET", report);
+  if (draft.status !== "published") {
+    const teacher = await open("teacher");
+    const book = `/grading/gradebooks/${teachingId}/${semester}`;
+    const before = await call<Version>(teacher, "GET", book);
+    const plan = await call<Version & { plan: { id: string }[] }>(
+      teacher,
+      "PUT",
+      `${book}/plan`,
+      {
+        method: "average",
+        passing: 75,
+        assessments: [{ title: "Latihan", topic: "pecahan", kind: "topic", weight: 1 }],
+      },
+      before.version,
+    );
+    const pupils = school().students["4B"]!;
+    const scores = pupils.map(({ studentId }) => ({
+      studentId,
+      assessmentId: plan.plan[0]!.id,
+      score: 85,
+    }));
+    const scored = await call<Version>(
+      teacher,
+      "PATCH",
+      `${book}/scores`,
+      { scores, descriptions: [] },
+      plan.version,
+    );
+    await call(teacher, "POST", `${book}/submit`, undefined, scored.version);
+    const items = pupils.map(({ studentId }) => ({
+      studentId,
+      sick: 0,
+      excused: 0,
+      unexcused: 0,
+      note: "",
+      cocurricular: "",
+      activities: [],
+    }));
+    const filled = await call<Version>(home, "PATCH", report, { items }, draft.version);
+    const submitted = await call<Version>(
+      home,
+      "POST",
+      `${report}/submit`,
+      undefined,
+      filled.version,
+    );
+    await call(head, "POST", `${report}/publish`, undefined, submitted.version);
+    await teacher.context().close();
+  }
+  for (const page of [office, head, home]) await page.context().close();
+}
+
+test.beforeAll(async ({ browser }) => preparePortal(browser));
+
 for (const { width, role, index } of widths) {
   test(`a student gets in, reads their own record and loses access at ${width} px`, async ({
     browser,
@@ -49,6 +127,12 @@ for (const { width, role, index } of widths) {
     const card = office.locator('[data-slot="card"]').filter({ hasText: "Akun siswa" });
     await expect(card).toContainText("Butuh persetujuan wali");
     await expect(card.getByRole("button", { name: "Undang siswa" })).toHaveCount(0);
+    const refused = await office.request.post("/api/v1/auth/student-invitations", {
+      headers: { "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() },
+      data: { studentId: child.studentId, email },
+    });
+    expect(refused.status()).toBe(422);
+    expect((await refused.json()).type).toMatch(/student-account-not-ready$/);
     await card.scrollIntoViewIfNeeded();
     await shot(office, width, "1-butuh-persetujuan");
     await card.getByRole("link", { name: "Catat persetujuan" }).click();
