@@ -6,6 +6,7 @@ import type {
   FoundationMonth,
   Mark,
   MonthlyReport,
+  Proposal,
   Pupil,
   Register,
   RegisterPreview,
@@ -16,7 +17,7 @@ import { http, HttpResponse } from "msw";
 
 import { familyNames, femaleNames, maleNames } from "./names";
 import { createRandom } from "./random";
-import { activeDemoPersona } from "./shell";
+import { accessOf, activeDemoPersona } from "./shell";
 
 const base = "*/api/v1/attendance";
 const classes = [
@@ -85,18 +86,22 @@ const refuse = (status: number, code: string, title: string) =>
 const unitOf = (request: Request) => request.headers.get("X-Unit-ID") ?? "";
 const find = (id: unknown) => classes.find((group) => group.id === id);
 
-const decided = new Set<string>();
-/** One late correction of yesterday's class 4A register waits for the principal. */
-function waiting(): CorrectionRequest[] {
+type Pending = { item: CorrectionRequest; maker: ReturnType<typeof activeDemoPersona> };
+const queues = new Map<string, Map<string, Pending>>();
+function queue(unit: string) {
+  const existing = queues.get(unit);
+  if (existing) return existing;
   const group = classes[0]!;
-  const day = shift(jakarta(new Date()), -1);
+  let day = shift(jakarta(new Date()), -7);
+  if (!isSchoolDay(day)) day = shift(day, -1);
+  const register = registerOf(unit, group, day)!;
   const item: CorrectionRequest = {
-    id: "demo-request-1",
-    registerId: "demo-register-1",
+    id: crypto.randomUUID(),
+    registerId: register.id,
     classGroupId: group.id,
     classGroupName: group.name,
     day,
-    baseVersion: 1,
+    baseVersion: register.version,
     kind: "amend",
     reason: "guardian_confirmation",
     status: "pending",
@@ -104,10 +109,38 @@ function waiting(): CorrectionRequest[] {
     createdAt: `${day}T06:00:00Z`,
     makerName: "Rina",
     yearClosed: false,
-    mine: activeDemoPersona() === "homeroom_teacher",
+    mine: false,
     marks: typical(group.pupils, "request"),
   };
-  return decided.has(item.id) ? [] : [item];
+  const pending = new Map<string, Pending>([[item.id, { item, maker: "homeroom_teacher" }]]);
+  queues.set(unit, pending);
+  return pending;
+}
+
+function waiting(unit: string) {
+  return Array.from(queue(unit).values(), ({ item, maker }) => ({
+    ...item,
+    mine: maker === activeDemoPersona(),
+  }));
+}
+
+const replies = new Map<string, { signature: string; item: CorrectionRequest }>();
+function writeRequest(
+  request: Request,
+  body: Proposal | Decision,
+  write: () => CorrectionRequest | Response,
+) {
+  const token = request.headers.get("Idempotency-Key");
+  if (!token) return refuse(400, "invalid-request", "Kunci wajib diisi");
+  const key = JSON.stringify([unitOf(request), activeDemoPersona(), token]);
+  const signature = JSON.stringify([request.url, request.headers.get("If-Match"), body]);
+  const previous = replies.get(key);
+  if (previous && previous.signature !== signature)
+    return refuse(409, "idempotency-key-reused", "Kunci sudah digunakan");
+  const item = previous?.item ?? write();
+  if (item instanceof Response) return item;
+  replies.set(key, { signature, item });
+  return HttpResponse.json(item, { status: "decision" in body ? 200 : 201 });
 }
 
 export const demoAttendanceHandlers = [
@@ -158,16 +191,87 @@ export const demoAttendanceHandlers = [
   http.get(`${base}/held-registers`, () =>
     HttpResponse.json({ items: [], more: false, yearClosed: false }),
   ),
-  http.get(`${base}/correction-requests`, () => HttpResponse.json({ items: waiting() })),
+  http.get(`${base}/correction-requests`, ({ request }) =>
+    HttpResponse.json({ items: waiting(unitOf(request)) }),
+  ),
+  http.post<{ id: string }, Proposal>(
+    `${base}/registers/:id/correction-requests`,
+    async ({ request, params }) => {
+      const body = await request.json();
+      return writeRequest(request, body, () => {
+        const unit = unitOf(request);
+        const group = find(body.classGroupId);
+        const maker = activeDemoPersona();
+        const grant = accessOf(unit, maker).permissions.find(
+          ({ key }) => key === "attendance.correction_request.create",
+        );
+        if (!grant || (grant.relation === "own" && group?.name !== "4A"))
+          return refuse(403, "forbidden", "Tidak dapat mengajukan koreksi");
+        const register = group && registerOf(unit, group, body.day);
+        if (!group || !register || register.id !== params.id)
+          return refuse(404, "attendance-class-unknown", "Rombel tidak ditemukan");
+        if (request.headers.get("If-Match") !== `"${register.version}"`)
+          return refuse(412, "version-conflict", "Presensi sudah dikoreksi orang lain");
+        if (waiting(unit).some((item) => item.registerId === register.id))
+          return refuse(409, "attendance-request-pending", "Pengajuan masih menunggu");
+        if (body.kind !== "amend" || !body.marks)
+          return refuse(409, "attendance-not-held", "Presensi tidak tertahan");
+        if (jakarta(new Date()) <= register.correctThrough)
+          return refuse(409, "attendance-window-open", "Masa koreksi belum berakhir");
+        const item: CorrectionRequest = {
+          id: crypto.randomUUID(),
+          registerId: register.id,
+          baseVersion: register.version,
+          classGroupId: group.id,
+          classGroupName: group.name,
+          day: body.day,
+          kind: body.kind,
+          reason: body.reason,
+          marks: body.marks,
+          status: "pending",
+          version: 1,
+          createdAt: new Date().toISOString(),
+          mine: true,
+          yearClosed: false,
+          makerName: maker === "homeroom_teacher" ? "Rina" : "Hana Prameswari",
+        };
+        queue(unit).set(item.id, { item, maker });
+        return item;
+      });
+    },
+  ),
   http.post<{ id: string }, Decision>(
     `${base}/correction-requests/:id/decide`,
     async ({ request, params }) => {
       const body = await request.json();
-      const current = waiting().find(({ id }) => id === params.id);
-      if (!current) return refuse(409, "attendance-request-decided", "Pengajuan sudah diputuskan");
-      decided.add(current.id);
-      const status = body.decision === "approve" ? "approved" : "rejected";
-      return HttpResponse.json({ ...current, status, version: 2 });
+      return writeRequest(request, body, () => {
+        const unit = unitOf(request);
+        const current = waiting(unit).find(({ id }) => id === params.id);
+        if (!current)
+          return refuse(409, "attendance-request-decided", "Pengajuan sudah diputuskan");
+        if (
+          current.mine ||
+          !accessOf(unit, activeDemoPersona()).permissions.some(
+            ({ key }) => key === "attendance.correction_request.decide",
+          )
+        )
+          return refuse(403, "forbidden", "Tidak dapat memutuskan pengajuan");
+        if (request.headers.get("If-Match") !== `"${current.version}"`)
+          return refuse(412, "version-conflict", "Pengajuan sudah berubah");
+        const status = body.decision === "approve" ? "approved" : "rejected";
+        if (status === "approved") {
+          const register = registers.get(current.registerId);
+          if (!register || register.version !== current.baseVersion || !current.marks)
+            return refuse(409, "attendance-basis-conflict", "Presensi sudah berubah");
+          registers.set(register.id, {
+            ...register,
+            version: register.version + 1,
+            marks: current.marks,
+          });
+        }
+        queue(unit).delete(current.id);
+        return { ...current, status, version: current.version + 1 };
+      });
     },
   ),
   http.get("*/api/v1/attendance/foundation/monthly-reports", ({ request }) => {
@@ -235,6 +339,7 @@ export const demoAttendanceHandlers = [
       routineThrough: until,
       pupils: group.pupils,
       accepted,
+      pending: waiting(unitOf(request)).find((item) => item.registerId === accepted?.id),
     };
     return HttpResponse.json(body);
   }),
