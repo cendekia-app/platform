@@ -1,4 +1,5 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import type { ConsentDecision, ConsentPurpose } from "@cendekia/api-client/privacy";
+import { type Browser, expect, type Page, test as base } from "@playwright/test";
 
 import { letStudentIn, nobodyElse, openMail, recordConsent, shot as shoot } from "./family";
 import { call, openMaths } from "./lessons";
@@ -93,9 +94,86 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).press("Enter");
 }
 
+const test = base.extend<{ trackFamily: (studentId: string) => Promise<void> }>({
+  trackFamily: async ({ browser }, provide) => {
+    const office = await asRole(browser, "operator", { width: 1280 });
+    const cleanup: (() => Promise<void>)[] = [];
+    await provide(async (studentId) => {
+      const guardians = await call<{ items: { guardianId: string }[] }>(
+        office,
+        "GET",
+        `/people/students/${studentId}/guardians`,
+      );
+      const guardianId = guardians.items[0]!.guardianId;
+      const purposes = await call<{ items: ConsentPurpose[] }>(
+        office,
+        "GET",
+        "/privacy/consent-purposes",
+      );
+      for (const [kind, id, code] of [
+        ["student", studentId, "student_account"],
+        ["guardian", guardianId, "mobile_view"],
+      ] as const) {
+        const purpose = purposes.items.find((item) => item.code === code);
+        if (!purpose) throw new Error(`Missing ${code} purpose`);
+        const access = () =>
+          call<{ link?: { id: string }; invitation?: { id: string; status: string } }>(
+            office,
+            "GET",
+            `/auth/${kind}-access/${id}`,
+          );
+        const decision = async () =>
+          (
+            await call<{ items: ConsentDecision[] }>(
+              office,
+              "GET",
+              `/privacy/consent-decisions?studentId=${studentId}&guardianId=${guardianId}&purposeId=${purpose.id}&latestOnly=true`,
+            )
+          ).items[0];
+        const before = await access();
+        expect(Boolean(before.link)).toBe(false);
+        expect(before.invitation?.status).not.toBe("pending");
+        expect((await decision())?.decision).not.toBe("given");
+        cleanup.push(
+          async () => {
+            const { link, invitation } = await access();
+            if (link) await call(office, "POST", `/auth/${kind}-access/${link.id}/revoke`);
+            if (invitation?.status === "pending")
+              await call(office, "POST", `/auth/${kind}-invitations/${invitation.id}/revoke`);
+          },
+          async () => {
+            const latest = await decision();
+            if (latest?.decision !== "given") return;
+            const { authorityId, noticeId, purposeId, decidedOn } = latest;
+            await call(office, "POST", "/privacy/consent-decisions", {
+              studentId,
+              guardianId,
+              authorityId,
+              noticeId,
+              purposeId,
+              decidedOn,
+              decision: "withdrawn",
+              evidence: "witnessed_in_person",
+            });
+          },
+        );
+      }
+    });
+    const results = await Promise.allSettled(cleanup.map((run) => run()));
+    await office.context().close();
+    const failures = results.filter((result) => result.status === "rejected");
+    if (failures.length)
+      throw new AggregateError(
+        failures.map((result) => result.reason),
+        "Family teardown failed",
+      );
+  },
+});
+
 for (const { width, group, homeroom, student, guardian } of journeys) {
   test(`a teacher scores with a rubric and the family reads it at ${width} px`, async ({
     browser,
+    trackFamily,
   }) => {
     test.setTimeout(300_000);
     const unit = school().units[0];
@@ -108,10 +186,13 @@ for (const { width, group, homeroom, student, guardian } of journeys) {
       open(homeroom),
       open("teacher"),
     ]);
-    const { teachingId, subjectId, classGroupId, schoolYearId } = await openMaths(
-      { operator, principal, homeroom: own },
-      group,
-    );
+    const {
+      teachingId,
+      subjectId,
+      classGroupId,
+      semester: semesterId,
+      today,
+    } = await openMaths({ operator, principal, homeroom: own }, group);
     teacher.setDefaultTimeout(15_000);
     const main = teacher.getByRole("main");
     const dialog = teacher.getByRole("dialog");
@@ -166,13 +247,6 @@ for (const { width, group, homeroom, student, guardian } of journeys) {
     await expect(dialog).toHaveCount(0);
     await shot("03-daftar");
 
-    const years = await call<{
-      items: { id: string; semesters: { id: string; startsOn: string; endsOn: string }[] }[];
-    }>(operator, "GET", "/roster/school-years?limit=10");
-    const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-    const semesterId = years.items
-      .find(({ id }) => id === schoolYearId)!
-      .semesters.find((s) => s.startsOn <= today && today <= s.endsOn)!.id;
     const rubricOn = async () => {
       await button("Rubrik", true).click();
       await choose(teacher, "Rubrik", `${title} (100)`);
@@ -307,6 +381,7 @@ for (const { width, group, homeroom, student, guardian } of journeys) {
     await shot("08-buku-nilai");
 
     // Before the report cards are out, the student sees the levels of the project and not of the column.
+    await trackFamily(pupils[0]!.studentId);
     const reader = await letStudentIn(browser, student, child, width);
     const tasks = reader.getByRole("region", { name: "Tugas" });
     await tasks.getByRole("button", { name: /Poster pecahan/ }).click();

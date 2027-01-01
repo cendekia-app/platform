@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+import { assignMaths } from "./lessons";
 import { asRole, type Role, school } from "./stack";
 
-// The report card journey has already given Tari mathematics in 4A and 4B.
 const days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const today = days[new Date(Date.now() + 7 * 3_600_000).getUTCDay()] ?? "";
 
@@ -40,6 +40,7 @@ for (const { width, group, hour } of [
     await shot(hours.page, "1-jam");
 
     const { page, main } = hours;
+    await assignMaths(page, group);
     await page.goto(`/curriculum/schedule?unit=${unit}`);
     await main.getByRole("combobox", { name: "Rombel" }).press("Enter");
     await page.getByRole("option", { name: group, exact: true }).press("Enter");
