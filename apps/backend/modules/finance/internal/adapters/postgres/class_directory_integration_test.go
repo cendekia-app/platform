@@ -46,6 +46,12 @@ func (s *school) ClassGroupOf(_ context.Context, st value.ID, _ value.Date) (val
 func (s *school) StudentsIn(_ context.Context, c value.ID, _ value.Date) ([]value.ID, error) {
 	return s.students[c], nil
 }
+func (s *school) Student(_ context.Context, id value.ID) (people.StudentInfo, error) {
+	if _, ok := s.names[id]; !ok {
+		return people.StudentInfo{}, people.ErrNotFound
+	}
+	return people.StudentInfo{ID: id, UnitID: s.unit, FullName: s.names[id], Status: "active"}, nil
+}
 func (s *school) StudentsByIDs(_ context.Context, ids []value.ID) ([]people.StudentInfo, error) {
 	out := make([]people.StudentInfo, 0, len(ids))
 	for _, id := range ids {
