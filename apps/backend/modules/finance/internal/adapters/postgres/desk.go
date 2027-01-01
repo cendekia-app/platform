@@ -11,6 +11,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
@@ -50,13 +51,22 @@ func (s CashStore) Withdraw(ctx context.Context, a domain.CashActor, c applicati
 		if err != nil {
 			return d, requestFailure("withdrawal account", err)
 		}
+		if s.People == nil || s.Roster == nil {
+			return d, domain.ErrUnavailable
+		}
+		if err = application.VerifyActiveStudent(ctx, s.People, student, value.Today(s.Repo.clock)); err != nil {
+			return d, err
+		}
 		var class *value.ID
-		if s.Roster != nil {
-			group, e := s.Roster.ClassGroupOf(ctx, student, x.day)
-			if e != nil {
-				return d, e
+		group, e := s.Roster.ClassGroupOf(ctx, student, x.day)
+		switch {
+		case e == nil:
+			if group == (value.ID{}) {
+				return d, domain.ErrStudentNotRegistered
 			}
 			class = &group
+		case !errors.Is(e, roster.ErrNotFound):
+			return d, e
 		}
 		source, err := x.payingCash(ctx, c.PaidFromAccountID)
 		if err != nil {

@@ -190,7 +190,10 @@ function Summary({
                     const t = row.totals;
                     return {
                       key: target.id,
-                      onClick: () => setChild(target),
+                      onClick:
+                        target.id === "00000000-0000-0000-0000-000000000000"
+                          ? undefined
+                          : () => setChild(target),
                       cells: [
                         student ? (
                           <NameCell key="name" name={target.name} size="sm" />

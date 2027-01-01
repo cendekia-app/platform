@@ -35,6 +35,7 @@ type Placements interface {
 
 // StudentNames is the part of people.Service the deposit directory needs.
 type StudentNames interface {
+	Student(context.Context, value.ID) (people.StudentInfo, error)
 	StudentsByIDs(ctx context.Context, ids []people.StudentID) ([]people.StudentInfo, error)
 }
 
@@ -42,6 +43,7 @@ type StudentNames interface {
 // roster and people contracts. It reads only finance's own tables in the
 // caller's transaction.
 type ClassDirectory struct {
+	Clock  value.Clock
 	Access StaffRoles
 	Roster Placements
 	People StudentNames
@@ -76,12 +78,25 @@ func (d ClassDirectory) Authorize(ctx context.Context, tx pgx.Tx, day value.Date
 	if err != nil {
 		return application.Access{}, err
 	}
+	if d.People == nil || d.Roster == nil {
+		return application.Access{}, domain.ErrUnavailable
+	}
+	if err = application.VerifyActiveStudent(ctx, d.People, student, value.Today(d.Clock)); err != nil {
+		if errors.Is(err, domain.ErrStudentNotRegistered) {
+			return application.Access{}, domain.ErrNotRegistered
+		}
+		return application.Access{}, errors.Join(domain.ErrStudentLookup, err)
+	}
 	class, err := d.Roster.ClassGroupOf(ctx, student, day)
-	if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
-		return application.Access{}, domain.ErrNotRegistered
+	if errors.Is(err, roster.ErrNotFound) {
+		granted.Classless = true
+		return granted, nil
 	}
 	if err != nil {
 		return application.Access{}, fmt.Errorf("find placement: %w", err)
+	}
+	if class == (value.ID{}) {
+		return application.Access{}, domain.ErrNotRegistered
 	}
 	granted.Classes = []value.ID{class}
 	return granted, nil
@@ -186,6 +201,13 @@ func (d ClassDirectory) Placed(ctx context.Context, tx pgx.Tx, day value.Date, q
 		}
 		placed.Students = []value.ID{student}
 		placed.Class, err = d.Roster.ClassGroupOf(ctx, student, day)
+		if errors.Is(err, roster.ErrNotFound) {
+			placed.Class, err = value.ID{}, nil
+		} else if err != nil {
+			return domain.Placed{}, fmt.Errorf("find teller placement: %w", err)
+		} else if placed.Class == (value.ID{}) {
+			return domain.Placed{}, domain.ErrNotRegistered
+		}
 	} else {
 		placed.Students, err = d.Roster.StudentsIn(ctx, q.Class, day)
 	}

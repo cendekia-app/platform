@@ -59,7 +59,10 @@ func (h *Savings) record(ctx context.Context, response huma.Context, d domain.Su
 }
 
 func depositBody(r domain.RecordedDeposit) CollectiveDeposit {
-	out := CollectiveDeposit{ID: r.ID, RecordedBy: &r.Staff, ClassGroupID: &r.Class, PostedOn: &r.On, Channel: &r.Channel, Lines: make([]DepositLineRecord, len(r.Lines))}
+	out := CollectiveDeposit{ID: r.ID, RecordedBy: &r.Staff, PostedOn: &r.On, Channel: &r.Channel, Lines: make([]DepositLineRecord, len(r.Lines))}
+	if r.Class != (value.ID{}) {
+		out.ClassGroupID = &r.Class
+	}
 	if r.Note != "" {
 		out.Note = &r.Note
 	}
@@ -106,6 +109,7 @@ func lineFailure(err error) *app.ProblemDetails {
 }
 
 func depositFailure(err error) error {
+	const checkStudent = "Setoran belum dicatat. Minta operator memeriksa rombel pada tanggal buku."
 	problem := func(status int, kind, title string) *app.ProblemDetails {
 		return &app.ProblemDetails{Status: status, Type: "https://cendekia.app/problems/" + kind, Title: title}
 	}
@@ -118,7 +122,9 @@ func depositFailure(err error) error {
 	case errors.Is(err, domain.ErrChannelDisabled):
 		return problem(422, "channel-not-enabled", "Cara setoran ini tidak dipakai di sekolah ini")
 	case errors.Is(err, domain.ErrNotRegistered):
-		return problem(422, "student-not-registered", "Murid belum terdaftar di sekolah ini")
+		return problem(422, "student-not-registered", checkStudent)
+	case errors.Is(err, domain.ErrStudentLookup):
+		return problem(503, "student-status-unavailable", checkStudent)
 	case errors.Is(err, domain.ErrCardBlocked):
 		return problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman.")
 	case errors.Is(err, access.ErrNotFound):

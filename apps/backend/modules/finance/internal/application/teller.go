@@ -13,12 +13,16 @@ type CardReader interface {
 }
 
 // TellerClass uses the single current placement of the account selected at the desk.
+// A verified active pupil without a placement on the posting day is recorded without a class.
 func (a Access) TellerClass() (value.ID, error) {
 	if (a.Role != "teller" && a.Role != "treasurer") || a.Staff == (value.ID{}) {
 		return value.ID{}, domain.ErrForbidden
 	}
-	if len(a.Classes) != 1 || a.Classes[0] == (value.ID{}) {
-		return value.ID{}, domain.ErrNotRegistered
+	if len(a.Classes) == 1 && a.Classes[0] != (value.ID{}) {
+		return a.Classes[0], nil
 	}
-	return a.Classes[0], nil
+	if len(a.Classes) == 0 && a.Classless {
+		return value.ID{}, nil
+	}
+	return value.ID{}, domain.ErrNotRegistered
 }

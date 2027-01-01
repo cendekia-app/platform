@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -34,6 +35,10 @@ func (h *Savings) scan(ctx context.Context, code string) (*result[SavingsAccount
 	}
 	out := &result[SavingsAccountList]{}
 	pending := m.Pending
-	out.Body.Items = []SavingsAccount{{ID: m.Account, StudentID: m.Student, StudentName: &m.Name, ClassGroupID: &m.Class, Status: &m.Status, Balance: int64(m.Balance), PendingAmount: &pending, Card: &SavingsCardSummary{ID: c.ID, Status: c.Status, Version: c.Version}}}
+	item := SavingsAccount{ID: m.Account, StudentID: m.Student, StudentName: &m.Name, Status: &m.Status, Balance: int64(m.Balance), PendingAmount: &pending, Card: &SavingsCardSummary{ID: c.ID, Status: c.Status, Version: c.Version}}
+	if m.Class != (value.ID{}) {
+		item.ClassGroupID = &m.Class
+	}
+	out.Body.Items = []SavingsAccount{item}
 	return out, nil
 }

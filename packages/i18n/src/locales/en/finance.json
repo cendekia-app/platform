@@ -15,6 +15,7 @@
   "teller_next": "Next deposit",
   "teller_value": "Amount",
   "teller_group": "Class",
+  "teller_no_class": "Class: Not yet assigned",
   "teller_find": "Student name or card code",
   "teller_camera_close": "Close camera",
   "teller_card_is_blocked": "This card is blocked. The balance is safe. You can record the deposit by student name.",

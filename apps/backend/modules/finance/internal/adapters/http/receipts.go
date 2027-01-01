@@ -131,7 +131,11 @@ func (h *Savings) getDepositReceipts(ctx context.Context, in *getDepositReceipts
 		if s.PendingHidden {
 			pending = "Menunggu dihitung"
 		}
-		pages[i] = application.SlipText{Class: s.ClassName, Status: status, Pending: pending, Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: s.On.Long(),
+		class := s.ClassName
+		if s.Class == (value.ID{}) && s.Channel == "teller" {
+			class = "Belum ada rombel"
+		}
+		pages[i] = application.SlipText{Class: class, Status: status, Pending: pending, Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: s.On.Long(),
 			Channel: channelLabel(s.Channel), Staff: s.StaffName, Balance: s.BalanceAfter.String(), Copy: s.Copy}
 	}
 	doc := application.SlipsPDF(pages)

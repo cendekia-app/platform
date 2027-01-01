@@ -19955,7 +19955,7 @@ paths:
       x-scope: unit
   /savings/deposit-suggestions:
     get:
-      description: "List deposit suggestions. Supply exactly one of classGroupId and accountId. Problems: class-group-required."
+      description: "List deposit suggestions. Supply exactly one of classGroupId and accountId. Problems: class-group-required, student-not-registered, student-status-unavailable."
       operationId: listDepositSuggestions
       parameters:
         - description: Filter by class group ID.
@@ -20300,7 +20300,7 @@ paths:
       x-scope: unit
   /savings/deposits/teller:
     post:
-      description: "Create teller deposit. Problems: channel-not-enabled, student-not-registered, card-blocked, account-closed, savings-not-cleared, ledger-busy."
+      description: "Create teller deposit. Problems: channel-not-enabled, student-not-registered, student-status-unavailable, card-blocked, account-closed, savings-not-cleared, ledger-busy."
       operationId: createTellerDeposit
       parameters:
         - description: Reuse this key only for retries of the same submission.
@@ -25389,7 +25389,7 @@ paths:
       x-permission: finance.withdrawal.read
       x-scope: unit
     post:
-      description: "Create withdrawal. Problems: withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours."
+      description: "Create withdrawal. Problems: student-not-registered, withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours."
       operationId: createWithdrawal
       parameters:
         - description: Reuse this key only for retries of the same submission.

@@ -13,6 +13,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
@@ -114,13 +115,17 @@ func (x *cashTx) candidates(ctx context.Context, c application.BatchCommand) ([]
 			if a.Status != "active" {
 				return nil, application.ErrNoAccounts
 			}
-			if x.store.Roster != nil {
-				class, e := x.store.Roster.ClassGroupOf(ctx, a.Student, x.day)
-				if e != nil {
-					return nil, e
-				}
-				a.Class = &class
+			if x.store.Roster == nil {
+				return nil, domain.ErrUnavailable
 			}
+			class, e := x.store.Roster.ClassGroupOf(ctx, a.Student, x.day)
+			if errors.Is(e, roster.ErrNotFound) || errors.Is(e, roster.ErrNoCurrentSemester) || e == nil && class == (value.ID{}) {
+				return nil, domain.ErrStudentNotRegistered
+			}
+			if e != nil {
+				return nil, e
+			}
+			a.Class = &class
 		}
 		out = append(out, a)
 	}
