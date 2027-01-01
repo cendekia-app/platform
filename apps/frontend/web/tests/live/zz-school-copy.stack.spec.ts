@@ -129,6 +129,13 @@ async function checkExclusions(page: Page, width: number) {
   const button = card.getByRole("button", { name: "Lihat rincian dan alasannya" });
   const make = card.getByRole("button", { name: "Buat salinan" });
   const sensitive = card.getByRole("heading", { name: "Data sensitif yang bisa ikut disalin" });
+  const review = main(page)
+    .locator(width === 360 ? '[data-slot="action-dock"]' : '[data-slot="page-header"]')
+    .getByRole("button", { name: "Tinjau isi salinan" });
+  await expect(review).toBeInViewport();
+  await review.press("Enter");
+  await expect(sensitive).toBeFocused();
+  await expect(sensitive).toBeInViewport();
   await expect(sensitive).toBeVisible();
   await expect(
     card.getByText(

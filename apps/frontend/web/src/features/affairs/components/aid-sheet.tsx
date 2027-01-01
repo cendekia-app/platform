@@ -17,8 +17,9 @@ import { FormError } from "~/api/errors";
 import { Check } from "~/components/forms/check";
 import { FormDialog, type FormErrors } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
+import { useRepositories } from "~/providers/repositories";
 
-import { affairsApi, keys } from "../hooks/affairs-api";
+import { keys } from "../hooks/affairs-api";
 import { outsideAge, sources } from "../model/aid";
 import { PupilField } from "./pupil-fields";
 
@@ -40,6 +41,7 @@ export function AidSheet({
   onSaved: () => void;
   onClose: () => void;
 }) {
+  const { affairs } = useRepositories();
   const [today] = useState(() => formatIsoDate(new Date()));
   const [studentId, choose] = useState(one?.studentId ?? "");
   const [source, setSource] = useState<AidRecord["source"]>(one?.source ?? "kemendikdasmen");
@@ -49,7 +51,7 @@ export function AidSheet({
   return (
     <FormDialog
       title={one ? m.aff_aid_edit({ name: one.name || m.aff_gone() }) : m.aff_aid_add()}
-      submit={m.aff_aid_save()}
+      submit={one ? m.aff_aid_save() : m.aff_aid_save_proposal()}
       send={async (key, form) => {
         if (!studentId) throw new FormError(m.aff_aid_pick_pupil());
         if (decision === "awarded" && !amount) throw new FormError(m.aff_aid_need_amount());
@@ -66,8 +68,8 @@ export function AidSheet({
           ...(receivedOn ? { receivedOn } : {}),
         };
         return one
-          ? affairsApi.saveAid(unit, one, progress)
-          : affairsApi.addAid(unit, key, {
+          ? affairs.saveAid(unit, one, progress)
+          : affairs.addAid(unit, key, {
               ...progress,
               studentId,
               source,
@@ -259,11 +261,12 @@ function Eligibility({
   studentId: string;
   proposedOn: string;
 }) {
+  const { affairs } = useRepositories();
   const [citizen, setCitizen] = useState(false);
   const [dapodik, setDapodik] = useState(false);
   const { data, isError } = useQuery({
     queryKey: keys.biodata(unit, studentId),
-    queryFn: () => affairsApi.biodata(unit, studentId),
+    queryFn: () => affairs.biodata(unit, studentId),
     gcTime: 0,
   });
   const warnings = [

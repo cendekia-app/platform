@@ -2264,6 +2264,7 @@
   "copy_rows": "{count} baris data.",
   "copy_download": "Unduh",
   "copy_contents": "Isi salinan",
+  "copy_review": "Tinjau isi salinan",
   "copy_people": "Siswa, wali, dan pegawai",
   "copy_people_detail": "Data diri, hubungan wali, riwayat status, dan penugasan.",
   "copy_classes": "Kelas dan kalender",

@@ -10,8 +10,8 @@ import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { FormDialog } from "~/components/forms/form-sheet";
+import { useRepositories } from "~/providers/repositories";
 
-import { affairsApi } from "../hooks/affairs-api";
 import { type Match, matchResult, progressOf, readResult, refusals, sources } from "../model/aid";
 
 export type PasteResult = { saved: number; failed: { id: string; name: string; reason: string }[] };
@@ -30,6 +30,7 @@ export function AidPaste({
   onSaved: (result: PasteResult) => void;
   onClose: () => void;
 }) {
+  const { affairs } = useRepositories();
   const [today] = useState(() => formatIsoDate(new Date()));
   // One batch is one source and period that still waits for its decision.
   const batches = [
@@ -60,7 +61,7 @@ export function AidPaste({
           await previous;
           if (!record || !amount) return;
           try {
-            await affairsApi.saveAid(unit, record, {
+            await affairs.saveAid(unit, record, {
               ...progressOf(record),
               decision: "awarded",
               decidedOn,

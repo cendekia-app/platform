@@ -34,6 +34,7 @@ export function createDemoRepositories(
     return requested ?? home.id;
   };
   return {
+    affairs: apiRepositories.affairs,
     importer: reportApi,
     access: createDemoAccess(),
     withdrawals: demoWithdrawals(now),

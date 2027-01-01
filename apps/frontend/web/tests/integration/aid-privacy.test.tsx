@@ -38,6 +38,10 @@ it.each(["role change", "school switch", "sign-out"])(
     const unit = store.read().units.find((u) => u.key === "sd")!.id;
     const next = store.read().units.find((u) => u.key === "smp")!.id;
     const repositories = createDemoRepositories(store);
+    const adapter = repositories.affairs;
+    const list = vi.fn<typeof adapter.aid>(adapter.aid.bind(adapter));
+    const biodata = vi.fn<typeof adapter.biodata>(adapter.biodata.bind(adapter));
+    repositories.affairs = { ...adapter, aid: list, biodata };
     repositories.identity.me = async () => ({
       linked: true,
       account: { id: "a", status: "active", kind: "staff", version: 1, createdAt: "2026-01-01" },
@@ -100,6 +104,8 @@ it.each(["role change", "school switch", "sign-out"])(
     await waitFor(() => {
       for (const key of sensitive) expect(client.getQueryState(key)?.status).toBe("success");
     });
+    expect(list).toHaveBeenCalledWith(unit, undefined);
+    expect(biodata).toHaveBeenCalledWith(unit, "pupil");
     if (transition === "role change") {
       operator = false;
       await act(() => client.invalidateQueries({ queryKey: ["shell", "context", unit] }));

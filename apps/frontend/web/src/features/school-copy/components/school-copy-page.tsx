@@ -1,6 +1,7 @@
 import type { Export } from "@cendekia/api-client/importer";
 import { formatDateTime, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
@@ -20,7 +21,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -113,6 +114,8 @@ function Exclusions() {
 }
 
 function SchoolCopy({ unit }: { unit: string }) {
+  const disclosure = useRef<HTMLHeadingElement>(null);
+  const [reviewing, setReviewing] = useState(false);
   const client = useQueryClient();
   const withProof = useWithProof();
   const copies = useCopies(unit);
@@ -124,6 +127,18 @@ function SchoolCopy({ unit }: { unit: string }) {
       void client.invalidateQueries({ queryKey: copiesKey(unit) });
     },
   });
+  const review = (
+    <Button
+      variant="primary"
+      onClick={() => {
+        setReviewing(true);
+        disclosure.current?.focus({ preventScroll: true });
+        disclosure.current?.scrollIntoView({ block: "start" });
+      }}
+    >
+      {m.copy_review()}
+    </Button>
+  );
   const make = (
     <Button
       variant="primary"
@@ -137,7 +152,10 @@ function SchoolCopy({ unit }: { unit: string }) {
   );
   return (
     <Page>
-      <PageHeader title={m.nav_data_export()} />
+      <PageHeader
+        title={m.nav_data_export()}
+        actions={<span className="contents max-sm:hidden">{review}</span>}
+      />
       <Block>
         <Card>
           <CardHeader icon={<CloudArrowDownIcon />} title={m.copy_history()} />
@@ -179,7 +197,9 @@ function SchoolCopy({ unit }: { unit: string }) {
             ))}
           </ul>
           <div className="border-t px-5 py-4 text-sm">
-            <h3 className="font-medium">{m.copy_sensitive()}</h3>
+            <h3 ref={disclosure} tabIndex={-1} className="font-medium">
+              {m.copy_sensitive()}
+            </h3>
             <p className="mt-1 max-w-prose">{m.copy_sensitive_detail()}</p>
           </div>
           <Exclusions />
@@ -193,6 +213,7 @@ function SchoolCopy({ unit }: { unit: string }) {
           </div>
         </Card>
       </Block>
+      {!reviewing && <ActionDock>{review}</ActionDock>}
     </Page>
   );
 }

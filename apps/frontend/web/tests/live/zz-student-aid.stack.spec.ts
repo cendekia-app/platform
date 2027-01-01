@@ -89,10 +89,14 @@ for (const { width, group } of [
     expect(patched.ok(), `Update pupil: ${patched.status()}`).toBe(true);
 
     await openRegister(office, width, "01-menu-operator");
-    await expect(button("Catat usulan")).toBeVisible();
+    const primary = main
+      .locator(width === 360 ? '[data-slot="action-dock"]' : '[data-slot="page-header"]')
+      .getByRole("button", { name: "Catat usulan" });
+    await expect(primary).toBeInViewport();
 
     const propose = async () => {
-      await button("Catat usulan").click();
+      await expect(primary).toBeVisible();
+      await primary.click();
       await choose("Rombel", group);
       await dialog.getByRole("button", { name: "Murid", exact: true }).click();
       await office.getByRole("option", { name: pupil.name }).click();
@@ -104,13 +108,13 @@ for (const { width, group } of [
     await expect(dialog.getByText(/Permendikdasmen 11\/2026 pasal 9/)).toBeVisible();
     await shot(office, width, "02-usulan");
     // The warning never blocks.
-    await send("Simpan");
+    await send("Simpan usulan");
     await expect(row()).toContainText("Menunggu keputusan");
     await shot(office, width, "03-daftar");
 
     // A second record of the same pupil and period is refused.
     await propose();
-    await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+    await dialog.getByRole("button", { name: "Simpan usulan", exact: true }).click();
     await expect(dialog.getByText(/sudah dicatat/)).toBeVisible();
     await dialog.getByText(/sudah dicatat/).scrollIntoViewIfNeeded();
     await shot(office, width, "04-ganda-ditolak");
@@ -128,6 +132,14 @@ for (const { width, group } of [
       .fill(`NISN;Nominal\n${nisn};450.000\n9999999999;450000`);
     await expect(dialog.getByText("1 cocok, 1 dilewati")).toBeVisible();
     await expect(dialog.getByText("Tidak ada usulan dengan NISN ini")).toBeVisible();
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: "hasil.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(`NISN,Nominal\r\n${nisn},"450000,00"\r\n9999999999,"450000,01"`),
+    });
+    await expect(dialog.getByRole("textbox").last()).toHaveValue(/"450000,00"/);
+    await expect(dialog.getByText("1 cocok, 1 dilewati")).toBeVisible();
+    await expect(dialog.getByText(/Rp\s*450\.000/)).toBeVisible();
     // The preview changes nothing: the server still holds the proposal as it was.
     const held = await office.request.get("/api/v1/affairs/aid", { headers });
     const { items } = (await held.json()) as { items: { period: string; decision: string }[] };
@@ -140,7 +152,7 @@ for (const { width, group } of [
     await dialog.getByRole("button", { name: "Ubah" }).click();
     await pickDate(dialog, "Rekening aktif", today());
     await shot(office, width, "06-ubah");
-    await send("Simpan");
+    await send("Simpan catatan");
     await expect(row()).toContainText("Belum terima dana");
     await row().click();
     await expect(dialog.getByText("Belum dilaporkan")).toBeVisible();
@@ -159,7 +171,7 @@ for (const { width, group } of [
 
     await dialog.getByRole("button", { name: "Ubah" }).click();
     await pickDate(dialog, "Dana diterima", today());
-    await send("Simpan");
+    await send("Simpan catatan");
     await expect(row()).toContainText("Dana diterima");
     await openRegister(office, width, "08-menu-kembali");
     await expect(row()).toContainText("Dana diterima");

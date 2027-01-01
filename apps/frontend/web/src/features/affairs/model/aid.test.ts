@@ -19,6 +19,13 @@ const batch = { source: record.source, period: "2027", decidedOn: "2027-02-01" }
 const rows = (...nisn: string[]) => nisn.map((one) => ({ nisn: one, amount: 450000 }));
 
 describe("aid register", () => {
+  it("reads whole rupiah inside quoted CSV cells without truncating fractions", () => {
+    const result = readResult(
+      '\uFEFFNISN,Nominal,Note\r\n0012345678,"450000,00","A; B"\r\n2,"450000,01",C\r\n3,450000,01,D',
+    );
+    expect(result?.map((row) => row.amount)).toEqual([450000, undefined, undefined]);
+    expect(result?.[0]?.nisn === record.nisn).toBe(true);
+  });
   it("guesses no step from another (AC-009)", () => {
     expect(stageOf(record)).toBe("proposed");
     expect(stageOf({ ...record, activeOn: "2026-01-01" })).toBe("proposed");

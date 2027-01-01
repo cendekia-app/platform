@@ -1,20 +1,23 @@
 import type { AffairsClass, AffairsPupil } from "@cendekia/api-client/affairs";
 import { useQuery } from "@tanstack/react-query";
 
-import { affairsApi, keys } from "./affairs-api";
+import { useRepositories } from "~/providers/repositories";
+
+import { keys } from "./affairs-api";
 
 const noClasses: AffairsClass[] = [];
 const noPupils: AffairsPupil[] = [];
 
 /** The classes of this school year and the pupils of the chosen one. */
 export function usePupils(unit: string, classId: string) {
+  const { affairs } = useRepositories();
   const classes = useQuery({
     queryKey: keys.pupils(unit),
-    queryFn: () => affairsApi.pupils(unit),
+    queryFn: () => affairs.pupils(unit),
   });
   const pupils = useQuery({
     queryKey: keys.pupils(unit, classId),
-    queryFn: () => affairsApi.pupils(unit, classId),
+    queryFn: () => affairs.pupils(unit, classId),
     enabled: classId !== "",
   });
   return {

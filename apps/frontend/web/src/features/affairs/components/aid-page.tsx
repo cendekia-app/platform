@@ -1,6 +1,7 @@
 import type { AidRecord } from "@cendekia/api-client/affairs";
 import { formatDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
@@ -25,8 +26,9 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 import { PickUnit } from "~/components/states/pick-unit";
+import { useRepositories } from "~/providers/repositories";
 
-import { affairsApi, keys } from "../hooks/affairs-api";
+import { keys } from "../hooks/affairs-api";
 import { sources, type Stage, stageOf, stages } from "../model/aid";
 import { AidPaste, type PasteResult } from "./aid-paste";
 import { AidSheet } from "./aid-sheet";
@@ -46,13 +48,14 @@ const day = (on?: string) => (on ? formatDate(new Date(on)) : m.aff_aid_not_repo
 
 function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
   const client = useQueryClient();
+  const { affairs } = useRepositories();
   const [asking, ask] = useState<Asking>();
   const [stage, setStage] = useState<Stage>();
   const [refused, setRefused] = useState<PasteResult["failed"]>([]);
   // shortcut: the whole register is read at once; filter on the server once a school keeps thousands of records.
   const query = useQuery({
     queryKey: keys.aid(unit),
-    queryFn: () => allPages((next) => affairsApi.aid(unit, next)),
+    queryFn: () => allPages((next) => affairs.aid(unit, next)),
     gcTime: 0,
   });
   const records = query.data ?? [];
@@ -111,12 +114,12 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
       <PageHeader
         title={m.nav_aid()}
         actions={
-          !empty && (
+          canWrite && (
             <>
-              {canWrite && records.some((one) => one.decision === "pending") && (
+              {records.some((one) => one.decision === "pending") && (
                 <Button onClick={() => ask({ kind: "paste" })}>{m.aff_aid_paste()}</Button>
               )}
-              {add}
+              <span className="contents max-sm:hidden">{add}</span>
             </>
           )
         }
@@ -146,7 +149,6 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
                   icon={<HandCoinsIcon />}
                   title={m.aff_aid_empty()}
                   description={canWrite ? m.aff_aid_empty_hint() : undefined}
-                  action={add}
                 />
               ) : undefined
             }
@@ -160,6 +162,7 @@ function Register({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           </ListState>
         </Card>
       </Block>
+      {add && <ActionDock>{add}</ActionDock>}
       {dialog()}
     </Page>
   );

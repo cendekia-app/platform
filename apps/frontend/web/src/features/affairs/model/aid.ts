@@ -1,6 +1,8 @@
 import type { AidProgress, AidRecord } from "@cendekia/api-client/affairs";
 import { m } from "@cendekia/i18n/messages";
 
+import { fromCsv } from "~/lib/spreadsheet";
+
 export type Stage = "proposed" | "awarded" | "active" | "received" | "declined";
 
 /** Where a record is stuck. It reads the days somebody reported and guesses none. */
@@ -32,11 +34,6 @@ export function outsideAge(birthDate: string, on: string) {
 
 export type Pasted = { nisn: string; amount: number | undefined };
 
-const cellsOf = (line: string) => {
-  const by = line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
-  return line.split(by).map((cell) => cell.trim().replace(/^"(.*)"$/, "$1"));
-};
-
 /** "Rp450.000" or "450000,00" as whole rupiah; anything else is not an amount. */
 function rupiahIn(cell: string) {
   const digits = cell.replace(/^rp\.?/i, "").trim();
@@ -47,18 +44,15 @@ function rupiahIn(cell: string) {
 
 /** Rows of an official result with the columns NISN and Nominal; undefined without that header. */
 export function readResult(text: string): Pasted[] | undefined {
-  const [head = [], ...lines] = text
-    .replaceAll("\r", "")
-    .replace(/^\uFEFF/, "")
-    .split("\n")
-    .filter((line) => line.trim())
-    .map(cellsOf);
+  const [head = [], ...lines] = fromCsv(text.replace(/^(?:[^\S\n]*\n)+/, ""))
+    .map((row) => row.map((cell) => cell.trim()))
+    .filter((row) => row.length > 1 || row[0]);
   const nisn = head.findIndex((cell) => /^nisn$/i.test(cell));
   const amount = head.findIndex((cell) => /^nominal$/i.test(cell));
   if (nisn < 0 || amount < 0) return undefined;
   return lines.map((cells) => ({
     nisn: cells[nisn] ?? "",
-    amount: rupiahIn(cells[amount] ?? ""),
+    amount: cells.length === head.length ? rupiahIn(cells[amount] ?? "") : undefined,
   }));
 }
 
