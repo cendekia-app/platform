@@ -59,6 +59,16 @@ func (s Store) Confidential(ctx context.Context, write bool, fn func(a.Counselli
 	})
 }
 
+// Aid tells the database that this transaction is for the aid register. The setting ends with the transaction.
+func (s Store) Aid(ctx context.Context, write bool, fn func(a.AidRegister) error) error {
+	return s.within(ctx, write, func(x session) error {
+		if _, err := x.tx.Run(ctx, "open aid register", `SELECT set_config('affairs.aid','on',true)`); err != nil {
+			return err
+		}
+		return fn(x)
+	})
+}
+
 const nobody = "'00000000-0000-0000-0000-000000000000'"
 
 // first returns the one row of a query, or ErrNotFound.

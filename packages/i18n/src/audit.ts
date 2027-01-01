@@ -241,6 +241,8 @@ const sentences: Words = {
   "affairs.club.meeting": m.audit_action_affairs_club_meeting,
   "affairs.counselling.create": m.audit_action_affairs_counselling_create,
   "affairs.counselling.update": m.audit_action_affairs_counselling_update,
+  "affairs.aid.create": m.audit_action_affairs_aid_create,
+  "affairs.aid.update": m.audit_action_affairs_aid_update,
   "administration.letter.create": m.audit_action_administration_letter_create,
   "administration.letter.update": m.audit_action_administration_letter_update,
   "administration.letter.submit": m.audit_action_administration_letter_submit,

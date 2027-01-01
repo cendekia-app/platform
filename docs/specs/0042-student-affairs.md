@@ -1,13 +1,13 @@
-# 0042. Student affairs: conduct, achievements, clubs and counselling notes
+# 0042. Student affairs: conduct, achievements, clubs, counselling notes and PIP aid
 
-Status: Adopted for build under Fariz's delegation, 2026-12-24; awaiting his review
+Status: Adopted for build under Fariz's delegation, 2026-12-30; awaiting his review
 Owner: Fariz
 Lane: 3
 Release: v0.7.0
 Epics: EP-47
 Modules: affairs, people, roster, access, audit
 Depends on: 0005 (permissions), 0006 (flags), 0007 (staff, pupils and classes), 0009 (audit)
-Updated: 2026-12-24
+Updated: 2026-12-30
 
 ## Objective
 
@@ -32,11 +32,20 @@ the school can open.
 - Assumption: a counsellor signs in as a teacher and has the position `counselor` in their staff record. If wrong: `access`
   gets a role of its own, and the permissions here stay the same.
 
+- [Permendikdasmen 11/2026](https://peraturan.bpk.go.id/Download/413843/Permendikdasmen-no-11-Tahun-2026-Program%20Indonesia%20Pintar%20Pendidikan%20Dasar%20dan%20Menengah.pdf)
+  gives the minister responsibility for amounts (article 5), sets the criteria (9), separates verification and proposals
+  from the centre's decisions and payments (13 through 18), and sets duties, prohibitions and sanctions (22 through 24).
+  Schools verify proposals, ensure no education charge or deduction and leave control of accounts with recipients.
+  Activation or withdrawal requires recipient consent. Current Kemenag procedure and SIPINTAR API not checked.
+  See [external systems](../architecture/external-systems.md#sipintar-pip-and-kip) and issue #990.
+
 ## Non-Goals
+
+- SIPINTAR integration, account operations, transfers, fee changes, automatic awards and copying KIP numbers.
 
 - Rankings of pupils or classes by points, achievements or attendance.
 - Messages to guardians, and what guardians or pupils see. That follows with the family portal.
-- Student council elections, health room, aid and alumni.
+- Student council elections, health room and alumni.
 - Club results on the report card. The homeroom teacher types them there today (0033).
 - Counselling notes in an export, a search, a report, or on a printed page.
 
@@ -80,6 +89,23 @@ the school can open.
 
 - FR-015: When any write succeeds, affairs shall audit it in the same transaction without names, texts or points.
 
+### PIP aid
+
+- FR-016: An operator shall record one proposal per pupil, source and period with its ground and date. The operator
+  records the official decision, date and awarded rupiah verbatim. Activation and receipt each have an independent
+  optional date. Leave unreported events blank. No action moves money or changes school accounts.
+- FR-017: For Kemendikdasmen only, the screen warns about article 9 while a decision is awaited: an age outside five
+  until before 22 on the day of the proposal, read from the birth date in the pupil's biodata; a pupil who is not active
+  in Cendekia; and Indonesian citizenship or active Dapodik status that the operator has not confirmed. The age warning says
+  that the limit does not apply to a pupil with a disability, and nothing asks or records whether one applies. A warning
+  never blocks saving, and no confirmation is stored. Keep Kemenag separate.
+- FR-018: Only operators and principals shall read the register. Log reads and audit writes by record ID alone.
+  Require a separate transaction setting and current unit. Exclude aid from pupil pages, searches, exports and notices.
+- FR-019: Before saving a pasted official result (columns NISN and Nominal, awarded pupils only), preview matches against
+  proposals by exact NISN within one source and period (0008 preview principle). Reject invalid, duplicate, ambiguous,
+  unmatched and already decided rows. Show failures on save. Only a NISN that the school has checked (0007) can match;
+  the screen says so.
+
 ## Business Rules
 
 - BR-001: Points of a pupil are the sum over confirmed breaches in one school year. The step is the one with the highest number
@@ -105,31 +131,276 @@ the school can open.
 Base `/api/v1/affairs`. Changes take `If-Match`, except a club meeting, which its day identifies; creations take
 `Idempotency-Key`. A counselling address names a note and never the pupil, because addresses end up in request logs.
 
-| Operation               | Method and path                                 | Permission                   | Success | Errors (codes)                          | Covers         |
-| ----------------------- | ----------------------------------------------- | ---------------------------- | ------- | --------------------------------------- | -------------- |
-| `listAffairsPupils`     | GET /pupils                                     | `affairs.pupil.read`         | 200     | —                                       | FR-002         |
-| `getConductPolicy`      | GET /conduct/policy                             | `affairs.policy.read`        | 200     | —                                       | FR-001         |
-| `saveConductPolicy`     | PUT /conduct/policy                             | `affairs.policy.update`      | 200     | `validation-failed`                     | FR-001         |
-| `listConductReports`    | GET /conduct/incidents                          | `affairs.incident.read`      | 200     | —                                       | FR-005, BR-002 |
-| `createConductReport`   | POST /conduct/incidents                         | `affairs.incident.create`    | 201     | `affairs-rule-invalid`                  | FR-002         |
-| `updateConductReport`   | PUT /conduct/incidents/{incidentId}             | `affairs.incident.create`    | 200     | `affairs-concluded`, `not-found`        | FR-004         |
-| `concludeConductReport` | POST /conduct/incidents/{incidentId}/conclusion | `affairs.incident.conclude`  | 200     | `affairs-concluded`, `not-found`        | FR-003         |
-| `getPupilRecord`        | GET /pupils/{studentId}/record                  | `affairs.incident.read`      | 200     | `not-found`                             | FR-005         |
-| `listAchievements`      | GET /achievements                               | `affairs.achievement.read`   | 200     | —                                       | FR-006         |
-| `createAchievement`     | POST /achievements                              | `affairs.achievement.update` | 201     | `validation-failed`                     | FR-006         |
-| `updateAchievement`     | PUT /achievements/{achievementId}               | `affairs.achievement.update` | 200     | `not-found`                             | FR-006         |
-| `discardAchievement`    | POST /achievements/{achievementId}/discard      | `affairs.achievement.update` | 204     | `not-found`                             | FR-006         |
-| `listClubs`             | GET /clubs                                      | `affairs.club.read`          | 200     | —                                       | FR-007         |
-| `createClub`            | POST /clubs                                     | `affairs.club.create`        | 201     | `validation-failed`                     | FR-007         |
-| `getClub`               | GET /clubs/{clubId}                             | `affairs.club.read`          | 200     | `not-found`                             | FR-010         |
-| `updateClub`            | PUT /clubs/{clubId}                             | `affairs.club.create`        | 200     | `not-found`                             | FR-007         |
-| `saveClubMembers`       | PUT /clubs/{clubId}/members                     | `affairs.club.update`        | 200     | `not-found`                             | FR-008         |
-| `getClubMeeting`        | GET /clubs/{clubId}/meetings/{day}              | `affairs.club.read`          | 200     | `not-found`                             | FR-009         |
-| `saveClubMeeting`       | PUT /clubs/{clubId}/meetings/{day}              | `affairs.club.update`        | 200     | `not-found`, `affairs-meeting-taken`    | FR-009         |
-| `listCounselled`        | GET /counselling                                | `affairs.counselling.read`   | 200     | `affairs-counsellors-only`              | FR-012, FR-013 |
-| `createCounsellingNote` | POST /counselling/notes                         | `affairs.counselling.update` | 201     | `affairs-counsellors-only`              | FR-011         |
-| `getCounselling`        | GET /counselling/notes/{noteId}                 | `affairs.counselling.read`   | 200     | `affairs-counsellors-only`, `not-found` | FR-012, FR-013 |
-| `updateCounsellingNote` | PUT /counselling/notes/{noteId}                 | `affairs.counselling.update` | 200     | `affairs-counsellors-only`, `not-found` | FR-014         |
+| Operation               | Method and path                                 | Permission                   | Success | Errors (codes)                                                               | Covers         |
+| ----------------------- | ----------------------------------------------- | ---------------------------- | ------- | ---------------------------------------------------------------------------- | -------------- |
+| `listAffairsPupils`     | GET /pupils                                     | `affairs.pupil.read`         | 200     | —                                                                            | FR-002         |
+| `getConductPolicy`      | GET /conduct/policy                             | `affairs.policy.read`        | 200     | —                                                                            | FR-001         |
+| `saveConductPolicy`     | PUT /conduct/policy                             | `affairs.policy.update`      | 200     | `validation-failed`                                                          | FR-001         |
+| `listConductReports`    | GET /conduct/incidents                          | `affairs.incident.read`      | 200     | —                                                                            | FR-005, BR-002 |
+| `createConductReport`   | POST /conduct/incidents                         | `affairs.incident.create`    | 201     | `affairs-rule-invalid`                                                       | FR-002         |
+| `updateConductReport`   | PUT /conduct/incidents/{incidentId}             | `affairs.incident.create`    | 200     | `affairs-concluded`, `not-found`                                             | FR-004         |
+| `concludeConductReport` | POST /conduct/incidents/{incidentId}/conclusion | `affairs.incident.conclude`  | 200     | `affairs-concluded`, `not-found`                                             | FR-003         |
+| `getPupilRecord`        | GET /pupils/{studentId}/record                  | `affairs.incident.read`      | 200     | `not-found`                                                                  | FR-005         |
+| `listAchievements`      | GET /achievements                               | `affairs.achievement.read`   | 200     | —                                                                            | FR-006         |
+| `createAchievement`     | POST /achievements                              | `affairs.achievement.update` | 201     | `validation-failed`                                                          | FR-006         |
+| `updateAchievement`     | PUT /achievements/{achievementId}               | `affairs.achievement.update` | 200     | `not-found`                                                                  | FR-006         |
+| `discardAchievement`    | POST /achievements/{achievementId}/discard      | `affairs.achievement.update` | 204     | `not-found`                                                                  | FR-006         |
+| `listClubs`             | GET /clubs                                      | `affairs.club.read`          | 200     | —                                                                            | FR-007         |
+| `createClub`            | POST /clubs                                     | `affairs.club.create`        | 201     | `validation-failed`                                                          | FR-007         |
+| `getClub`               | GET /clubs/{clubId}                             | `affairs.club.read`          | 200     | `not-found`                                                                  | FR-010         |
+| `updateClub`            | PUT /clubs/{clubId}                             | `affairs.club.create`        | 200     | `not-found`                                                                  | FR-007         |
+| `saveClubMembers`       | PUT /clubs/{clubId}/members                     | `affairs.club.update`        | 200     | `not-found`                                                                  | FR-008         |
+| `getClubMeeting`        | GET /clubs/{clubId}/meetings/{day}              | `affairs.club.read`          | 200     | `not-found`                                                                  | FR-009         |
+| `saveClubMeeting`       | PUT /clubs/{clubId}/meetings/{day}              | `affairs.club.update`        | 200     | `not-found`, `affairs-meeting-taken`                                         | FR-009         |
+| `listCounselled`        | GET /counselling                                | `affairs.counselling.read`   | 200     | `affairs-counsellors-only`                                                   | FR-012, FR-013 |
+| `createCounsellingNote` | POST /counselling/notes                         | `affairs.counselling.update` | 201     | `affairs-counsellors-only`                                                   | FR-011         |
+| `getCounselling`        | GET /counselling/notes/{noteId}                 | `affairs.counselling.read`   | 200     | `affairs-counsellors-only`, `not-found`                                      | FR-012, FR-013 |
+| `updateCounsellingNote` | PUT /counselling/notes/{noteId}                 | `affairs.counselling.update` | 200     | `affairs-counsellors-only`, `not-found`                                      | FR-014         |
+| `listAidRecords`        | GET /aid                                        | `affairs.aid.read`           | 200     | -                                                                            | FR-018         |
+| `createAidRecord`       | POST /aid                                       | `affairs.aid.update`         | 201     | `validation-failed`, `idempotency-key-reused`                                | FR-016         |
+| `updateAidRecord`       | PUT /aid/{aidId}                                | `affairs.aid.update`         | 200     | `version-conflict`, `aid-identity-changed`, `not-found`, `validation-failed` | FR-016, FR-019 |
+
+Under `affairs.student_life`, `AidProposal` identifies the pupil, period and authority (`kemendikdasmen`
+or `kemenag`). Creation uses an idempotency key. A second proposal for the same pupil, period and authority
+is a validation error. An edit replaces all of `AidProgress` and requires the version in `If-Match`.
+This is a complete replacement with `PUT`, not a partial `PATCH`: omitted milestone dates are cleared.
+The pupil, period and authority cannot be changed by this operation.
+For both requests, `null` and omission mean the same thing for optional fields. Responses omit absent fields.
+Retrying the same creation key and body returns the original normalized proposal at version 1, even after
+edits, with the pupil's current display name and checked NISN. It does not restore that version or keep a
+snapshot of the pupil's identity.
+
+`AidProgress` holds the ground, proposal day and decision. A pending decision has neither day nor amount.
+An award requires both, and a refusal only the decision day. The decision cannot predate the proposal.
+An existing account may already be active. Receipt requires an award and cannot predate it. No reported
+day may be in the future. No date implies another.
+
+`AidList` follows the module's cursor pagination. Each `AidRecord` includes the proposal, its ID and version,
+and the current name and NISN from people. The paste preview reads all pages, accepts only pending proposals
+and submits each confirmed decision with the version shown and the exact `expectedNisn` it matched.
+Manual edits omit this precondition. The write transaction checks the pupil's current NISN through people
+and holds the match until commit. A missing or changed match returns 409 `aid-identity-changed` without
+writing the decision. A changed record or identity requires a fresh review.
+No events. Store only the record and retry metadata in `affairs.aid_record`.
+
+```yaml
+components:
+  schemas:
+    AidList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/AidRecord"
+          maxItems: 100
+          type: array
+        nextCursor:
+          maxLength: 36
+          pattern: ^[0-9a-f-]*$
+          type: string
+      required:
+        - items
+      type: object
+    AidProgress:
+      additionalProperties: false
+      properties:
+        activeOn:
+          format: date
+          maxLength: 10
+          type:
+            - string
+            - "null"
+        amount:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 1
+          type:
+            - integer
+            - "null"
+        decidedOn:
+          format: date
+          maxLength: 10
+          type:
+            - string
+            - "null"
+        decision:
+          enum:
+            - pending
+            - awarded
+            - declined
+          type: string
+        expectedNisn:
+          description: Checked identity from the official-result preview. Required for imports; omitted for manual edits.
+          maxLength: 10
+          minLength: 10
+          pattern: ^[0-9]{10}$
+          type:
+            - string
+            - "null"
+        ground:
+          maxLength: 160
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedOn:
+          format: date
+          maxLength: 10
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type:
+            - string
+            - "null"
+      required:
+        - ground
+        - proposedOn
+        - decision
+      type: object
+    AidProposal:
+      additionalProperties: false
+      properties:
+        activeOn:
+          format: date
+          maxLength: 10
+          type:
+            - string
+            - "null"
+        amount:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 1
+          type:
+            - integer
+            - "null"
+        decidedOn:
+          format: date
+          maxLength: 10
+          type:
+            - string
+            - "null"
+        decision:
+          enum:
+            - pending
+            - awarded
+            - declined
+          type: string
+        ground:
+          maxLength: 160
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        period:
+          maxLength: 50
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedOn:
+          format: date
+          maxLength: 10
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type:
+            - string
+            - "null"
+        source:
+          enum:
+            - kemendikdasmen
+            - kemenag
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - source
+        - period
+        - ground
+        - proposedOn
+        - decision
+      type: object
+    AidRecord:
+      additionalProperties: false
+      properties:
+        activeOn:
+          format: date
+          maxLength: 10
+          type: string
+        amount:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 1
+          type: integer
+        decidedOn:
+          format: date
+          maxLength: 10
+          type: string
+        decision:
+          enum:
+            - pending
+            - awarded
+            - declined
+          type: string
+        ground:
+          maxLength: 160
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nisn:
+          maxLength: 10
+          pattern: ^([0-9]{10})?$
+          type: string
+        period:
+          maxLength: 50
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedOn:
+          format: date
+          maxLength: 10
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type: string
+        source:
+          enum:
+            - kemendikdasmen
+            - kemenag
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - name
+        - nisn
+        - version
+        - studentId
+        - source
+        - period
+        - ground
+        - proposedOn
+        - decision
+      type: object
+```
 
 Conduct, achievements and clubs need the flag `affairs.student_life`; counselling needs `affairs.counselling`. Both are off by
 default. Without them an operation answers `affairs-off`; a writer without a staff record gets `affairs-no-staff-record`, and
@@ -152,6 +423,7 @@ on a report whether they may refer it, so the screen offers only what the server
 | `affairs.club_meeting`      | A day of a club and what was done                                                 |
 | `affairs.club_attendance`   | Present, excused or absent per member and meeting                                 |
 | `affairs.counselling_note`  | A counsellor's note about one pupil                                               |
+| `affairs.aid_record`        | Proposal, decision and reported dates, restricted to the unit's aid register      |
 
 All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy. `counselling_note` accepts only the caller's own unit, so
 a foundation's read-only scope sees none, and has a second, restrictive policy that needs a setting only the counselling path
@@ -167,6 +439,7 @@ of `affairs` makes.
 | A false report follows a pupil                              | FR-003, BR-002                                                                         |
 | A teacher concludes a report about a pupil they do not lead | Homeroom classes are checked on the day of the request                                 |
 | Notes or reports leak through logs or audit                 | FR-015                                                                                 |
+| A pupil's financial circumstances become public             | FR-018: separate policy, record IDs only in audit and no secondary uses                |
 | A pupil is shamed by a ranking                              | BR-004                                                                                 |
 | Another unit reads anything                                 | Forced row-level security                                                              |
 
@@ -182,7 +455,35 @@ of `affairs` makes.
 - AC-007 (FR-015): audit entries and logs hold no name or text; another unit sees nothing.
 - AC-008 (UX-001 to UX-004): each journey ends at 360 px and 1280 px on the real API.
 
+- AC-009 **C1, C2, C5, C6 — Record each milestone independently.** Given proposals from both authorities,
+  when an operator records the official result, then each reported date stays separate, an award requires a positive
+  whole-rupiah amount, and a refusal has no amount. Retrying a proposal creates one record and a stale edit fails.
+  Given an edited proposal, when creation is retried, then version 1 is returned with current pupil details
+  and the saved edit remains intact.
+  Covers: FR-016.
+- AC-010 **C2, C12 — Warn without blocking a proposal.** Given a pending Kemendikdasmen proposal, when the
+  recorded age or status or an unconfirmed condition calls for an article 9 warning, then the warning names the age
+  exception without asking who qualifies and saving remains possible. Kemenag has no such check.
+  Covers: FR-017.
+- AC-011 **C3, C4, C7, C9, C11, C12 — Keep the register private.** Given an enabled school and a recorded proposal,
+  when the operator writes and the principal reads at 360 and 1280 px, then the audit identifies the records only.
+  A teacher, the board, another unit and a transaction without the register setting see nothing. The disabled feature
+  refuses access. The school copy excludes the register and discloses which separate biodata it can contain.
+  Covers: FR-018.
+- AC-012 **C1, C2, C5 — Preview the official result.** Given a checked NISN with leading zeroes, when the operator
+  pastes a result, then the preview preserves those zeroes, flags invalid, duplicate, ambiguous, unmatched or decided
+  rows, and saves nothing before confirmation. A refused save is shown for its row.
+  Given a correction to the checked NISN after preview, when the operator confirms, then the row is refused
+  without changing the proposal and must be matched again.
+  Covers: FR-019.
+
 ## Open Questions
+
+- For Fariz, who edits and when? Built with operator edits only, principal read access and the student life switch.
+- For Fariz, how to check eligibility? Built as: age and pupil status from the biodata; citizenship and Dapodik status ticked by
+  the operator, because Cendekia holds neither.
+- For Fariz, how to handle a partial import? Built with one versioned save per matched proposal and explicit results.
+- For Fariz, how long to keep records? Built without automatic removal.
 
 - [BLOCKING for turning on `affairs.counselling`] Who signs the DPIA, and how long are notes kept after a pupil leaves? The
   flag stays off until this is answered. Nothing deletes notes today.
@@ -192,4 +493,5 @@ of `affairs` makes.
 
 ## Changes
 
+- 30 December 2026: add PIP tracking for #990.
 - 24 December 2026: first version.

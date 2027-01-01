@@ -2,6 +2,7 @@ import type {
   Achievement,
   AffairsPupil,
   AffairsPupils,
+  AidRecord,
   Club,
   ClubList,
   ConductPolicy,
@@ -134,7 +135,29 @@ const file: CounsellingFile = {
   ],
 };
 
+const aided = (index: number, rest: Partial<AidRecord>): AidRecord => ({
+  id: `demo-aid-${index}`,
+  studentId: pupil(index).id,
+  name: pupil(index).name,
+  nisn: "",
+  version: 1,
+  source: "kemendikdasmen",
+  period: "2026",
+  ground: "Pemegang KIP",
+  proposedOn: "2026-08-10",
+  decision: "pending",
+  ...rest,
+});
+const award = { decision: "awarded", decidedOn: "2026-10-05", amount: 450000 } as const;
+const aid = [
+  aided(1, {}),
+  aided(3, award),
+  aided(4, { ...award, activeOn: "2026-10-20" }),
+  aided(6, { ...award, activeOn: "2026-10-20", receivedOn: "2026-11-02" }),
+];
+
 export const demoAffairsHandlers = [
+  http.get(`${base}/aid`, () => HttpResponse.json({ items: aid })),
   http.get(`${base}/pupils`, ({ request }) => {
     const classId = new URL(request.url).searchParams.get("classId");
     return HttpResponse.json({

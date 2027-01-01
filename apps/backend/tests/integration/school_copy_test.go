@@ -33,6 +33,7 @@ var leftOut = map[string]string{
 	"boarding.health_note":               "health data, for the keepers of the health post only (spec 0063)",
 	"inclusive.plan":                     "data on a disability, for the special support teachers and the guardian only (spec 0064)",
 	"inclusive.progress":                 "data on a disability, for the special support teachers and the guardian only (spec 0064)",
+	"affairs.aid_record":                 "who receives aid stays in its register, never in an export (spec 0042)",
 	"affairs.counselling_note":           "confidential to the counsellors, never exported (spec 0042)",
 	"canteen.ledger_period":              "never locked; the journals are copied",
 	"coop.ledger_period":                 "never locked; the journals are copied",

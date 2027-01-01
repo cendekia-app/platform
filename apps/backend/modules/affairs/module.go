@@ -99,6 +99,23 @@ func (s school) Counsellor(ctx context.Context) (application.Person, error) {
 	return by, err
 }
 
+// The most pupils people answers at once.
+const identityBatch = 500
+
+func (s school) Identities(ctx context.Context, ids []value.ID) (map[value.ID]application.Identity, error) {
+	out := make(map[value.ID]application.Identity, len(ids))
+	for some := range slices.Chunk(ids, identityBatch) {
+		rows, err := s.People.StudentsByIDs(ctx, some)
+		if err != nil {
+			return nil, fmt.Errorf("read identities: %w", err)
+		}
+		for _, r := range rows {
+			out[r.ID] = application.Identity{Name: r.FullName, NISN: r.NISN}
+		}
+	}
+	return out, nil
+}
+
 func (s school) TermOn(ctx context.Context, on value.Date) (application.Term, error) {
 	info, err := s.Roster.CurrentSemester(ctx, on)
 	if errors.Is(err, roster.ErrNoCurrentSemester) {

@@ -1,6 +1,7 @@
 import {
   concludeConductReport,
   createAchievement,
+  createAidRecord,
   createClub,
   createConductReport,
   createCounsellingNote,
@@ -12,6 +13,7 @@ import {
   getPupilRecord,
   listAchievements,
   listAffairsPupils,
+  listAidRecords,
   listClubs,
   listConductReports,
   listCounselled,
@@ -19,6 +21,7 @@ import {
   saveClubMembers,
   saveConductPolicy,
   updateAchievement,
+  updateAidRecord,
   updateClub,
   updateConductReport,
   updateCounsellingNote,
@@ -26,6 +29,10 @@ import {
   type AchievementForm,
   type AchievementPage,
   type AffairsPupils,
+  type AidList,
+  type AidProgress,
+  type AidProposal,
+  type AidRecord,
   type Club,
   type ClubForm,
   type ClubList,
@@ -45,7 +52,7 @@ import {
   type ListConductReportsParams,
   type PupilRecord,
 } from "@cendekia/api-client/affairs";
-import { listStaff } from "@cendekia/api-client/people";
+import { getStudent, listStaff, type Student } from "@cendekia/api-client/people";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
@@ -63,6 +70,8 @@ export const keys = {
   reports: (unit: string) => ["affairs", unit, "reports"],
   record: (unit: string, id: string) => ["affairs", unit, "record", id],
   achievements: (unit: string) => ["affairs", unit, "achievements"],
+  aid: (unit: string) => ["affairs", unit, "aid"],
+  biodata: (unit: string, id: string) => ["affairs", unit, "biodata", id],
   clubs: (unit: string) => ["affairs", unit, "clubs"],
   staff: (unit: string) => ["affairs", unit, "staff"],
   club: (unit: string, id: string) => ["affairs", unit, "club", id],
@@ -101,6 +110,15 @@ export const affairsApi = {
     ok<Achievement>(updateAchievement(one.id, body, atVersion(unit, one.version))),
   discardAchievement: (unit: string, one: Ref) =>
     discardAchievement(one.id, atVersion(unit, one.version)),
+
+  aid: (unit: string, cursor?: string) =>
+    ok<AidList>(listAidRecords({ limit: 100, ...after(cursor) }, json(unit))),
+  addAid: (unit: string, key: string, body: AidProposal) =>
+    ok<AidRecord>(createAidRecord(body, idempotent(unit, key))),
+  saveAid: (unit: string, one: Ref, body: AidProgress) =>
+    ok<AidRecord>(updateAidRecord(one.id, body, atVersion(unit, one.version))),
+  /** The birth date and status a warning is read from. */
+  biodata: (unit: string, id: string) => ok<Student>(getStudent(id, json(unit))),
 
   clubs: (unit: string) => ok<ClubList>(listClubs(json(unit))),
   club: (unit: string, id: string) => ok<Club>(getClub(id, json(unit))),

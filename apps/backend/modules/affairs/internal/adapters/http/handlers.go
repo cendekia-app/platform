@@ -24,6 +24,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrRule:            app.Refusal(422, "affairs-rule-invalid", "Pilih aturan dari tata tertib"),
 	domain.ErrConcluded:       app.Refusal(409, "affairs-concluded", "Catatan ini sudah ditindaklanjuti"),
 	domain.ErrKeyReused:       app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	domain.ErrAidIdentity:     app.Refusal(409, "aid-identity-changed", "NISN tidak lagi cocok. Muat ulang daftar dan periksa kembali hasil resmi."),
 	domain.ErrUnavailable:     app.Refusal(503, "affairs-unavailable", "Data kesiswaan belum bisa diperiksa"),
 	roster.ErrUnavailable:     app.Refusal(503, "affairs-unavailable", "Data kesiswaan belum bisa diperiksa"),
 }

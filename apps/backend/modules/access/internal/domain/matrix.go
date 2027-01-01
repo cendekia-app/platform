@@ -504,6 +504,8 @@ var matrix = []Grant{
 	{Permission: "affairs.club.update", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Clubs they coach"},
 	{Permission: "affairs.counselling.read", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Staff with the position counselor only"},
 	{Permission: "affairs.counselling.update", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Staff with the position counselor only"},
+	{Permission: "affairs.aid.read", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: ""},
+	{Permission: "affairs.aid.update", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: ""},
 	{Permission: "library.book.read", Spec: "0044", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellAll, CellAll, CellAll, CellNone, CellNone}, Note: "Library catalogue and lending rules"},
 	{Permission: "library.book.update", Spec: "0044", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Teachers with the position librarian only"},
 	{Permission: "library.rules.update", Spec: "0044", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Teachers with the position librarian only"},

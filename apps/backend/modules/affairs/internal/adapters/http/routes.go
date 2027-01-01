@@ -137,6 +137,7 @@ func (h Handler) contracts(c app.Contracts) {
 	app.Handle[pupilsInput, app.PrivateBody[AffairsPupils]](c, "unit", "affairs.pupil.read", huma.Operation{
 		OperationID: "listAffairsPupils", Method: "GET", Path: "/pupils", Summary: "Find a pupil by class", Description: "Every class of this school year, so that a teacher on duty can report any pupil. " + reads + ".",
 	}, h.pupils)
+	h.aidContracts(c)
 	h.conductContracts(c)
 	h.achievementContracts(c)
 	h.clubContracts(c)

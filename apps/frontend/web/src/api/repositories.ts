@@ -4,6 +4,8 @@ import {
   type AccessRepository,
   type SupportAccessRepository,
 } from "~/features/access";
+import { affairsApi } from "~/features/affairs/hooks/affairs-api";
+import type { AffairsRepository } from "~/features/affairs/model/affairs-repository";
 import { approvalApi, type ApprovalRepository } from "~/features/approvals";
 import { gateApi } from "~/features/attendance/hooks/gate-api";
 import { billingApi, type BillingRepository } from "~/features/billing";
@@ -40,6 +42,7 @@ import { clerkKey } from "~/lib/env";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
+  affairs: AffairsRepository;
   search: typeof searchApi;
   gate: typeof gateApi;
   importer: typeof reportApi;
@@ -68,6 +71,7 @@ export type Repositories = {
 
 /** The adapters on the real API: the default everywhere but mock mode. */
 export const apiRepositories: Repositories = {
+  affairs: affairsApi,
   search: searchApi,
   gate: gateApi,
   importer: reportApi,
