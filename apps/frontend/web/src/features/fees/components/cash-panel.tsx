@@ -23,6 +23,7 @@ import { Facts } from "~/components/display/fact-list";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { useMyStaffId } from "~/hooks/use-my-staff-id";
+import { ignoreHeldEnter } from "~/lib/held-enter";
 
 import { cash, handovers, submitCash } from "../hooks/fees-api";
 import type { Access } from "../model/access";
@@ -120,6 +121,7 @@ function Mine({
                 <Button
                   variant="primary"
                   disabled={!waiting.data}
+                  onKeyDown={ignoreHeldEnter}
                   onClick={() => {
                     command.changed();
                     setAsking(pocket);
@@ -151,6 +153,7 @@ function Mine({
             <Button
               variant="primary"
               loading={command.busy}
+              onKeyDown={ignoreHeldEnter}
               onClick={() => asking && command.run(asking.stream)}
             >
               {m.fee_cash_submit()}

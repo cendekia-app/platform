@@ -15,6 +15,7 @@ import { PersonPicker, type Found } from "~/components/directory/person-picker";
 import { Facts } from "~/components/display/fact-list";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
+import { ignoreHeldEnter } from "~/lib/held-enter";
 
 import { findStudents, owedBy, recordPayment, student } from "../hooks/fees-api";
 import { fits, split, sum, type Edits } from "../model/payment";
@@ -144,6 +145,7 @@ function Counter({
       className="grid items-start gap-3 @4xl:grid-cols-[minmax(0,1fr)_22rem]"
       autoComplete="off"
       noValidate
+      onKeyDownCapture={ignoreHeldEnter}
       onSubmit={(event) => {
         event.preventDefault();
         if (check(event.currentTarget)) command.run(undefined);

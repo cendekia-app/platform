@@ -15,6 +15,7 @@ import {
   saveDraft,
   type Draft,
 } from "~/lib/deposit-draft";
+import { ignoreHeldEnter } from "~/lib/held-enter";
 import { sumRupiah } from "~/lib/rupiah";
 
 import { useCollectiveDeposit } from "../hooks/use-collective-deposit";
@@ -192,6 +193,7 @@ export function RosterForm(props: RosterProps) {
   return (
     <form
       className="flex flex-col gap-4"
+      onKeyDownCapture={ignoreHeldEnter}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
