@@ -15,6 +15,7 @@ var (
 	ErrConcluded       = errors.New("affairs: report is concluded")
 	ErrMeetingTaken    = errors.New("affairs: the day already has a meeting")
 	ErrKeyReused       = errors.New("affairs: key was used for something else")
+	ErrAidIdentity     = errors.New("affairs: aid identity changed")
 	ErrUnavailable     = errors.New("affairs: source unavailable")
 )
 

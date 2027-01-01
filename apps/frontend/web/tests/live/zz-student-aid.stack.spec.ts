@@ -10,7 +10,7 @@ const today = () =>
 async function shot(page: Page, width: number, name: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   if (!process.env.CDK_LIVE_SHOTS) return;
-  await page.waitForTimeout(350);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
   await page.screenshot({
     path: `${process.env.CDK_LIVE_SHOTS}/${width}-aid-${name}.png`,
     animations: "disabled",
@@ -52,7 +52,7 @@ for (const { width, group } of [
     test.setTimeout(180_000);
     const pupil = school().students[group]?.at(-1);
     if (!pupil) throw new Error(`The stack has pupils in ${group}`);
-    const nisn = `00900${String(width).padStart(5, "0")}`;
+    const nisn = String(width).padStart(10, "0");
     const period = `Uji ${width}`;
 
     const office = await asRole(browser, "operator", { width });
@@ -129,13 +129,13 @@ for (const { width, group } of [
     await dialog
       .getByRole("textbox")
       .last()
-      .fill(`NISN;Nominal\n${nisn};450.000\n9999999999;450000`);
+      .fill(`NISN;Nominal\n${nisn};450.000\n${"9".repeat(10)};450000`);
     await expect(dialog.getByText("1 cocok, 1 dilewati")).toBeVisible();
     await expect(dialog.getByText("Tidak ada usulan dengan NISN ini")).toBeVisible();
     await dialog.locator('input[type="file"]').setInputFiles({
       name: "hasil.csv",
       mimeType: "text/csv",
-      buffer: Buffer.from(`NISN,Nominal\r\n${nisn},"450000,00"\r\n9999999999,"450000,01"`),
+      buffer: Buffer.from(`NISN,Nominal\r\n${nisn},"450000,00"\r\n${"9".repeat(10)},"450000,01"`),
     });
     await expect(dialog.getByRole("textbox").last()).toHaveValue(/"450000,00"/);
     await expect(dialog.getByText("1 cocok, 1 dilewati")).toBeVisible();
@@ -145,7 +145,11 @@ for (const { width, group } of [
     const { items } = (await held.json()) as { items: { period: string; decision: string }[] };
     expect(items.find((one) => one.period === period)?.decision).toBe("pending");
     await shot(office, width, "05-tempel");
+    const imported = office.waitForRequest(
+      (request) => request.method() === "PUT" && request.url().includes("/api/v1/affairs/aid/"),
+    );
     await send("Simpan 1 keputusan");
+    expect((await imported).postDataJSON().expectedNisn === nisn).toBe(true);
     await expect(row()).toContainText("Belum aktivasi");
 
     await row().click();

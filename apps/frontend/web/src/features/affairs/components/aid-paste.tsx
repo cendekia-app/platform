@@ -6,7 +6,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { FileDrop } from "@cendekia/ui/components/file-drop";
 import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { FormDialog } from "~/components/forms/form-sheet";
@@ -17,6 +17,44 @@ import { type Match, matchResult, progressOf, readResult, refusals, sources } fr
 export type PasteResult = { saved: number; failed: { id: string; name: string; reason: string }[] };
 
 const largest = 1024 * 1024;
+
+function useResultFile() {
+  const reading = useRef<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [text, setText] = useState("");
+  const [failed, setFailed] = useState(false);
+  const paste = (value: string) => {
+    reading.current = null;
+    setFiles([]);
+    setText(value);
+    setFailed(false);
+  };
+  const select = async (next: File[]) => {
+    const file = next[0];
+    paste("");
+    if (!file) return;
+    setFiles(next);
+    reading.current = file;
+    try {
+      const contents = await file.text();
+      if (reading.current === file) setText(contents);
+    } catch {
+      if (reading.current === file) setFailed(true);
+    }
+  };
+  return { files, text, failed, paste, select };
+}
+
+function pendingBatches(records: readonly AidRecord[]) {
+  // One batch is one source and period that still waits for its decision.
+  return [
+    ...new Map(
+      records
+        .filter((one) => one.decision === "pending")
+        .map(({ source, period }) => [`${source}/${period}`, { source, period }]),
+    ),
+  ];
+}
 
 /** An official result by NISN. It shows what each row matches, and saves only after the person asks. */
 export function AidPaste({
@@ -32,18 +70,10 @@ export function AidPaste({
 }) {
   const { affairs } = useRepositories();
   const [today] = useState(() => formatIsoDate(new Date()));
-  // One batch is one source and period that still waits for its decision.
-  const batches = [
-    ...new Map(
-      records
-        .filter((one) => one.decision === "pending")
-        .map(({ source, period }) => [`${source}/${period}`, { source, period }]),
-    ),
-  ];
+  const batches = pendingBatches(records);
   const [picked, pick] = useState(batches[0]?.[0] ?? "");
   const [decidedOn, decide] = useState(today);
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const { text, files, failed, paste, select } = useResultFile();
   const batch = batches.find(([id]) => id === picked)?.[1];
   const rows = readResult(text);
   const found = batch && rows ? matchResult(rows, records, { ...batch, decidedOn }) : [];
@@ -53,16 +83,18 @@ export function AidPaste({
       title={m.aff_aid_paste()}
       submit={m.aff_aid_paste_save({ count: formatNumber(ready.length) })}
       send={async () => {
-        if (!rows) throw new FormError(m.aff_aid_paste_no_header());
+        if (!rows)
+          throw new FormError(failed ? m.aff_aid_file_failed() : m.aff_aid_paste_no_header());
         if (!ready.length) throw new FormError(m.aff_aid_paste_nothing());
         const result: PasteResult = { saved: 0, failed: [] };
         // One at a time: each row has its own version, and one refusal must not stop the rest.
-        await ready.reduce(async (previous, { record, amount }) => {
+        await ready.reduce(async (previous, { record, amount, nisn }) => {
           await previous;
           if (!record || !amount) return;
           try {
             await affairs.saveAid(unit, record, {
               ...progressOf(record),
+              expectedNisn: nisn,
               decision: "awarded",
               decidedOn,
               amount,
@@ -116,18 +148,22 @@ export function AidPaste({
               maxBytes={largest}
               onFiles={(next) => {
                 changed();
-                setFiles(next);
-                void (next[0]?.text() ?? Promise.resolve("")).then(setText);
+                void select(next);
               }}
             />
           </Field>
+          {failed && (
+            <p role="alert" className="text-sm text-destructive-ink">
+              {m.aff_aid_file_failed()}
+            </p>
+          )}
           <Field label={m.exm_import_text()} hint={m.aff_aid_paste_hint()}>
             <Textarea
               name="table"
               className="max-h-64 font-mono"
               placeholder={m.aff_aid_paste_example()}
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => paste(event.target.value)}
             />
           </Field>
           {text.trim() &&

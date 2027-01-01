@@ -139,7 +139,7 @@ const aided = (index: number, rest: Partial<AidRecord>): AidRecord => ({
   id: `demo-aid-${index}`,
   studentId: pupil(index).id,
   name: pupil(index).name,
-  nisn: `001234567${index}`,
+  nisn: "",
   version: 1,
   source: "kemendikdasmen",
   period: "2026",

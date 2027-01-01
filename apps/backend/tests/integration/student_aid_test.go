@@ -4,12 +4,94 @@ package integration
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 )
+
+func TestAidImportIdentityAndReplay(t *testing.T) {
+	t.Parallel()
+	w := newAffairsWorld(t)
+	student := "/people/students/" + w.students["a1"].String()
+	confirm := func(number string) {
+		t.Helper()
+		current := w.must(w.call(w.operator, "GET", student, ""), 200)
+		identity := `{"nisn":"` + number + `","identityChecks":[{"kind":"nisn","source":"verval_pd","checkedOn":"2027-02-12","result":"confirmed"}]}`
+		if res := w.call(w.operator, "PATCH", student, identity, "If-Match", fmt.Sprintf(`"%v"`, current["version"])); res.Code != 200 {
+			t.Fatalf("identity correction: status %d", res.Code)
+		}
+	}
+	old, current := strings.Repeat("0", 10), strings.Repeat("1", 10)
+	confirm(old)
+	const list = "/affairs/aid"
+	const pending = `"ground":"  KIP  ","proposedOn":"2027-01-11","decision":"pending"`
+	const optional = `,"amount":null,"activeOn":null,"receivedOn":null,"decidedOn":null`
+	proposal := fmt.Sprintf(`{"studentId":"%s","source":"kemendikdasmen","period":"  Uji   2027 ",%s%s}`, w.students["a1"], pending, optional)
+	first := w.must(w.call(w.post(w.operator, list, "initial", proposal)), 201)
+	id := first["id"].(string)
+	if first["ground"] != "KIP" || first["period"] != "Uji 2027" || first["version"] != float64(1) || first["nisn"] != old {
+		t.Fatal("unexpected normalized proposal")
+	}
+	for _, field := range []string{"amount", "activeOn", "receivedOn", "decidedOn", "expectedNisn"} {
+		if _, ok := first[field]; ok {
+			t.Errorf("response includes absent field %s", field)
+		}
+	}
+	preview := func() map[string]any {
+		t.Helper()
+		items := rows(w.must(w.call(w.operator, "GET", list, ""), 200), "items")
+		if len(items) != 1 {
+			t.Fatalf("preview count %d", len(items))
+		}
+		return items[0]
+	}
+	before := preview()
+	confirm(current)
+	const award = `{"ground":"KIP","proposedOn":"2027-01-11","decision":"awarded","decidedOn":"2027-02-01","amount":450000,"expectedNisn":"%s"}`
+	stale := w.call(w.put(w.operator, list+"/"+id, 1, fmt.Sprintf(award, before["nisn"])))
+	if stale.Code != 409 || !strings.Contains(stale.Body.String(), "/problems/aid-identity-changed") || strings.Contains(stale.Body.String(), old) || strings.Contains(stale.Body.String(), current) {
+		t.Fatalf("unexpected identity conflict, status %d", stale.Code)
+	}
+	fresh := preview()
+	if fresh["version"] != float64(1) || fresh["decision"] != "pending" || fresh["nisn"] != current {
+		t.Fatal("stale import changed the proposal or failed to refresh identity")
+	}
+	saved := w.must(w.call(w.put(w.operator, list+"/"+id, 1, fmt.Sprintf(award, fresh["nisn"]))), 200)
+	if saved["amount"] != float64(450000) || saved["version"] != float64(2) {
+		t.Fatal("fresh preview did not save the exact award")
+	}
+	retry := w.call(w.post(w.operator, list, "initial", proposal))
+	got := w.must(retry, 201)
+	first["nisn"] = current
+	if retry.Header().Get("Idempotent-Replayed") != "true" || !reflect.DeepEqual(first, got) {
+		t.Error("retry did not reconstruct version one with the current identity")
+	}
+	if !reflect.DeepEqual(preview(), saved) {
+		t.Error("retry changed the saved award")
+	}
+	manual := w.must(w.call(w.put(w.operator, list+"/"+id, 2, `{`+pending+optional+`,"expectedNisn":null}`)), 200)
+	if manual["version"] != float64(3) || manual["decision"] != "pending" {
+		t.Error("manual edit with null optionals failed")
+	}
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: w.unit, Subject: w.head})
+	if err := db.InTenantTx(ctx, w.app(), "verify import audit", func(tx db.TenantTx) error {
+		var writes, leaks int
+		err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE action='affairs.aid.update'), count(*) FILTER (WHERE changes::text ~ $2 OR note ~ $2)
+ FROM audit.entry WHERE target_type='affairs.aid_record' AND target_id=$1`, id, old+"|"+current).Scan(&writes, &leaks)
+		if writes != 2 || leaks != 0 {
+			t.Errorf("updates %d, disclosures %d", writes, leaks)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(w.logs.String(), old) || strings.Contains(w.logs.String(), current) {
+		t.Error("identity reached the log")
+	}
+}
 
 func TestAidRegisterOffByDefault(t *testing.T) {
 	t.Parallel()
@@ -25,7 +107,8 @@ func TestAidRegister(t *testing.T) {
 	w := newAffairsWorld(t)
 	student := "/people/students/" + w.students["a1"].String()
 	current := w.must(w.call(w.operator, "GET", student, ""), 200)
-	identity := `{"nisn":"0012345678","identityChecks":[{"kind":"nisn","source":"verval_pd","checkedOn":"2027-02-12","result":"confirmed"}]}`
+	nisn := strings.Repeat("0", 10)
+	identity := `{"nisn":"` + nisn + `","identityChecks":[{"kind":"nisn","source":"verval_pd","checkedOn":"2027-02-12","result":"confirmed"}]}`
 	if res := w.call(w.operator, "PATCH", student, identity, "If-Match", fmt.Sprintf(`"%v"`, current["version"])); res.Code != 200 {
 		t.Fatalf("confirm synthetic identity: status %d", res.Code)
 	}
@@ -40,7 +123,7 @@ func TestAidRegister(t *testing.T) {
 	first := w.must(w.call(w.post(w.operator, list, "one", proposal("a1", "kemendikdasmen", "2027"))), 201)
 	again := w.must(w.call(w.post(w.operator, list, "one", proposal("a1", "kemendikdasmen", "2027"))), 201)
 	id := first["id"].(string)
-	if again["id"] != id || first["nisn"] != "0012345678" || first["name"] != "Siswa a1" || first["decidedOn"] != nil || first["amount"] != nil {
+	if again["id"] != id || first["nisn"] != nisn || first["name"] != "Siswa a1" || first["decidedOn"] != nil || first["amount"] != nil {
 		t.Error("proposal identity, initial state or retry did not match")
 	}
 	w.refused(w.call(w.post(w.operator, list, "one", proposal("a2", "kemendikdasmen", "2027"))), 422, "idempotency-key-reused")
@@ -83,13 +166,13 @@ func TestAidRegister(t *testing.T) {
 	if body := record.Body.String(); strings.Contains(body, "Pemegang KIP") || strings.Contains(body, "450000") || strings.Contains(body, id) || strings.Contains(body, other) {
 		t.Error("the pupil's record tells of aid")
 	}
-	checkAidAudit(t, w, id, other)
+	checkAidAudit(t, w, id, other, nisn)
 }
 
-func checkAidAudit(t *testing.T, w reportWorld, id, other string) {
+func checkAidAudit(t *testing.T, w reportWorld, id, other, nisn string) {
 	t.Helper()
 	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: w.unit, Subject: w.head})
-	const private = "Pemegang KIP|450000|0012345678|Siswa a1"
+	private := "Pemegang KIP|450000|" + nisn + "|Siswa a1"
 	err := db.InTenantTx(ctx, w.app(), "check aid audit", func(tx db.TenantTx) error {
 		var total, firstCreate, secondCreate, updates, leaked int
 		if err := tx.QueryRow(ctx, `SELECT

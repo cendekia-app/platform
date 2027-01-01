@@ -32,7 +32,8 @@ type AidPage struct {
 type AidRegister interface {
 	Trail
 	AidPage(ctx context.Context, before value.ID, limit int) ([]d.AidRecord, error)
-	AidRecord(ctx context.Context, id value.ID, lock bool) (d.AidRecord, error)
+	AidRecord(ctx context.Context, id value.ID) (d.AidRecord, error)
+	MatchCheckedNISN(ctx context.Context, student value.ID, expected string) (bool, error)
 	// AddAidRecord refuses a second record of the same pupil, source and period.
 	AddAidRecord(ctx context.Context, a d.AidRecord, key value.Submission) (value.ID, bool, error)
 	SaveAidRecord(ctx context.Context, a d.AidRecord) error
@@ -113,8 +114,8 @@ func (s *Service) AddAidRecord(ctx context.Context, key value.Submission, a d.Ai
 			return tx.Record(ctx, Change{Action: "affairs.aid.create", Target: aidTarget, ID: id})
 		}
 		replay = true
-		a, err = tx.AidRecord(ctx, id, false)
-		return err
+		a.ID = id
+		return nil
 	})
 	if err != nil {
 		return Aided{}, false, err
@@ -124,19 +125,28 @@ func (s *Service) AddAidRecord(ctx context.Context, key value.Submission, a d.Ai
 }
 
 // SaveAidRecord replaces the ground, days, decision and amount. The pupil, source and period stay.
-func (s *Service) SaveAidRecord(ctx context.Context, version int32, a d.AidRecord) (Aided, error) {
+func (s *Service) SaveAidRecord(ctx context.Context, version int32, a d.AidRecord, expectedNISN *string) (Aided, error) {
 	me, err := s.writer(ctx, writeAid)
 	if err != nil {
 		return Aided{}, err
 	}
 	var next d.AidRecord
 	err = s.Store.Aid(ctx, true, func(tx AidRegister) error {
-		old, err := tx.AidRecord(ctx, a.ID, true)
+		old, err := tx.AidRecord(ctx, a.ID)
 		if err != nil {
 			return err
 		}
 		if old.Version != version {
 			return &d.VersionError{Current: old.Version}
+		}
+		if expectedNISN != nil {
+			matches, err := tx.MatchCheckedNISN(ctx, old.Student, *expectedNISN)
+			if err != nil {
+				return err
+			}
+			if !matches {
+				return d.ErrAidIdentity
+			}
 		}
 		next = old
 		next.Ground, next.ProposedOn, next.Decision, next.Version = a.Ground, a.ProposedOn, a.Decision, old.Version+1

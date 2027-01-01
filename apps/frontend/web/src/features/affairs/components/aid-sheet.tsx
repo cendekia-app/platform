@@ -3,6 +3,10 @@ import {
   AidProposalDecision,
   AidProposalSource,
 } from "@cendekia/api-client/affairs";
+import {
+  createAidRecordBodyPeriodMax,
+  createAidRecordBodyGroundMax,
+} from "@cendekia/contracts/affairs";
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
@@ -10,17 +14,17 @@ import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Select } from "@cendekia/ui/components/select";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { FormError } from "~/api/errors";
 import { Check } from "~/components/forms/check";
 import { FormDialog, type FormErrors } from "~/components/forms/form-sheet";
-import { formText } from "~/lib/form-text";
 import { useRepositories } from "~/providers/repositories";
 
 import { keys } from "../hooks/affairs-api";
 import { outsideAge, sources } from "../model/aid";
+import { aidSubmission, initialAid } from "../model/aid-form";
 import { PupilField } from "./pupil-fields";
 
 const decisions = {
@@ -43,38 +47,20 @@ export function AidSheet({
 }) {
   const { affairs } = useRepositories();
   const [today] = useState(() => formatIsoDate(new Date()));
-  const [studentId, choose] = useState(one?.studentId ?? "");
-  const [source, setSource] = useState<AidRecord["source"]>(one?.source ?? "kemendikdasmen");
-  const [proposedOn, setProposed] = useState(one?.proposedOn ?? today);
-  const [decision, setDecision] = useState<AidRecord["decision"]>(one?.decision ?? "pending");
-  const [amount, setAmount] = useState(one?.amount ?? 0);
+  const fields = useForm({ defaultValues: initialAid(one, today) });
+  const { studentId, source, proposedOn, decision, amount } = useStore(
+    fields.store,
+    (state) => state.values,
+  );
   return (
     <FormDialog
       title={one ? m.aff_aid_edit({ name: one.name || m.aff_gone() }) : m.aff_aid_add()}
       submit={one ? m.aff_aid_save() : m.aff_aid_save_proposal()}
       send={async (key, form) => {
-        if (!studentId) throw new FormError(m.aff_aid_pick_pupil());
-        if (decision === "awarded" && !amount) throw new FormError(m.aff_aid_need_amount());
-        const decidedOn = formText(form, "decidedOn");
-        const activeOn = formText(form, "activeOn");
-        const receivedOn = formText(form, "receivedOn");
-        const progress = {
-          ground: formText(form, "ground"),
-          proposedOn,
-          decision,
-          ...(decidedOn ? { decidedOn } : {}),
-          ...(decision === "awarded" ? { amount } : {}),
-          ...(activeOn ? { activeOn } : {}),
-          ...(receivedOn ? { receivedOn } : {}),
-        };
-        return one
-          ? affairs.saveAid(unit, one, progress)
-          : affairs.addAid(unit, key, {
-              ...progress,
-              studentId,
-              source,
-              period: formText(form, "period"),
-            });
+        const body = aidSubmission(form, fields.state.values, one);
+        return body.one
+          ? affairs.saveAid(unit, body.one, body.progress)
+          : affairs.addAid(unit, key, body.proposal);
       }}
       onSaved={onSaved}
       onClose={onClose}
@@ -87,7 +73,7 @@ export function AidSheet({
                 unit={unit}
                 onChange={(id) => {
                   changed();
-                  choose(id);
+                  fields.setFieldValue("studentId", id);
                 }}
               />
               <div className="grid gap-5 sm:grid-cols-2">
@@ -100,7 +86,8 @@ export function AidSheet({
                     }))}
                     onValueChange={(value) => {
                       changed();
-                      setSource(
+                      fields.setFieldValue(
+                        "source",
                         Object.values(AidProposalSource).find((known) => known === value) ?? source,
                       );
                     }}
@@ -110,7 +97,7 @@ export function AidSheet({
                   <Input
                     name="period"
                     required
-                    maxLength={50}
+                    maxLength={createAidRecordBodyPeriodMax}
                     pattern=".*\S.*"
                     placeholder={today.slice(0, 4)}
                   />
@@ -125,7 +112,7 @@ export function AidSheet({
             <Input
               name="ground"
               required
-              maxLength={160}
+              maxLength={createAidRecordBodyGroundMax}
               pattern=".*\S.*"
               defaultValue={one?.ground}
             />
@@ -135,11 +122,11 @@ export function AidSheet({
               one,
               today,
               proposedOn,
-              setProposed,
+              setProposed: (day) => fields.setFieldValue("proposedOn", day),
               decision,
-              setDecision,
+              setDecision: (next) => fields.setFieldValue("decision", next),
               amount,
-              setAmount,
+              setAmount: (next) => fields.setFieldValue("amount", next),
               errors,
               changed,
             }}

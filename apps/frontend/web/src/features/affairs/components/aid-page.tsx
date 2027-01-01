@@ -38,7 +38,7 @@ type Props = { unit: string | null; canWrite: boolean };
 /** Who was proposed for aid and where each one is stuck. Only the office and a principal open it (spec 0042 FR-018). */
 export function AidPage({ unit, canWrite }: Props) {
   if (!unit) return <PickUnit title={m.nav_aid()} />;
-  return <Register key={unit} {...{ unit, canWrite }} />;
+  return <Register key={`${unit}:${canWrite}`} {...{ unit, canWrite }} />;
 }
 
 type Asking = { kind: "add" } | { kind: "paste" } | { kind: "read" | "edit"; one: AidRecord };

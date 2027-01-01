@@ -52,6 +52,19 @@ type StudentInfo struct {
 	StatusSince          value.Date
 }
 
+// MatchCheckedNISN holds the current identity through the caller's transaction.
+func MatchCheckedNISN(ctx context.Context, tx pgx.Tx, student StudentID, expected string) (bool, error) {
+	var current string
+	err := tx.QueryRow(ctx, `SELECT coalesce(nisn,'') FROM people.student WHERE id=$1 FOR SHARE`, student).Scan(&current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check student identity: %w", err)
+	}
+	return current != "" && current == expected, nil
+}
+
 type GuardianInfo struct {
 	PersonID     value.ID // stable across staff and guardian records
 	ID           GuardianID

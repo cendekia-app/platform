@@ -221,22 +221,36 @@ components:
         activeOn:
           format: date
           maxLength: 10
-          type: string
+          type:
+            - string
+            - "null"
         amount:
           format: int64
           maximum: 9007199254740991
           minimum: 1
-          type: integer
+          type:
+            - integer
+            - "null"
         decidedOn:
           format: date
           maxLength: 10
-          type: string
+          type:
+            - string
+            - "null"
         decision:
           enum:
             - pending
             - awarded
             - declined
           type: string
+        expectedNisn:
+          description: Checked identity from the official-result preview. Required for imports; omitted for manual edits.
+          maxLength: 10
+          minLength: 10
+          pattern: ^[0-9]{10}$
+          type:
+            - string
+            - "null"
         ground:
           maxLength: 160
           minLength: 1
@@ -249,7 +263,9 @@ components:
         receivedOn:
           format: date
           maxLength: 10
-          type: string
+          type:
+            - string
+            - "null"
       required:
         - ground
         - proposedOn
@@ -261,16 +277,22 @@ components:
         activeOn:
           format: date
           maxLength: 10
-          type: string
+          type:
+            - string
+            - "null"
         amount:
           format: int64
           maximum: 9007199254740991
           minimum: 1
-          type: integer
+          type:
+            - integer
+            - "null"
         decidedOn:
           format: date
           maxLength: 10
-          type: string
+          type:
+            - string
+            - "null"
         decision:
           enum:
             - pending
@@ -294,7 +316,9 @@ components:
         receivedOn:
           format: date
           maxLength: 10
-          type: string
+          type:
+            - string
+            - "null"
         source:
           enum:
             - kemendikdasmen
@@ -2070,7 +2094,7 @@ paths:
       x-scope: unit
   /aid/{aidId}:
     put:
-      description: "Problems: affairs-off, affairs-unavailable, affairs-no-staff-record, version-conflict."
+      description: "Problems: affairs-off, affairs-unavailable, affairs-no-staff-record, version-conflict, aid-identity-changed."
       operationId: updateAidRecord
       parameters:
         - description: Aid record ID.
