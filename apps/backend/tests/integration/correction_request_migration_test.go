@@ -9,9 +9,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -35,6 +38,13 @@ const attendanceSchema = `SELECT string_agg(line, E'\n' ORDER BY line) FROM (
 // first time, and the register keeps every revision.
 func TestCorrectionRequestMigrationRunsAgain(t *testing.T) {
 	t.Parallel()
+	for _, reason := range []string{"recorded request", "new reason", "voided revision"} {
+		t.Run(reason, func(t *testing.T) { checkCorrectionMigration(t, reason) })
+	}
+}
+
+func checkCorrectionMigration(t *testing.T, refusal string) {
+	t.Helper()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL)
 	ctx := t.Context()
@@ -67,15 +77,28 @@ func TestCorrectionRequestMigrationRunsAgain(t *testing.T) {
 		return out
 	}
 	const revision = `INSERT INTO attendance.register_revision
-    (id,unit_id,register_id,class_group_id,school_day,semester_id,revision,actor_id,request_key,fingerprint,basis,marks,reason,voided,correct_through,created_at)
-    VALUES ($1,$2,$2,$2,'2027-02-08',$2,$3,$2,$4,repeat('0',64),repeat('1',64),
-     '[{"status":"hadir","late":false,"studentId":"00000000-0000-7000-8000-000000000001"}]',$5,$6,'2027-02-11',now())`
-	unit := value.NewID()
-	add := func(number int, reason string, voided bool) {
+    (id,register_id,class_group_id,school_day,semester_id,revision,actor_id,request_key,fingerprint,basis,marks,reason,voided,correct_through,created_at)
+    VALUES ($1,$2,$3,'2027-02-08',$4,$5,$6,$7,repeat('0',64),repeat('1',64),
+     '[{"status":"hadir","late":false,"studentId":"00000000-0000-7000-8000-000000000001"}]',$8,$9,'2027-02-11',now())`
+	scoped := tenancy.With(ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	pool, err := pgxpool.New(ctx, d.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	register, class, semester, actor := value.NewID(), value.NewID(), value.NewID(), value.NewID()
+	insert := func(sql string, args ...any) {
 		t.Helper()
-		if _, err := d.Owner.Exec(ctx, revision, value.NewID(), unit, number, reason+"key", reason, voided); err != nil {
+		if err := db.InTenantTx(scoped, pool, "insert migration evidence", func(tx db.TenantTx) error {
+			_, err := tx.Exec(scoped, sql, args...)
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	add := func(number int, reason string, voided bool) {
+		t.Helper()
+		insert(revision, value.NewID(), register, class, semester, number, actor, reason+"key", reason, voided)
 	}
 	const kept = `SELECT string_agg(r::text, E'\n' ORDER BY revision) FROM attendance.register_revision r`
 	up(5)
@@ -107,20 +130,15 @@ func TestCorrectionRequestMigrationRunsAgain(t *testing.T) {
 			t.Fatalf("%s: refusal changed schema, revisions or requests", reason)
 		}
 	}
-	if _, err := d.Owner.Exec(ctx, `INSERT INTO attendance.correction_request
- (id,unit_id,register_id,class_group_id,school_day,semester_id,base_revision,kind,reason,basis,maker_id,request_key,fingerprint,created_at)
- VALUES ($1,$2,$2,$2,'2027-02-08',$2,2,'void','entry_error',repeat('1',64),$2,'key',repeat('0',64),now())`, value.NewID(), unit); err != nil {
-		t.Fatal(err)
+	switch refusal {
+	case "recorded request":
+		insert(`INSERT INTO attendance.correction_request
+ (id,register_id,class_group_id,school_day,semester_id,base_revision,kind,reason,basis,maker_id,request_key,fingerprint,created_at)
+ VALUES ($1,$2,$3,'2027-02-08',$4,2,'void','entry_error',repeat('1',64),$5,'key',repeat('0',64),now())`, value.NewID(), register, class, semester, actor)
+	case "new reason":
+		add(3, "roster_change", false)
+	case "voided revision":
+		add(3, "reviewed_evidence", true)
 	}
-	refused("recorded request")
-	if _, err := d.Owner.Exec(ctx, `DELETE FROM attendance.correction_request WHERE unit_id=$1`, unit); err != nil {
-		t.Fatal(err)
-	}
-	add(3, "roster_change", false)
-	refused("new reason")
-	if _, err := d.Owner.Exec(ctx, `DELETE FROM attendance.register_revision WHERE unit_id=$1 AND revision=3`, unit); err != nil {
-		t.Fatal(err)
-	}
-	add(3, "reviewed_evidence", true)
-	refused("voided revision")
+	refused(refusal)
 }

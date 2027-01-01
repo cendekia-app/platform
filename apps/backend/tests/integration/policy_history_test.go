@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
@@ -41,11 +43,20 @@ func TestPoliciesBetween(t *testing.T) {
 		}
 	})
 
+	pool, err := pgxpool.New(ctx, d.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
 	unit, other := value.NewID(), value.NewID()
 	add := func(unit value.ID, days int, from, status string) {
 		t.Helper()
-		if _, err := d.Owner.Exec(ctx, `INSERT INTO setting.policy_change(id,unit_id,key,value,effective_from,status,reason,proposed_by,decided_by,decided_at)
- VALUES ($1,$2,'attendance.correction_school_days',jsonb_build_object('integer',$3::int),$4,$5,'synthetic','operator','principal',now())`, value.NewID(), unit, days, from, status); err != nil {
+		scoped := tenancy.With(ctx, tenancy.Scope{Unit: unit, Write: true})
+		if err := db.InTenantTx(scoped, pool, "seed dated policy", func(tx db.TenantTx) error {
+			_, err := tx.Exec(scoped, `INSERT INTO setting.policy_change(id,key,value,effective_from,status,reason,proposed_by,decided_by,decided_at)
+ VALUES ($1,'attendance.correction_school_days',jsonb_build_object('integer',$2::int),$3,$4,'synthetic','operator','principal',now())`, value.NewID(), days, from, status)
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

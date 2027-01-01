@@ -95,6 +95,16 @@ func (s seeder) call(method string, account, unit value.ID, path, body string, h
 
 func (s seeder) response(method string, account, unit value.ID, path, body string, headers ...string) *httptest.ResponseRecorder {
 	s.t.Helper()
+	req, rec := s.request(method, account, unit, path, body, headers...)
+	// "Expect-Status" names one more status the caller accepts.
+	if rec.Code != http.StatusOK && rec.Code != http.StatusCreated && fmt.Sprint(rec.Code) != req.Header.Get("Expect-Status") {
+		s.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
+	}
+	return rec
+}
+
+func (s seeder) request(method string, account, unit value.ID, path, body string, headers ...string) (*http.Request, *httptest.ResponseRecorder) {
+	s.t.Helper()
 	req := httptest.NewRequestWithContext(s.t.Context(), method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+s.idp.token(s.t, account))
 	if unit != (value.ID{}) { // console staff act on no unit
@@ -107,11 +117,7 @@ func (s seeder) response(method string, account, unit value.ID, path, body strin
 	}
 	rec := httptest.NewRecorder()
 	s.api.ServeHTTP(rec, req)
-	// "Expect-Status" names one more status the caller accepts.
-	if rec.Code != http.StatusOK && rec.Code != http.StatusCreated && fmt.Sprint(rec.Code) != req.Header.Get("Expect-Status") {
-		s.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
-	}
-	return rec
+	return req, rec
 }
 
 func (s seeder) create(account, unit value.ID, path, body string) value.ID {
@@ -130,6 +136,11 @@ func (s seeder) create(account, unit value.ID, path, body string) value.ID {
 // guardians, PINs, savings accounts and opening balances go through the api,
 // permission checks included.
 func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) school {
+	t.Helper()
+	return seedWithClassHistory(t, d, api, idp, api)
+}
+
+func seedWithClassHistory(t *testing.T, d *testpg.Database, api http.Handler, idp identity, historical http.Handler) school {
 	t.Helper()
 	s := seeder{t, api, idp}
 	out := school{
@@ -277,7 +288,11 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 				member(account("homeroom_4b", "staff", &teacher, &foundation), unit, "homeroom_teacher", false)
 			}
 		}
-		class := s.create(operator, unit, "/roster/class-groups", fmt.Sprintf(`{"schoolYearId":%q,"gradeLevelId":%q,"name":%q,"homeroomStaffId":%q}`, years[c.unit], grades[c.unit], c.name, teacher))
+		classOffice := s
+		if c.name == "4A" {
+			classOffice.api = historical
+		}
+		class := classOffice.create(operator, unit, "/roster/class-groups", fmt.Sprintf(`{"schoolYearId":%q,"gradeLevelId":%q,"name":%q,"homeroomStaffId":%q}`, years[c.unit], grades[c.unit], c.name, teacher))
 		out.classes[c.name] = class
 		for _, names := range c.students {
 			number++
