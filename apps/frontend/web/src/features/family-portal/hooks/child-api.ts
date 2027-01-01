@@ -308,23 +308,25 @@ export const cancelStayLeave = (child: string, id: string) => cancelChildLeave(i
 export const childHealthQuery = (child: string) =>
   queryOptions({
     queryKey: key(child, "health"),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       orAbsent(async () => {
-        const result = await listChildHealthVisits(about(child));
+        const result = await listChildHealthVisits({ ...about(child), signal });
         if (result.status !== 200) throw new Error("listChildHealthVisits");
         return result.data.items.length > 0 ? result.data : { absent: "" };
       }),
+    gcTime: 0,
   });
 
 export const childLearningPlansQuery = (child: string) =>
   queryOptions({
     queryKey: key(child, "learning-plans"),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       orAbsent(async () => {
-        const result = await listChildPlans(about(child));
+        const result = await listChildPlans({ ...about(child), signal });
         if (result.status !== 200) throw new Error("listChildPlans");
         return result.data.items.length > 0 ? result.data : { absent: "" };
       }),
+    gcTime: 0,
   });
 
 export const answerLearningPlan = (child: string, plan: string, answer: ChildPlanAnswer) =>
