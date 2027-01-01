@@ -18,10 +18,13 @@ for (const width of [320, 360]) {
       return document.fonts.ready;
     });
     const geometry = await current.getByText(name, { exact: true }).evaluate((label) => {
-      const button = label.closest("button")!;
+      const button = label.closest("button");
+      if (!button) throw new Error("The school label is not inside a button");
+      const headerElement = button.closest("header");
+      if (!headerElement) throw new Error("The school button is not inside the header");
       const box = button.getBoundingClientRect();
       const text = label.getBoundingClientRect();
-      const peers = button.closest("header")!.querySelectorAll("button");
+      const peers = headerElement.querySelectorAll("button");
       return {
         multiline: text.height > Number.parseFloat(getComputedStyle(label).lineHeight),
         contained:
