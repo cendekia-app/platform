@@ -86,7 +86,7 @@ func TestLiveStack(t *testing.T) {
 	historical := api
 	now := today.MidnightUTC()
 	if past.MidnightUTC().Month() == now.Month() || (now.Month() != time.January && now.Month() != time.July) {
-		historical = apiHandler(t, d, idp, fx.Replace(fx.Annotate(value.FixedClock{T: past.MidnightUTC()}, fx.As(new(value.Clock)))))
+		historical = apiHandler(t, d, idp, attendanceClock(past))
 	}
 	school := seedWithClassHistory(t, d, api, idp, historical)
 	seeder{t, api, idp}.feeRule(school)
@@ -112,16 +112,46 @@ func TestLiveStack(t *testing.T) {
 		<-ctx.Done()
 		return
 	}
+	runBrowser(t, ctx, roles, school.fixture(), os.Getenv("CDK_LIVE_SPEC"))
+}
+
+func attendanceClock(day value.Date) fx.Option {
+	return fx.Replace(fx.Annotate(value.FixedClock{T: day.MidnightUTC()}, fx.As(new(value.Clock))))
+}
+
+func TestMidSemesterAttendance(t *testing.T) {
+	if os.Getenv(modeEnv) != "test" {
+		t.Skip("set CDK_LIVE=test")
+	}
+	dist := buildWeb(t)
+	idp := newIdentity(t)
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL)
+	today := value.DateFromUTC(time.Date(2027, time.March, 17, 0, 0, 0, 0, time.UTC))
+	past := today.AddDays(-2)
+	api := serveAPI(t, d, idp, attendanceClock(today))
+	historical := apiHandler(t, d, idp, attendanceClock(past))
+	school := seedRoster(t, d, api, idp, historical, today.MidnightUTC())
+	seeder{t, api, idp}.schoolWeek(school, today)
+	api = attendanceFixture(api, seeder{t, historical, idp}, school, past)
+	roles := serveRoles(t, api, idp, school.accounts, dist)
+	fixture := school.fixture()
+	fixture["attendanceDay"] = today.String()
+	runBrowser(t, t.Context(), roles, fixture, `zzzzzz-semester-attendance\.stack\.spec\.ts`)
+}
+
+func runBrowser(t *testing.T, ctx context.Context, roles map[string]string, school map[string]any, pattern string) {
+	t.Helper()
 	urls, err := json.Marshal(roles)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture, err := json.Marshal(school.fixture())
+	fixture, err := json.Marshal(school)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(ctx, "pnpm", "exec", "playwright", "test", "--config=playwright.live.config.ts", "--workers=1")
-	if pattern := os.Getenv("CDK_LIVE_SPEC"); pattern != "" {
+	if pattern != "" {
 		cmd.Args = append(cmd.Args, pattern)
 	}
 	cmd.Dir = frontend + "web"

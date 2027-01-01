@@ -142,6 +142,21 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 
 func seedWithClassHistory(t *testing.T, d *testpg.Database, api http.Handler, idp identity, historical http.Handler) school {
 	t.Helper()
+	out := seedRoster(t, d, api, idp, historical, time.Now())
+	s := seeder{t, api, idp}
+	s.openAccounts(out)
+	s.openingBalances(out)
+	s.schoolWeek(out, value.Today(value.SystemClock{}))
+	s.feeConsent(out)
+	s.invitedSignIns(out)
+	pastSubscription(t, d, out)
+	lateBooks(t, d, out)
+	openSignUp(t, d)
+	return out
+}
+
+func seedRoster(t *testing.T, d *testpg.Database, api http.Handler, idp identity, historical http.Handler, now time.Time) school {
+	t.Helper()
 	s := seeder{t, api, idp}
 	out := school{
 		units: [2]value.ID{value.NewID(), value.NewID()}, accounts: map[string]value.ID{},
@@ -164,7 +179,6 @@ func seedWithClassHistory(t *testing.T, d *testpg.Database, api http.Handler, id
 	entitle(t, d, foundation, out.units[:])
 
 	// July to June, in two semesters that meet, so today is always inside the active year.
-	now := time.Now()
 	start := now.Year()
 	if now.Month() < time.July {
 		start--
@@ -310,14 +324,6 @@ func seedWithClassHistory(t *testing.T, d *testpg.Database, api http.Handler, id
 			out.students[c.name] = append(out.students[c.name], entry)
 		}
 	}
-	s.openAccounts(out)
-	s.openingBalances(out)
-	s.schoolWeek(out)
-	s.feeConsent(out)
-	s.invitedSignIns(out)
-	pastSubscription(t, d, out)
-	lateBooks(t, d, out)
-	openSignUp(t, d)
 	return out
 }
 
@@ -426,10 +432,10 @@ func (s seeder) openingBalances(out school) {
 
 // schoolWeek makes every day a school day, so the attendance spec runs on any date. The calendar itself
 // stays unconfirmed: the spec confirms it on screen.
-func (s seeder) schoolWeek(out school) {
+func (s seeder) schoolWeek(out school, today value.Date) {
 	s.t.Helper()
 	unit := out.units[0]
-	change := s.create(out.accounts["operator"], unit, "/setting/policy-changes", fmt.Sprintf(`{"key":"attendance.school_week","value":{"weekdays":[1,2,3,4,5,6,7]},"effectiveFrom":%q,"reason":"Sekolah berasrama"}`, value.Today(value.SystemClock{}).String()))
+	change := s.create(out.accounts["operator"], unit, "/setting/policy-changes", fmt.Sprintf(`{"key":"attendance.school_week","value":{"weekdays":[1,2,3,4,5,6,7]},"effectiveFrom":%q,"reason":"Sekolah berasrama"}`, today.String()))
 	s.post(out.accounts["principal"], unit, "/setting/policy-changes/"+change.String()+"/approve", "{}")
 }
 

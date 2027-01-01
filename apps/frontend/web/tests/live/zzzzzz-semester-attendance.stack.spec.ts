@@ -43,10 +43,13 @@ test("held and late days are settled by request and the semester recap follows",
   test.setTimeout(300_000);
   const unit = school().units[0];
   const classGroupId = school().classes["4A"]!;
-  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const fixed = school().attendanceDay;
+  const day =
+    fixed ?? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
   const headers = () => ({ "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() });
   const open = async (role: Role, width: number) => {
     const page = await asRole(browser, role, { width });
+    if (fixed) await page.clock.setFixedTime(new Date(`${fixed}T00:00:00Z`));
     page.setDefaultTimeout(15_000);
     return page;
   };
@@ -422,7 +425,7 @@ test("held and late days are settled by request and the semester recap follows",
   if (earlier.getUTCDay() === 0 || earlier.getUTCDay() === 6)
     earlier.setUTCDate(earlier.getUTCDate() - 1);
   const past = earlier.toISOString().slice(0, 10);
-  // In the first days of a semester no such day exists yet; the integration tests still cover the late path then.
+  if (fixed) expect(past >= semester.startsOn).toBe(true);
   if (past < semester.startsOn) {
     test.info().annotations.push({
       type: "not driven",

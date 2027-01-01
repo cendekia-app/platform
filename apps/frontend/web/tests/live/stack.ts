@@ -4,6 +4,7 @@ import { failOnDefects, watchLayout } from "./layout";
 
 /** The school TestLiveStack seeded (apps/backend/tests/live/seed_test.go). */
 export interface School {
+  attendanceDay?: string;
   foundation: string;
   units: [string, string];
   accounts: Record<Role, string>;
