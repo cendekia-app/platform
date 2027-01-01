@@ -69,7 +69,7 @@ test("cover one group for today and refuse a second room booking", async ({ brow
     await choose(office, "Mata pelajaran", "Matematika", i);
     await choose(office, "Guru", i ? "Yuni Wali Kelas" : "Tari Guru Mapel", i);
   }
-  const [student, child] = [school().students["4B"]![1]!, school().students["4B"]![2]!] as const;
+  const [student, child] = [school().students["4B"]![1]!, school().students["4B"]![0]!] as const;
   await choose(office, `Kelompok ${student.name}`, "Merah");
   await choose(office, `Kelompok ${child.name}`, "Merah");
   await form.getByRole("button", { name: "Simpan pembagian" }).click();

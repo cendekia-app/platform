@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 import { pickDate } from "../pick-date";
+import { confirmCalendar } from "./attendance-calendar";
 import { asRole, type Role, school } from "./stack";
 
 async function as(browser: Browser, role: Role, width: number) {
@@ -44,22 +45,39 @@ for (const width of [360, 1280]) {
   // Everybody reads the school today, each from the modules they may read (spec 0056, AC-001).
   test(`the home follows what a person may read at ${width} px`, async ({ browser }) => {
     test.setTimeout(120_000);
-    const principal = await as(browser, "principal", width);
-    await principal.open("/");
-    await expect(principal.main.getByText("Hadir hari ini")).toBeVisible();
-    await expect(principal.main.getByText("Biaya diterima")).toBeVisible();
-    await principal.shot("01-beranda-kepala");
-    const treasurer = await as(browser, "treasurer", width);
-    await treasurer.open("/");
-    await expect(treasurer.main.getByText("Biaya diterima")).toBeVisible();
-    await treasurer.shot("02-beranda-bendahara");
-    const teacher = await as(browser, "teacher", width);
-    await teacher.open("/");
-    await expect(teacher.main.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(teacher.main.getByText("Biaya diterima")).toHaveCount(0);
-    await expect(teacher.main).not.toContainText("Rp");
-    await teacher.shot("03-beranda-guru");
-    await Promise.all([principal, treasurer, teacher].map(({ page }) => page.context().close()));
+    const pages: Page[] = [];
+    const open = async (role: Role) => {
+      const view = await as(browser, role, width);
+      pages.push(view.page);
+      return view;
+    };
+    let failure;
+    try {
+      const principal = await open("principal");
+      const office = await asRole(browser, "operator", { width });
+      pages.push(office);
+      await confirmCalendar(office, principal.page);
+      await office.context().close();
+      pages.pop();
+      await principal.open("/");
+      await expect(principal.main.getByText("Hadir hari ini")).toBeVisible();
+      await expect(principal.main.getByText("Biaya diterima")).toBeVisible();
+      await principal.shot("01-beranda-kepala");
+      const treasurer = await open("treasurer");
+      await treasurer.open("/");
+      await expect(treasurer.main.getByText("Biaya diterima")).toBeVisible();
+      await treasurer.shot("02-beranda-bendahara");
+      const teacher = await open("teacher");
+      await teacher.open("/");
+      await expect(teacher.main.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(teacher.main.getByText("Biaya diterima")).toHaveCount(0);
+      await expect(teacher.main).not.toContainText("Rp");
+      await teacher.shot("03-beranda-guru");
+    } finally {
+      const closed = await Promise.allSettled(pages.map(async (page) => page.context().close()));
+      failure = closed.find((result) => result.status === "rejected");
+    }
+    if (failure) throw failure.reason;
   });
 
   // The school judges itself, plans the grant for what it found and keeps the cash book (AC-008).
