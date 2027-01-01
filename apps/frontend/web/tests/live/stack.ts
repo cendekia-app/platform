@@ -4,6 +4,7 @@ import { failOnDefects, watchLayout } from "./layout";
 
 /** The school TestLiveStack seeded (apps/backend/tests/live/seed_test.go). */
 export interface School {
+  mts: Record<360 | 1280, { unit: string; semester: string; classId: string }>;
   foundation: string;
   units: [string, string];
   accounts: Record<Role, string>;
@@ -44,6 +45,7 @@ export interface School {
 }
 
 export type Role =
+  | `mts_${360 | 1280}_${"operator" | "teacher" | "teller" | "treasurer" | "principal"}`
   | "operator"
   | "treasurer"
   | "teller"
