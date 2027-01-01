@@ -59,10 +59,7 @@ func (h *Savings) record(ctx context.Context, response huma.Context, d domain.Su
 }
 
 func depositBody(r domain.RecordedDeposit) CollectiveDeposit {
-	out := CollectiveDeposit{ID: r.ID, RecordedBy: &r.Staff, PostedOn: &r.On, Channel: &r.Channel, Lines: make([]DepositLineRecord, len(r.Lines))}
-	if r.Class != (value.ID{}) {
-		out.ClassGroupID = &r.Class
-	}
+	out := CollectiveDeposit{ID: r.ID, ClassGroupID: r.ClassID(), RecordedBy: &r.Staff, PostedOn: &r.On, Channel: &r.Channel, Lines: make([]DepositLineRecord, len(r.Lines))}
 	if r.Note != "" {
 		out.Note = &r.Note
 	}
@@ -77,7 +74,12 @@ func depositBody(r domain.RecordedDeposit) CollectiveDeposit {
 	return out
 }
 
+const checkStudent = "Setoran belum dicatat. Minta operator memeriksa rombel pada tanggal buku."
+
 func depositProblem(err error) error {
+	if errors.Is(err, domain.ErrStudentLookup) {
+		return cashError(503, "student-status-unavailable", checkStudent)
+	}
 	if unsafeAmount(err) {
 		return cashError(422, "amount-out-of-range", "Nilai rupiah melebihi batas")
 	}
@@ -109,7 +111,6 @@ func lineFailure(err error) *app.ProblemDetails {
 }
 
 func depositFailure(err error) error {
-	const checkStudent = "Setoran belum dicatat. Minta operator memeriksa rombel pada tanggal buku."
 	problem := func(status int, kind, title string) *app.ProblemDetails {
 		return &app.ProblemDetails{Status: status, Type: "https://cendekia.app/problems/" + kind, Title: title}
 	}
@@ -123,8 +124,6 @@ func depositFailure(err error) error {
 		return problem(422, "channel-not-enabled", "Cara setoran ini tidak dipakai di sekolah ini")
 	case errors.Is(err, domain.ErrNotRegistered):
 		return problem(422, "student-not-registered", checkStudent)
-	case errors.Is(err, domain.ErrStudentLookup):
-		return problem(503, "student-status-unavailable", checkStudent)
 	case errors.Is(err, domain.ErrCardBlocked):
 		return problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman.")
 	case errors.Is(err, access.ErrNotFound):

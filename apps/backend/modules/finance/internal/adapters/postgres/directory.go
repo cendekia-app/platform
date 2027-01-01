@@ -78,25 +78,13 @@ func (d ClassDirectory) Authorize(ctx context.Context, tx pgx.Tx, day value.Date
 	if err != nil {
 		return application.Access{}, err
 	}
-	if d.People == nil || d.Roster == nil {
-		return application.Access{}, domain.ErrUnavailable
-	}
-	if err = application.VerifyActiveStudent(ctx, d.People, student, value.Today(d.Clock)); err != nil {
-		if errors.Is(err, domain.ErrStudentNotRegistered) {
-			return application.Access{}, domain.ErrNotRegistered
-		}
-		return application.Access{}, errors.Join(domain.ErrStudentLookup, err)
-	}
-	class, err := d.Roster.ClassGroupOf(ctx, student, day)
-	if errors.Is(err, roster.ErrNotFound) {
-		granted.Classless = true
-		return granted, nil
-	}
+	class, err := postingClass(ctx, d.Roster, student, day)
 	if err != nil {
-		return application.Access{}, fmt.Errorf("find placement: %w", err)
+		return application.Access{}, err
 	}
 	if class == (value.ID{}) {
-		return application.Access{}, domain.ErrNotRegistered
+		granted.Classless = true
+		return granted, nil
 	}
 	granted.Classes = []value.ID{class}
 	return granted, nil
@@ -199,14 +187,19 @@ func (d ClassDirectory) Placed(ctx context.Context, tx pgx.Tx, day value.Date, q
 		if student, err = accountStudent(ctx, tx, q.Account); err != nil {
 			return domain.Placed{}, err
 		}
+		if d.People == nil {
+			return domain.Placed{}, domain.ErrUnavailable
+		}
+		if err = application.VerifyActiveStudent(ctx, d.People, student, value.Today(d.Clock)); err != nil {
+			if errors.Is(err, domain.ErrStudentNotRegistered) {
+				return domain.Placed{}, domain.ErrNotRegistered
+			}
+			return domain.Placed{}, errors.Join(domain.ErrStudentLookup, err)
+		}
 		placed.Students = []value.ID{student}
-		placed.Class, err = d.Roster.ClassGroupOf(ctx, student, day)
-		if errors.Is(err, roster.ErrNotFound) {
-			placed.Class, err = value.ID{}, nil
-		} else if err != nil {
-			return domain.Placed{}, fmt.Errorf("find teller placement: %w", err)
-		} else if placed.Class == (value.ID{}) {
-			return domain.Placed{}, domain.ErrNotRegistered
+		placed.Class, err = postingClass(ctx, d.Roster, student, day)
+		if err != nil {
+			return domain.Placed{}, err
 		}
 	} else {
 		placed.Students, err = d.Roster.StudentsIn(ctx, q.Class, day)
@@ -276,4 +269,20 @@ func (r *SavingsRepository) LockCard(ctx context.Context, tx pgx.Tx, id value.ID
 		return domain.Card{}, fmt.Errorf("lock card: %w", err)
 	}
 	return c, nil
+}
+
+func postingClass(ctx context.Context, placements application.Placements, student value.ID, day value.Date) (value.ID, error) {
+	if placements == nil {
+		return value.ID{}, domain.ErrUnavailable
+	}
+	class, err := placements.ClassGroupOf(ctx, student, day)
+	switch {
+	case errors.Is(err, roster.ErrNotFound):
+		return value.ID{}, nil
+	case err != nil:
+		return value.ID{}, fmt.Errorf("find placement: %w", err)
+	case class == (value.ID{}):
+		return value.ID{}, domain.ErrNotRegistered
+	}
+	return class, nil
 }

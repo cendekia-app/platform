@@ -242,7 +242,7 @@ func (h *Savings) registerWithdrawalContracts(c app.Contracts) {
 	app.Handle[createWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.create", huma.Operation{
 		OperationID: "createWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals",
 		Tags: []string{"savings"}, Summary: "Ajukan penarikan",
-		Description:   "Create withdrawal. Problems: student-not-registered, withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours.",
+		Description:   "Create withdrawal. Problems: student-not-registered, student-status-unavailable, withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create withdrawal request."},
 		Errors:        []int{nethttp.StatusConflict},

@@ -20,10 +20,10 @@ func enableFinanceFlags(w *savingsWorld, keys ...string) {
 	}
 }
 
-func guardianWithPIN(w *savingsWorld, child string, phone int) value.ID {
+func guardianWithPIN(w *savingsWorld, child string) value.ID {
 	w.t.Helper()
 	g := w.must(w.call(w.subjects["operator"], "POST", "/people/guardians",
-		fmt.Sprintf(`{"fullName":"Wali %s","phone":"+62812%08d","link":{"studentId":"%s","relationship":"mother","isPrimary":true}}`, child, phone, w.students[child])), 201)
+		fmt.Sprintf(`{"fullName":"Wali %s","link":{"studentId":"%s","relationship":"mother","isPrimary":true}}`, child, w.students[child])), 201)
 	id := w.id(g)
 	link := g["links"].([]any)[0].(map[string]any)
 	w.must(w.call(w.subjects["operator"], "PATCH", "/people/guardian-links/"+fmt.Sprint(link["id"]),
@@ -70,7 +70,7 @@ func TestWithdrawalWithoutPostingClass(t *testing.T) {
 	treasurer, teller, homeroom := w.subjects["treasurer"], w.subjects["teller"], w.subjects["homeroom_a"]
 	safe := seedSafeCash(w, 50000)
 	endPlacement(w, w.students["a1"], "2027-02-12")
-	guardian := guardianWithPIN(w, "a1", 1)
+	guardian := guardianWithPIN(w, "a1")
 
 	body := fmt.Sprintf(`{"accountId":"%s","amount":10000,"paidFromAccountId":"%s"}`, w.accounts["a1"], safe)
 	rec := w.call(treasurer, "POST", "/finance/savings/withdrawals", body, "Idempotency-Key", "withdraw-classless")
@@ -349,7 +349,7 @@ func TestTellerDepositWithoutPostingClass(t *testing.T) {
 func TestSavingsAcrossYearEndWithoutPlacement(t *testing.T) {
 	w := newSavingsWorld(t)
 	enableFinanceFlags(w, "finance.teller_deposit", "finance.cash_custody", "finance.withdrawal", "finance.day_close")
-	guardian := guardianWithPIN(w, "desk", 1)
+	guardian := guardianWithPIN(w, "desk")
 	principal := w.principal("kepala")
 	teller, treasurer := w.subjects["teller"], w.subjects["treasurer"]
 	account := w.accounts["desk"]

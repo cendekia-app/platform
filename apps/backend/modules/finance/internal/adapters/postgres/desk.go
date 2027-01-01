@@ -11,7 +11,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
@@ -55,18 +54,17 @@ func (s CashStore) Withdraw(ctx context.Context, a domain.CashActor, c applicati
 			return d, domain.ErrUnavailable
 		}
 		if err = application.VerifyActiveStudent(ctx, s.People, student, value.Today(s.Repo.clock)); err != nil {
-			return d, err
-		}
-		var class *value.ID
-		group, e := s.Roster.ClassGroupOf(ctx, student, x.day)
-		switch {
-		case e == nil:
-			if group == (value.ID{}) {
-				return d, domain.ErrStudentNotRegistered
+			if errors.Is(err, domain.ErrStudentNotRegistered) {
+				return d, err
 			}
-			class = &group
-		case !errors.Is(e, roster.ErrNotFound):
-			return d, e
+			return d, errors.Join(domain.ErrStudentLookup, err)
+		}
+		class, err := postingClass(ctx, s.Roster, student, x.day)
+		if errors.Is(err, domain.ErrNotRegistered) {
+			return d, domain.ErrStudentNotRegistered
+		}
+		if err != nil {
+			return d, err
 		}
 		source, err := x.payingCash(ctx, c.PaidFromAccountID)
 		if err != nil {
@@ -79,7 +77,7 @@ func (s CashStore) Withdraw(ctx context.Context, a domain.CashActor, c applicati
 		}
 		d = application.Deduction{ID: value.NewID(), AccountID: c.AccountID, StudentID: student, PaidFromAccountID: source, Note: c.Note, Amount: c.Amount, Status: "pending_approval", RequestedBy: a.Staff, RequestedAt: now, ExpiresAt: expiry, Version: 1}
 		_, err = x.Exec(ctx, `INSERT INTO debit_request(id,kind,account_id,student_id,paid_from_account_id,amount,status,requested_by,requested_at,expires_at,note,class_group_id)
- VALUES($1,'withdrawal',$2,$3,$4,$5,'pending_approval',$6,$7,$8,$9,$10)`, d.ID, c.AccountID, student, source, c.Amount, a.Staff, now, expiry, c.Note, class)
+ VALUES($1,'withdrawal',$2,$3,$4,$5,'pending_approval',$6,$7,$8,$9,$10)`, d.ID, c.AccountID, student, source, c.Amount, a.Staff, now, expiry, c.Note, optionalID(class))
 		if err != nil {
 			return d, requestFailure("withdrawal", err)
 		}

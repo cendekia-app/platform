@@ -332,11 +332,7 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 		return err
 	}
 	scope, _ := tenancy.From(ctx)
-	var classGroupID *value.ID
-	if out.Class != (value.ID{}) {
-		classGroupID = &out.Class
-	}
-	event := domain.DepositCreatedV1{SchemaVersion: 1, UnitID: &scope.Unit, BatchID: out.ID, Channel: &out.Channel, PostedOn: &out.On, RecordedBy: &out.Staff, ClassGroupID: classGroupID, Total: d.Total(), Count: len(d.Lines)}
+	event := domain.DepositCreatedV1{SchemaVersion: 1, UnitID: &scope.Unit, BatchID: out.ID, Channel: &out.Channel, PostedOn: &out.On, RecordedBy: &out.Staff, ClassGroupID: out.ClassID(), Total: d.Total(), Count: len(d.Lines)}
 	if err := s.postLines(ctx, x, d, cash, clearing, out); err != nil {
 		return err
 	}

@@ -25389,7 +25389,7 @@ paths:
       x-permission: finance.withdrawal.read
       x-scope: unit
     post:
-      description: "Create withdrawal. Problems: student-not-registered, withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours."
+      description: "Create withdrawal. Problems: student-not-registered, student-status-unavailable, withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours."
       operationId: createWithdrawal
       parameters:
         - description: Reuse this key only for retries of the same submission.

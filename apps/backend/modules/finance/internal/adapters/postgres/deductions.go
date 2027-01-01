@@ -115,15 +115,15 @@ func (x *cashTx) candidates(ctx context.Context, c application.BatchCommand) ([]
 			if a.Status != "active" {
 				return nil, application.ErrNoAccounts
 			}
-			if x.store.Roster == nil {
-				return nil, domain.ErrUnavailable
-			}
-			class, e := x.store.Roster.ClassGroupOf(ctx, a.Student, x.day)
-			if errors.Is(e, roster.ErrNotFound) || errors.Is(e, roster.ErrNoCurrentSemester) || e == nil && class == (value.ID{}) {
+			class, e := postingClass(ctx, x.store.Roster, a.Student, x.day)
+			if errors.Is(e, roster.ErrNoCurrentSemester) || errors.Is(e, domain.ErrNotRegistered) {
 				return nil, domain.ErrStudentNotRegistered
 			}
 			if e != nil {
 				return nil, e
+			}
+			if class == (value.ID{}) {
+				return nil, domain.ErrStudentNotRegistered
 			}
 			a.Class = &class
 		}

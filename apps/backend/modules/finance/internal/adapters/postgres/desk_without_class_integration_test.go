@@ -76,7 +76,7 @@ func TestDeskWithdrawalWithoutClass(t *testing.T) {
 	if class != nil || journal != nil {
 		t.Fatalf("class=%v journal=%v, want both NULL", class, journal)
 	}
-	want := value.Today(value.SystemClock{}).AddDays(1).MidnightUTC().Add(-7 * time.Hour)
+	want := value.DayOf(d.RequestedAt).AddDays(1).MidnightUTC().Add(-7 * time.Hour)
 	if !d.ExpiresAt.Equal(want) {
 		t.Fatalf("expiry %v, want %v", d.ExpiresAt, want)
 	}

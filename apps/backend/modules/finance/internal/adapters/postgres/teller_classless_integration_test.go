@@ -76,6 +76,7 @@ func TestTellerDepositWithoutClassStore(t *testing.T) {
  FROM finance.deposit d JOIN finance.deposit_line l ON l.deposit_id=d.id WHERE d.id=$1`, saved.ID).Scan(&noClass, &noName); err != nil || !noClass || !noName {
 		t.Fatalf("classless=%v noName=%v (%v)", noClass, noName, err)
 	}
+	store.Directory = postgres.ClassDirectory{Access: s, Roster: placementFailure{s, roster.ErrNotFound}, People: pupilDirectory{school: s, err: errors.New("people offline after commit")}}
 	again, err := store.Submit(ctx, d)
 	if err != nil || !again.Replayed || again.ID != saved.ID || len(again.Lines) != 1 {
 		t.Fatalf("replay: %+v %v", again, err)
