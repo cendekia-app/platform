@@ -5,7 +5,7 @@ Owner: Fariz
 Lane: 3
 Release: v0.6.0
 Epics: EP-43
-Modules: tahfizh, access, people, roster, audit, apps/frontend/web
+Modules: tahfizh, access, people, roster, org, setting, audit, apps/frontend/web
 Depends on: 0005 (permissions), 0007 (people, classes), 0009 (audit), 0036 (guardian accounts), 0038 (student accounts), 0050 (school copy)
 Updated: 2026-12-26
 
@@ -48,10 +48,17 @@ surahs in Arabic.
 - Pages and lines of the Quran. They differ per mushaf; surah and verse do not. Only a book for learning to read has pages.
 - The text of those books, and a list of publishers. A school types the names it uses.
 - A ranking of pupils, and messages to the guardian's phone.
-- Certificates (syahadah) with a number.
 - A mark in the grade book. Schools that grade tahfizh as a subject type it there (0033).
 
 ## Requirements
+
+- FR-015 (ST-43.1): In any enabled unit the current principal reviews a passing, non-void exam and signs
+  a syahadah. Keep the school, pupil, juz range or book, mark, exam and issue dates, principal and staff
+  number as issued. Refuse an incomplete signer or changed review. Use the school's `tahfizh.syahadah`
+  series (`SYH-{SEQ:6}`, never reset by default) in the issue transaction. A reset requires period tokens.
+- FR-016: The principal can retrieve an exact number across periods and cancel with a reason. Block
+  voiding an exam while its syahadah stands. Only a fresh review after cancellation permits a replacement.
+  Guardians and pupils can open only their own valid paper. Recheck access before every view and print.
 
 - FR-001: When the office or the principal makes a circle, tahfizh shall keep its name, its teacher and its pupils. A
   pupil who joins another circle leaves the first on that day.
@@ -115,20 +122,25 @@ surahs in Arabic.
 
 ## Contract
 
-| Operation             | Method and path                     | Permission                | Scope |
-| --------------------- | ----------------------------------- | ------------------------- | ----- |
-| `listHalaqahs`        | GET /tahfizh/halaqahs               | `tahfizh.halaqah.read`    | unit  |
-| `createHalaqah`       | POST /tahfizh/halaqahs              | `tahfizh.halaqah.update`  | unit  |
-| `updateHalaqah`       | PUT /tahfizh/halaqahs/{id}          | `tahfizh.halaqah.update`  | unit  |
-| `listTahfizhProgress` | GET /tahfizh/progress               | `tahfizh.progress.read`   | unit  |
-| `getStudentTahfizh`   | GET /tahfizh/students/{id}/progress | `tahfizh.progress.read`   | unit  |
-| `recordDeposit`       | POST /tahfizh/deposits              | `tahfizh.progress.update` | unit  |
-| `voidDeposit`         | POST /tahfizh/deposits/{id}/void    | `tahfizh.progress.update` | unit  |
-| `recordTahfizhExam`   | POST /tahfizh/exams                 | `tahfizh.progress.update` | unit  |
-| `voidTahfizhExam`     | POST /tahfizh/exams/{id}/void       | `tahfizh.progress.update` | unit  |
-| `setTahfizhGoals`     | PUT /tahfizh/goals                  | `tahfizh.progress.update` | unit  |
-| `setReadingBooks`     | PUT /tahfizh/books                  | `tahfizh.halaqah.update`  | unit  |
-| `getChildTahfizh`     | GET /tahfizh/family/progress        | `tahfizh.progress.read`   | child |
+| Operation             | Method and path                               | Permission                            | Scope |
+| --------------------- | --------------------------------------------- | ------------------------------------- | ----- |
+| `listHalaqahs`        | GET /tahfizh/halaqahs                         | `tahfizh.halaqah.read`                | unit  |
+| `createHalaqah`       | POST /tahfizh/halaqahs                        | `tahfizh.halaqah.update`              | unit  |
+| `updateHalaqah`       | PUT /tahfizh/halaqahs/{id}                    | `tahfizh.halaqah.update`              | unit  |
+| `listTahfizhProgress` | GET /tahfizh/progress                         | `tahfizh.progress.read`               | unit  |
+| `getStudentTahfizh`   | GET /tahfizh/students/{id}/progress           | `tahfizh.progress.read`               | unit  |
+| `recordDeposit`       | POST /tahfizh/deposits                        | `tahfizh.progress.update`             | unit  |
+| `voidDeposit`         | POST /tahfizh/deposits/{id}/void              | `tahfizh.progress.update`             | unit  |
+| `recordTahfizhExam`   | POST /tahfizh/exams                           | `tahfizh.progress.update`             | unit  |
+| `voidTahfizhExam`     | POST /tahfizh/exams/{id}/void                 | `tahfizh.progress.update`             | unit  |
+| `setTahfizhGoals`     | PUT /tahfizh/goals                            | `tahfizh.progress.update`             | unit  |
+| `setReadingBooks`     | PUT /tahfizh/books                            | `tahfizh.halaqah.update`              | unit  |
+| `getChildTahfizh`     | GET /tahfizh/family/progress                  | `tahfizh.progress.read`               | child |
+| `reviewSyahadah`      | GET /tahfizh/exams/{examId}/syahadah          | `tahfizh.progress.read` + principal   | unit  |
+| `issueSyahadah`       | POST /tahfizh/exams/{examId}/syahadah         | `tahfizh.progress.update` + principal | unit  |
+| `findSyahadah`        | GET /tahfizh/syahadah?number=                 | `tahfizh.progress.read` + principal   | unit  |
+| `cancelSyahadah`      | POST /tahfizh/syahadah/{certificateId}/cancel | `tahfizh.progress.update` + principal | unit  |
+| `getChildSyahadah`    | GET /tahfizh/family/exams/{examId}/syahadah   | `tahfizh.progress.read`               | child |
 
 Everything is behind the flag `tahfizh.progress`, which is off, and the module `tahfizh`. The family's side also needs
 `access.family_portal`.
@@ -143,7 +155,7 @@ Everything is behind the flag `tahfizh.progress`, which is off, and the module `
 
 ## Data
 
-`tahfizh.halaqah`, `membership`, `book`, `deposit`, `exam` and `goal`, all with forced row security on the unit of the
+`tahfizh.halaqah`, `membership`, `book`, `deposit`, `exam`, `syahadah` and `goal`, all with forced row security on the unit of the
 request. A deposit is never changed, only voided. `cendekia_family` reads progress through functions that answer
 for the child of the request only.
 
@@ -164,6 +176,10 @@ for the child of the request only.
 - AC-010 (FR-007, BR-009): one goal reaches every pupil of the request or none, is refused for a pupil of another circle,
   and "An-Nas to Al-A'la" means 288 verses.
 - AC-011 (FR-012): the office lists books, a teacher does not; two books of one name and a page beyond the last are refused.
+- AC-013 (FR-015): concurrent issue and retry keep one number, rollback consumes none, and an unchanged
+  landscape A4 paper prints after profile edits. Refuse failed or void exams and missing signers.
+- AC-014 (FR-016): prove cancellation, void and replacement ordering, exact lookup, unit isolation,
+  role and child denials, and the live journey including a refusal at 360 and 1280 px.
 - AC-012: teacher and guardian also finish reading, the test of a book and a goal for two pupils, on the live stack at 360
   and 1280 px.
 - AC-008: teacher and guardian finish the journey, from circle to deposit, exam, print and portal, on the live stack at

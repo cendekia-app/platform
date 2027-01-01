@@ -6,6 +6,14 @@ import "github.com/cendekia-app/platform/apps/backend/kernel/export"
 func Datasets() []export.Dataset {
 	return []export.Dataset{
 		{
+			Name: "syahadah", Title: "Syahadah tahfizh", Tables: []string{"tahfizh.syahadah"},
+			SQL: `SELECT id AS "ID",exam_id AS "ID ujian",student_id AS "ID siswa",edition AS "Terbitan",number AS "Nomor",
+pupil AS "Nama siswa",school AS "Sekolah",principal AS "Kepala sekolah",staff_number AS "Nomor pegawai",subject AS "Materi",mark AS "Nilai",
+held_on AS "Tanggal ujian",issued_on AS "Tanggal terbit",issued_by AS "ID penerbit",issued_at AS "Diterbitkan pada",
+cancelled_at AS "Dibatalkan pada",cancelled_by AS "ID pembatal",reason AS "Alasan batal"
+FROM tahfizh.syahadah WHERE unit_id=tenancy.current_unit() ORDER BY issued_at,id`,
+		},
+		{
 			Name: "halaqah", Title: "Halaqah tahfizh", Tables: []string{"tahfizh.halaqah", "tahfizh.membership"},
 			SQL: `SELECT h.id AS "ID halaqah", h.name AS "Nama halaqah", h.staff_id AS "ID pengampu", h.archived AS "Diarsipkan", m.student_id AS "ID siswa", m.joined_at AS "Masuk pada", m.left_at AS "Keluar pada"
 FROM tahfizh.halaqah h LEFT JOIN tahfizh.membership m ON (m.unit_id, m.halaqah_id) = (h.unit_id, h.id)

@@ -14,15 +14,21 @@ var errNoDatabase = app.Refusal(501, "not-implemented", "Fitur ini belum tersedi
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	domain.ErrOff:         app.Refusal(403, "tahfizh-off", "Layanan tahfizh belum dibuka untuk sekolah ini"),
-	domain.ErrNoStaff:     app.Refusal(409, "tahfizh-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
-	domain.ErrNotFound:    app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	domain.ErrNoHalaqah:   app.Refusal(409, "tahfizh-no-circle", "Murid ini belum punya halaqah"),
-	domain.ErrClosedDay:   app.Refusal(409, "tahfizh-closed-day", "Setoran hanya bisa dicatat sampai 30 hari ke belakang"),
-	domain.ErrVoided:      app.Refusal(409, "tahfizh-voided", "Catatan ini sudah dibatalkan"),
-	domain.ErrNameTaken:   app.Refusal(409, "halaqah-name-taken", "Nama halaqah ini sudah dipakai"),
-	domain.ErrKeyReused:   app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
-	domain.ErrUnavailable: app.Refusal(503, "tahfizh-unavailable", "Data tahfizh belum bisa diperiksa"),
+	application.ErrPrincipal:  app.Refusal(403, "syahadah-principal", "Hanya kepala sekolah yang dapat mengelola syahadah"),
+	application.ErrSigner:     app.Refusal(409, "syahadah-signer", "Lengkapi nama dan nomor pegawai kepala sekolah di profil sekolah"),
+	application.ErrIneligible: app.Refusal(409, "syahadah-ineligible", "Ujian harus lulus dan belum dibatalkan"),
+	application.ErrChanged:    app.Refusal(409, "syahadah-changed", "Data syahadah berubah. Periksa hasil sebelum menerbitkan lagi"),
+	application.ErrActive:     app.Refusal(409, "syahadah-active", "Batalkan syahadah sebelum membatalkan ujian"),
+	application.ErrNumber:     app.Refusal(409, "syahadah-number", "Nomor sudah dipakai. Periksa pengaturan nomor syahadah"),
+	domain.ErrOff:             app.Refusal(403, "tahfizh-off", "Layanan tahfizh belum dibuka untuk sekolah ini"),
+	domain.ErrNoStaff:         app.Refusal(409, "tahfizh-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
+	domain.ErrNotFound:        app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	domain.ErrNoHalaqah:       app.Refusal(409, "tahfizh-no-circle", "Murid ini belum punya halaqah"),
+	domain.ErrClosedDay:       app.Refusal(409, "tahfizh-closed-day", "Setoran hanya bisa dicatat sampai 30 hari ke belakang"),
+	domain.ErrVoided:          app.Refusal(409, "tahfizh-voided", "Catatan ini sudah dibatalkan"),
+	domain.ErrNameTaken:       app.Refusal(409, "halaqah-name-taken", "Nama halaqah ini sudah dipakai"),
+	domain.ErrKeyReused:       app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	domain.ErrUnavailable:     app.Refusal(503, "tahfizh-unavailable", "Data tahfizh belum bisa diperiksa"),
 }
 
 func problem(err error) error {
@@ -227,6 +233,7 @@ func memorisation(p application.Learned, staff map[value.ID]string) Memorisation
 	}
 	for i, e := range p.Exams {
 		out.Exams[i] = examBody(e, staff)
+		out.Exams[i].Certified = p.Certified[e.ID]
 	}
 	return out
 }

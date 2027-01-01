@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { SyahadahButton } from "~/components/documents/syahadah";
 import { PickUnit } from "~/components/states/pick-unit";
 import { shortPlainDay } from "~/lib/day-text";
 import { goalFacts, readOnText } from "~/lib/memorisation";
@@ -26,13 +27,26 @@ import { DepositSheet, type Kind } from "./deposit-sheet";
 import { ExamSheet } from "./exam-sheet";
 import { GoalSheet } from "./goal-sheet";
 import { PupilSheet } from "./pupil-sheet";
+import { PrincipalUnit } from "./record-lists";
 
 /** How far the pupils of a circle or class are, and where a teacher records what they recite (0061 FR-004). */
-export function MemorisationPage({ unit }: { unit: string | null }) {
-  return unit ? <Groups key={unit} unit={unit} /> : <PickUnit title={m.nav_memorisation()} />;
+export function MemorisationPage({
+  unit,
+  principal,
+}: {
+  unit: string | null;
+  principal: string | null;
+}) {
+  return unit ? (
+    <PrincipalUnit value={principal}>
+      <Groups key={unit} unit={unit} principal={principal} />
+    </PrincipalUnit>
+  ) : (
+    <PickUnit title={m.nav_memorisation()} />
+  );
 }
 
-function Groups({ unit }: { unit: string }) {
+function Groups({ unit, principal }: { unit: string; principal: string | null }) {
   const [asked, ask] = useQueryState("kelompok", parseAsString.withOptions({ history: "push" }));
   const query = useQuery({
     queryKey: keys.halaqahs(unit),
@@ -58,6 +72,13 @@ function Groups({ unit }: { unit: string }) {
         }
       />
       <Block>
+        {principal === unit && (
+          <SyahadahButton
+            search
+            read={(number) => tahfizhApi.find(unit, number)}
+            cancel={(id, reason, key) => tahfizhApi.cancel(unit, id, reason, key)}
+          />
+        )}
         {group ? (
           <Standings key={group.id} unit={unit} group={group} />
         ) : (
@@ -77,8 +98,8 @@ const columnsOf = (reads: boolean): DataColumn[] => [
   ...(reads
     ? [{ label: m.hafalan_read_on(), width: "w-40", hide: "@2xl" } satisfies DataColumn]
     : []),
-  { label: m.thf_goal(), width: "w-52", hide: "@2xl" },
-  { label: m.thf_last(), width: "w-32", align: "right", strong: true },
+  { label: m.thf_goal(), width: "w-40", hide: "@2xl" },
+  { label: m.thf_last(), width: "w-32", align: "right", strong: true, hide: "@md" },
 ];
 
 type Opened = { pupil: string; view: "record" | "detail" } | { pupil: string; book: string };
@@ -220,10 +241,14 @@ function cellsOf(pupil: PupilTahfizh, data: TahfizhProgress) {
   const { books, today } = data;
   const reads = readsAnywhere(data);
   const reading = readOnText(pupil.readOn, books);
+  const last = agoText(pupil.heardOn, today);
   const { goal } = pupil;
   return [
     <span key="pupil" className="flex min-w-0 flex-col gap-0.5">
       <span>{pupil.studentName}</span>
+      <span className="tabular @md:hidden">
+        {m.thf_last()}: {last}
+      </span>
       <span className="text-sm font-normal text-muted-foreground tabular">{sumText(pupil)}</span>
       {reads && (
         <span className="text-sm font-normal text-muted-foreground tabular @2xl:hidden">
@@ -242,6 +267,6 @@ function cellsOf(pupil: PupilTahfizh, data: TahfizhProgress) {
     ) : (
       "–"
     ),
-    agoText(pupil.heardOn, today),
+    last,
   ];
 }

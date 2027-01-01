@@ -20,8 +20,10 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 	"github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/application"
@@ -38,7 +40,8 @@ const Name = "tahfizh"
 const progress = "tahfizh.progress"
 
 // Module is the tahfizh module. Everything it serves stays behind progress.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Pack, Requires: []string{"access", "audit", "entitlement", "people", "roster"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Pack, Requires: []string{"access", "audit", "entitlement", "org", "people", "roster", "setting"}},
+	setting.ProvideSeries(setting.SeriesDef{Code: postgres.Series, Title: "Syahadah tahfizh", DefaultFormat: "SYH-{SEQ:6}", DefaultReset: "never"}),
 	fx.Provide(fx.Private, newService, newFamily, http.NewHandler),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideRoutes(http.Handler.Routes),
@@ -47,8 +50,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Pack, Requires: []str
 
 type storage struct {
 	fx.In
-	Pool  *pgxpool.Pool `optional:"true"`
-	Audit audit.Service `optional:"true"`
+	Pool    *pgxpool.Pool   `optional:"true"`
+	Audit   audit.Service   `optional:"true"`
+	Numbers setting.Service `optional:"true"`
 }
 
 // newService returns nil without a database, so the contract builds alone and its operations answer 501.
@@ -56,7 +60,7 @@ func newService(in storage, owners sources, clock value.Clock) *application.Serv
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{sources: owners, clock: clock, audit: in.Audit}}
+	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit, Numbers: in.Numbers}, School: school{sources: owners, clock: clock, audit: in.Audit}}
 }
 
 // newFamily returns nil without a database, like newService.
@@ -75,6 +79,7 @@ type sources struct {
 	fx.In
 	Access access.Service `optional:"true"`
 	People people.Service `optional:"true"`
+	Units  org.Service    `optional:"true"`
 	Roster roster.Service `optional:"true"`
 	Terms  roster.Terms   `optional:"true"`
 	Flags  *flag.Store    `optional:"true"`
@@ -124,6 +129,41 @@ func (s school) Caller(ctx context.Context, permission string) (application.Call
 	}
 	by.All, by.Classes = f.All, f.ClassGroups
 	return by, nil
+}
+
+func (s school) Principal(ctx context.Context, permission string) (application.Caller, error) {
+	me, err := s.Caller(ctx, permission)
+	if err != nil {
+		return me, err
+	}
+	roles, err := s.Access.CurrentRoles(ctx)
+	if err != nil && !errors.Is(err, access.ErrForbidden) {
+		return me, fmt.Errorf("read principal role: %w", err)
+	}
+	if err != nil || !me.All || me.Staff == (value.ID{}) || !slices.Contains(roles, "principal") {
+		return me, application.ErrPrincipal
+	}
+	staff, err := s.People.Staff(ctx, me.Staff, me.Today)
+	if err != nil && !errors.Is(err, people.ErrNotFound) {
+		return me, fmt.Errorf("read principal assignment: %w", err)
+	}
+	if err != nil || !slices.Contains(staff.Positions, "principal") {
+		return me, application.ErrPrincipal
+	}
+	return me, nil
+}
+
+func (s school) Signer(ctx context.Context, on value.Date) (application.Signer, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Units == nil {
+		return application.Signer{}, domain.ErrUnavailable
+	}
+	head, err := s.Units.LetterheadOn(ctx, scope.Unit, on)
+	if err != nil {
+		return application.Signer{}, fmt.Errorf("read signatory: %w", err)
+	}
+	name, number := head.Principal()
+	return application.Signer{School: head.Unit.Name, Principal: name, StaffNumber: number}, nil
 }
 
 func (s school) Led(ctx context.Context, me application.Caller) ([]application.Named, error) {

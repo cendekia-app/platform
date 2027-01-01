@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	a "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/domain"
@@ -19,6 +20,9 @@ type Trail interface {
 }
 
 type Store struct {
+	Numbers interface {
+		NextNumber(context.Context, pgx.Tx, string, value.Date) (string, error)
+	}
 	Pool  *pgxpool.Pool
 	Audit Trail
 }

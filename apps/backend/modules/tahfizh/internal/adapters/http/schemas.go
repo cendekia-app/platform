@@ -178,7 +178,8 @@ type TahfizhExamForm struct {
 }
 
 type TahfizhExam struct {
-	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
+	Certified bool     `json:"certified,omitempty" doc:"A valid paper is available to this child."`
+	ID        value.ID `json:"id" format:"uuid" maxLength:"36"`
 	TahfizhExamText
 	StaffName  *string `json:"staffName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	VoidReason *string `json:"voidReason,omitempty" maxLength:"300" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"Present when the exam was voided."`

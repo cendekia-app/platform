@@ -3,12 +3,16 @@ import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
+import { SyahadahButton } from "~/components/documents/syahadah";
 import { shortDay } from "~/lib/day-text";
 import { examText, fluencyName, heardText, kindName } from "~/lib/memorisation";
 
+import { tahfizhApi } from "../hooks/tahfizh-api";
+
 export type Voidable = { kind: "deposit" | "exam"; id: string };
+export const PrincipalUnit = createContext<string | null>(null);
 
 /** What was heard, newest first. A voided record stays readable, with its reason (0061 FR-008). */
 export function DepositList({
@@ -56,6 +60,7 @@ export function ExamList({
   books: readonly ReadingBook[];
   onVoid?: (record: Voidable) => void;
 }) {
+  const unit = useContext(PrincipalUnit);
   if (items.length === 0) return <Nothing>{m.thf_exam_none()}</Nothing>;
   return (
     <ul className="divide-y">
@@ -74,6 +79,17 @@ export function ExamList({
             exam.staffName && m.thf_recorded_by({ name: exam.staffName }),
           ]}
           record={exam}
+          certificate={
+            unit &&
+            exam.passed &&
+            !exam.voidReason && (
+              <SyahadahButton
+                read={() => tahfizhApi.review(unit, exam.id)}
+                issue={(review, key) => tahfizhApi.issue(unit, exam.id, review, key)}
+                cancel={(id, reason, key) => tahfizhApi.cancel(unit, id, reason, key)}
+              />
+            )
+          }
           onVoid={onVoid && (() => onVoid({ kind: "exam", id: exam.id }))}
         />
       ))}
@@ -86,6 +102,7 @@ const Nothing = ({ children }: { children: string }) => (
 );
 
 function Row({
+  certificate,
   title,
   badge,
   lines,
@@ -93,6 +110,7 @@ function Row({
   onVoid,
 }: {
   title: string;
+  certificate?: ReactNode;
   badge: ReactNode;
   lines: (string | undefined)[];
   record: Pick<Deposit, "note" | "voidReason">;
@@ -107,6 +125,7 @@ function Row({
       </div>
       <span className="text-muted-foreground tabular">{lines.filter(Boolean).join(", ")}</span>
       {note && <p className="wrap-anywhere whitespace-pre-line">{note}</p>}
+      {certificate}
       {voidReason ? (
         <p className="text-destructive-ink">{m.thf_voided_line({ reason: voidReason })}</p>
       ) : (

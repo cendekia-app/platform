@@ -43,6 +43,8 @@ func (c Caller) leads(class value.ID) bool { return c.All || slices.Contains(c.C
 
 // School answers what other modules know. It refuses a unit without the flag.
 type School interface {
+	Principal(ctx context.Context, permission string) (Caller, error)
+	Signer(ctx context.Context, on value.Date) (Signer, error)
 	Caller(ctx context.Context, permission string) (Caller, error)
 	// Led names the classes of the caller in the school year in progress.
 	Led(ctx context.Context, me Caller) ([]Named, error)
@@ -71,6 +73,7 @@ type Store interface {
 
 // Session is one transaction in the caller's scope.
 type Session interface {
+	CertificateSession
 	HalaqahSession
 	BookSession
 	ProgressSession

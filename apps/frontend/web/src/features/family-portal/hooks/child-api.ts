@@ -59,7 +59,7 @@ import {
   type PermitDays,
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
-import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
+import { getChildTahfizh, getChildSyahadah, type Syahadah } from "@cendekia/api-client/tahfizh";
 import { childRides } from "@cendekia/api-client/transport";
 import {
   getChildVocational,
@@ -83,6 +83,8 @@ const about = (child: string) => ({
   headers: { "X-Child-ID": child },
 });
 const key = (child: string, part: string) => ["family-portal", "child", child, part];
+export const childPaper = (child: string, exam: string) =>
+  ok<Syahadah>(getChildSyahadah(exam, about(child)));
 const pageOf = (cursor: string) => (cursor ? { cursor, limit: nextPage } : { limit: firstPage });
 
 export const childSavingsQuery = (child: string) =>
