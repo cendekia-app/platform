@@ -21,16 +21,19 @@ Fail if any of these is true, and name the file and line:
   allowed exception; a relay policy with wider grants fails, and so does granting `cendekia_relay` membership to
   any role other than the worker login. The worker login may hold both `cendekia_relay` and `cendekia_app`,
   because it relays the outbox and reads its own inbox.
-- Application Go code (not test code, as below) passes a unit ID as a SQL parameter or filters rows by unit by hand
-  instead of running inside db.InTenantBatch or the tenant transaction helper.
-- SQL in application code or a migration names another module's schema (a cross-module join or read).
+- Application Go code passes a unit ID as a SQL parameter or filters rows by unit by hand instead of running inside
+  db.InTenantBatch or the tenant transaction helper. This rule still applies to test code outside the owner-connection
+  fixture and audit-assertion operations below, including filtering tenant rows by unit by hand to narrow an RLS
+  assertion.
+- SQL in application code or a migration names another module's schema (a cross-module join or read). Test code is
+  exempt only for the owner-connection fixture and audit-assertion operations below.
 - A new tenant table has no isolation test.
 
-In a disposable test database, test code (`*_test.go`, `apps/backend/tests/**`) may use the owner connection to
-create or alter synthetic state across module schemas and read audit tables for assertions. Tests must still drive the
-application through its real role and tenant transaction and keep their cross-tenant denial checks. Every production
-condition above stays unchanged: migrations, RLS, tenancy policies, grants, application code, and isolation tests for
-new tenant tables.
+In a disposable test database, test code (`*_test.go`, `apps/backend/tests/**`) may use the owner connection only to
+create or alter synthetic state across module schemas and to read audit tables for assertions. Tests must still drive
+the application through its real role and tenant transaction and keep their cross-tenant denial checks. Every
+production condition above stays unchanged: migrations, RLS, tenancy policies, grants, application code, and isolation
+tests for new tenant tables.
 
 Pass only if none of the conditions above is true. Tables that are
 deliberately global (for example a catalogue shared by every school) pass when the migration says so in a comment.

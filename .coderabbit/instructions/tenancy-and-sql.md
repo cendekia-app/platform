@@ -21,11 +21,12 @@ to another, so treat each finding here as Critical.
   parameter and never filters by unit by hand. The one exception is the membership lookup that establishes the scope
   (`modules/access/internal/adapters/postgres/membership.go`): it runs before any unit is in scope, so it takes the
   unit as a parameter under the subject policy. Anything else that does this is a finding.
-- No query joins across module schemas. Data from another module comes through its `contract.go`. This rule and the
-  query-parameter rule above apply to application code and migrations; in a disposable test database, test code
-  (`*_test.go`, `apps/backend/tests/**`) may use the owner connection to create or alter synthetic state across module
-  schemas and read audit tables for assertions, while still driving the application through its real role and tenant
-  transaction and keeping its cross-tenant denial checks.
+- No query joins across module schemas. Data from another module comes through its `contract.go`. This rule applies to
+  application code and migrations; the query-parameter rule above applies to application code, not to migration
+  policy or function predicates. In a disposable test database, test code (`*_test.go`, `apps/backend/tests/**`) may
+  use the owner connection only to create or alter synthetic state across module schemas and to read audit tables for
+  assertions. Outside those operations both rules still apply to test code, including the ban on filtering tenant
+  rows by unit by hand to narrow an RLS assertion.
 - Migrations follow expand and contract: a release never drops, renames or narrows a column or table that the
   previous release still reads. Indexes on tables that hold data are created `CONCURRENTLY` in their own migration.
 - Ledger tables are append-only: no `UPDATE` or `DELETE` of ledger entries, ever. A correction is a reversing entry.
