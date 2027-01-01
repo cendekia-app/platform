@@ -208,7 +208,7 @@ type Deposit struct {
 	ID           uuid.UUID
 	RequestHash  []byte
 	Channel      string
-	ClassGroupID uuid.UUID
+	ClassGroupID pgtype.UUID
 	RecordedBy   uuid.UUID
 	PostedOn     pgtype.Date
 	Note         string

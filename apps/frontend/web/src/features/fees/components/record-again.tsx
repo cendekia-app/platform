@@ -12,6 +12,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
+import { ignoreHeldEnter } from "~/lib/held-enter";
 
 import { findStudents, owedBy, receipt, recordAgain } from "../hooks/fees-api";
 import { fits, pickedOnly, split, type Edits } from "../model/payment";
@@ -130,6 +131,7 @@ function Again({ unit, held, onLeave, onSaved }: { unit: string; held: FeeReceip
               variant="primary"
               disabled={left !== 0 || !fits(lines)}
               loading={command.busy}
+              onKeyDown={ignoreHeldEnter}
               onClick={() => command.run(undefined)}
             >
               {m.fee_again()}

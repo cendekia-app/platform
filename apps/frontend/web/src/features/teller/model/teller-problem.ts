@@ -14,6 +14,7 @@ export function tellerProblemOf(error: unknown): string | null {
     case "account-closed":
       return m.teller_account_closed();
     case "student-not-registered":
+    case "student-status-unavailable":
       return m.teller_not_registered();
     case "channel-not-enabled":
       return m.teller_channel_off();

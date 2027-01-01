@@ -23,6 +23,7 @@ import (
 // CashStore shares the transaction with the ledger, outbox and audit log.
 type CashStore struct {
 	People interface {
+		Student(context.Context, value.ID) (people.StudentInfo, error)
 		GuardianAuthority(context.Context, value.ID, value.ID, value.Date) (value.ID, value.Date, *value.Date, error)
 		VerifyGuardianPINFor(context.Context, value.ID, string, people.Purpose) error
 	}

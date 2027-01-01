@@ -25,7 +25,7 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 	var out []domain.ReceiptSlip
 	err := r.write(ctx, func(tx pgx.Tx) error {
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
-			b.Queue(`SELECT r.receipt_id, l.deposit_id, l.account_id, l.student_id, d.class_group_id, r.receipt_number, d.channel,
+			b.Queue(`SELECT r.receipt_id, l.deposit_id, l.account_id, l.student_id, coalesce(d.class_group_id,'00000000-0000-0000-0000-000000000000'::uuid), r.receipt_number, d.channel,
  l.status, r.amount, r.balance_after,
  l.pending_amount,
  EXISTS (SELECT FROM effective_deposit_line e2

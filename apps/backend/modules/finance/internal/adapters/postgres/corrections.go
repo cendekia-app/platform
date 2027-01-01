@@ -110,7 +110,7 @@ func (x *cashTx) correctionLine(ctx context.Context, id value.ID) (correctionLin
 	if err != nil {
 		return line, requestFailure("corrections", err)
 	}
-	err = x.QueryRow(ctx, `SELECT e.amount,e.status,e.student_id,e.journal_id,d.class_group_id,a.ledger_account_id,a.status,
+	err = x.QueryRow(ctx, `SELECT e.amount,e.status,e.student_id,e.journal_id,coalesce(d.class_group_id,'00000000-0000-0000-0000-000000000000'::uuid),a.ledger_account_id,a.status,
  EXISTS(SELECT FROM handover_line hl JOIN handover h ON h.id=hl.handover_id WHERE hl.deposit_line_id=e.id AND h.status IN ('open','disputed'))
  FROM effective_deposit_line e JOIN deposit d ON d.id=e.deposit_id JOIN savings_account a ON a.id=e.account_id WHERE e.id=$1 FOR SHARE OF a`, id).Scan(&line.Amount, &line.Status, &line.Student, &line.Journal, &line.Class, &line.Ledger, &line.AccountStatus, &line.Busy)
 	return line, requestFailure("corrections", err)
