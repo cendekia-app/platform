@@ -36,6 +36,15 @@ async function json<T>(answer: APIResponse, status: number) {
   return (await answer.json()) as T;
 }
 
+function expiredRegisterDay(day: string) {
+  // The newest day whose one-day window is over: two days ago, or three when a Sunday, closed by default, is in the way.
+  const earlier = new Date(`${day}T00:00:00Z`);
+  earlier.setUTCDate(earlier.getUTCDate() - 2);
+  if (earlier.getUTCDay() === 0 || earlier.getUTCDay() === 6)
+    earlier.setUTCDate(earlier.getUTCDate() - 1);
+  return earlier.toISOString().slice(0, 10);
+}
+
 // The journey runs last: it adds a pupil to class 4A, which changes what other journeys count.
 test("held and late days are settled by request and the semester recap follows", async ({
   browser,
@@ -419,12 +428,7 @@ test("held and late days are settled by request and the semester recap follows",
   await expect(principal.getByRole("main").getByText("1 hari belum diisi").first()).toBeVisible();
 
   // A day whose correction window has passed. The live stack stores it as if marked then; see attendanceFixture.
-  // The newest day whose one-day window is over: two days ago, or three when a Sunday, closed by default, is in the way.
-  const earlier = new Date(`${day}T00:00:00Z`);
-  earlier.setUTCDate(earlier.getUTCDate() - 2);
-  if (earlier.getUTCDay() === 0 || earlier.getUTCDay() === 6)
-    earlier.setUTCDate(earlier.getUTCDate() - 1);
-  const past = earlier.toISOString().slice(0, 10);
+  const past = expiredRegisterDay(day);
   if (fixed) expect(past >= semester.startsOn).toBe(true);
   if (past < semester.startsOn) {
     test.info().annotations.push({
