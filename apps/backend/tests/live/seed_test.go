@@ -37,6 +37,7 @@ type seededStudent struct {
 }
 
 type school struct {
+	mts           map[string]mtsUnit
 	foundation    value.ID
 	units         [2]value.ID
 	accounts      map[string]value.ID
@@ -62,6 +63,7 @@ type school struct {
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
+		"mts":        s.mts,
 		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "canteen": s.canteen, "coop": s.coop, "vocational": s.vocational, "international": s.international, "office": s.office, "paying": s.paying, "nextSchool": s.nextSchool, "nextOffice": s.nextOffice, "guardianPin": guardianPIN,
 	}
 }
