@@ -53,12 +53,21 @@ type Props = {
   onClose: () => void;
 };
 
+function canOnlyReject({ queued, can }: Props, error: unknown) {
+  const withdrawn =
+    isClientError(error) &&
+    error.status === 409 &&
+    problemCode(error) === "attendance-calendar-unconfirmed";
+  return !!queued && (queued.yearClosed || (withdrawn && can.decide && !queued.mine));
+}
+
 /** One class day under review: what waits for a decision, or what can be asked for. */
 export function ReviewSheet(props: Props) {
   const { unit, classGroup, day, queued, onClose } = props;
-  const [edited, setEdited] = useState(false);
-  const write = useChange(props, () => setEdited(true));
-  const dirty = edited || write.locked;
+  const query = useRegisterPreview(unit, classGroup.id, day, !queued?.yearClosed);
+  const rejectOnly = canOnlyReject(props, query.error);
+  const write = useChange(props, query.isSuccess && !!query.data, rejectOnly);
+  const dirty = !!write.proposal || !!write.decision || write.locked;
   const report = useEffectEvent(props.onDirty);
   useEffect(() => {
     if (!dirty) return undefined;
@@ -66,11 +75,6 @@ export function ReviewSheet(props: Props) {
     return () => report(false);
   }, [dirty]);
   const [leaving, setLeaving] = useState(false);
-  const query = useRegisterPreview(unit, classGroup.id, day, !queued?.yearClosed);
-  const withdrawn =
-    isClientError(query.error) &&
-    query.error.status === 409 &&
-    problemCode(query.error) === "attendance-calendar-unconfirmed";
   return (
     <Sheet
       open
@@ -96,7 +100,7 @@ export function ReviewSheet(props: Props) {
           <SheetDescription>{longDay(day)}</SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-4">
-          {queued && (queued.yearClosed || (withdrawn && props.can.decide && !queued.mine)) ? (
+          {queued && rejectOnly ? (
             <RejectOnly {...props} request={queued} write={write} />
           ) : query.data && (!query.isError || isNetworkError(query.error)) ? (
             <Body {...props} data={query.data} write={write} />
@@ -138,8 +142,21 @@ function RejectOnly({
   );
 }
 
+type CorrectionDraft = {
+  register: string;
+  kind?: Kind;
+  reason: Reason | "";
+  marks: Draft;
+};
+
 /** One write with one key; without an answer the same command is sent again. */
-function useChange({ unit, classGroup, day, onClose }: Props, edited: () => void) {
+function useChange(
+  { unit, classGroup, day, onClose, queued, can }: Props,
+  ready: boolean,
+  rejectOnly: boolean,
+) {
+  const [proposal, setProposal] = useState<CorrectionDraft>();
+  const [decision, setDecision] = useState<{ id: string; reason: Reason }>();
   const cache = useQueryClient();
   const refresh = () =>
     Promise.all(
@@ -171,7 +188,15 @@ function useChange({ unit, classGroup, day, onClose }: Props, edited: () => void
     onError: (error) => isClientError(error) && void refresh(),
   });
   const unanswered = mutation.isError && !isClientError(mutation.error);
-  const send = (command: Change) => mutation.mutate(command, { onSuccess: onClose });
+  const canSend = (command: Change) => {
+    if (command.kind === "propose") return can.request && ready && !rejectOnly;
+    if (!can.decide) return false;
+    if (!rejectOnly) return ready;
+    return !queued?.mine && command.request.id === queued?.id && command.body.decision === "reject";
+  };
+  const send = (command: Change) => {
+    if (canSend(command)) mutation.mutate(command, { onSuccess: onClose });
+  };
   const resend = () => unanswered && mutation.variables && send(mutation.variables);
   const resume = useEffectEvent(resend);
   useEffect(() => {
@@ -179,7 +204,12 @@ function useChange({ unit, classGroup, day, onClose }: Props, edited: () => void
     return () => window.removeEventListener("online", resume);
   }, []);
   return {
-    edited,
+    proposal,
+    setProposal,
+    decision,
+    setDecision,
+    blocked: !ready && !rejectOnly,
+    retryBlocked: !!mutation.variables && !canSend(mutation.variables),
     send,
     resend,
     locked: mutation.isPending || unanswered,
@@ -195,7 +225,12 @@ function Outcome({ write }: { write: Write }) {
     return (
       <output className="flex flex-col gap-2 text-sm text-warning-ink">
         {m.review_unsure()}
-        <Button className="min-h-11" loading={write.busy} onClick={write.resend}>
+        <Button
+          className="min-h-11"
+          loading={write.busy}
+          disabled={write.retryBlocked}
+          onClick={write.resend}
+        >
           {m.presence_resend()}
         </Button>
       </output>
@@ -283,7 +318,7 @@ function Verdict({
   write: Write;
   rejectOnly?: boolean;
 }) {
-  const [reason, setReason] = useState<Reason>(request.reason);
+  const reason = write.decision?.id === request.id ? write.decision.reason : request.reason;
   if (request.mine) return <p className="text-sm text-muted-foreground">{m.review_mine_hint()}</p>;
   if (!can.decide)
     return <p className="text-sm text-muted-foreground">{m.review_principal_decides()}</p>;
@@ -302,18 +337,19 @@ function Verdict({
         disabled={waits}
         value={reason}
         options={Object.keys(reasons) as Reason[]}
-        onChange={(next) => {
-          write.edited();
-          setReason(next);
-        }}
+        onChange={(next) => write.setDecision({ id: request.id, reason: next })}
       />
       <Outcome write={write} />
       <div className="flex gap-2 *:min-h-11 *:flex-1">
-        <Button disabled={waits} onClick={() => decide("reject")}>
+        <Button disabled={waits || write.blocked} onClick={() => decide("reject")}>
           {m.review_reject()}
         </Button>
         {!rejectOnly && (
-          <Button variant="primary" disabled={waits} onClick={() => decide("approve")}>
+          <Button
+            variant="primary"
+            disabled={waits || write.blocked}
+            onClick={() => decide("approve")}
+          >
             {m.review_approve()}
           </Button>
         )}
@@ -328,33 +364,38 @@ function allowed({ setAside, voided, eligible }: RegisterPreview): Kind[] {
   return [...(eligible ? ["rebase" as const] : []), ...(voided ? [] : ["void" as const])];
 }
 
-function useProposalKind(data: RegisterPreview) {
-  const options = allowed(data);
-  const [selected, setKind] = useState<Kind | undefined>(
-    options[0] === "void" ? undefined : options[0],
-  );
-  const kind = selected && options.includes(selected) ? selected : undefined;
-  const choose = options.length > 1 || !kind || kind === "void";
-  return { kind, options, choose, setKind };
-}
-
 function proposalReasons(kind: Kind): Reason[] {
   return kind === "amend"
     ? ["entry_error", "guardian_confirmation", "reviewed_evidence"]
     : ["roster_change", "calendar_change", "entry_error", "reviewed_evidence"];
 }
 
+function proposalFor(id: string, options: Kind[], previous?: CorrectionDraft) {
+  const draft: CorrectionDraft =
+    previous?.register === id
+      ? previous
+      : {
+          register: id,
+          kind: options[0] === "void" ? undefined : options[0],
+          reason: "",
+          marks: {},
+        };
+  const kind = draft.kind && options.includes(draft.kind) ? draft.kind : undefined;
+  const choose = options.length > 1 || !kind || kind === "void";
+  return { draft, kind, choose };
+}
+
 function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; write: Write }) {
-  const { kind, options, choose, setKind } = useProposalKind(data);
+  const options = allowed(data);
   const register = data.setAside ?? data.accepted;
-  const [reason, setReason] = useState<Reason | "">("");
-  const [draft, setDraft] = useState<Draft>({});
   const [problem, setProblem] = useState("");
   if (!register || !options.length)
     return <p className="text-sm text-muted-foreground">{m.review_closed_day()}</p>;
+  const { draft, kind, choose } = proposalFor(register.id, options, write.proposal);
+  const { reason } = draft;
   const saved = draftOf(register.marks);
   // A pupil who joined the class since is open until someone marks them.
-  const shown: Draft = { ...saved, ...draft };
+  const shown: Draft = { ...saved, ...draft.marks };
 
   function submit() {
     if (!register || !kind) return;
@@ -386,9 +427,7 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
           placeholder={m.review_action()}
           value={kind ?? ""}
           onValueChange={(next) => {
-            write.edited();
-            setKind(next as Kind);
-            setReason("");
+            write.setProposal({ ...draft, kind: next as Kind, reason: "" });
             setProblem("");
           }}
           options={options.map((value) => ({ value, label: kinds[value]() }))}
@@ -405,9 +444,8 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
             editing
             locked={write.locked}
             onPick={(pupil, choice) => {
-              write.edited();
               setProblem("");
-              setDraft({ ...draft, [pupil]: choice });
+              write.setProposal({ ...draft, marks: { ...draft.marks, [pupil]: choice } });
             }}
           />
         </div>
@@ -419,9 +457,8 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
           value={reason}
           options={proposalReasons(kind)}
           onChange={(next) => {
-            write.edited();
             setProblem("");
-            setReason(next);
+            write.setProposal({ ...draft, reason: next });
           }}
         />
       )}
@@ -436,7 +473,7 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
         variant="primary"
         className="min-h-11"
         loading={write.busy}
-        disabled={write.unanswered || !kind}
+        disabled={write.unanswered || write.blocked || !kind}
         onClick={submit}
       >
         {m.review_ask()}

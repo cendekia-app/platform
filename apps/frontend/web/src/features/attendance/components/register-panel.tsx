@@ -34,17 +34,51 @@ type PanelProps = {
 
 /** One class on one day: mark everyone, check the totals, send once. */
 export function RegisterPanel(props: PanelProps) {
-  const { unit, classGroup, day } = props;
+  const { unit, classGroup, day, can } = props;
   const query = useRegisterPreview(unit, classGroup.id, day);
-  if (query.data) return <Register {...props} data={query.data} />;
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewDirty, setReviewDirty] = useState(false);
+  const [registerDirty, setRegisterDirty] = useState(false);
+  const dirty = reviewDirty || registerDirty;
+  const report = useEffectEvent(props.onDirty);
+  useEffect(() => {
+    report(dirty);
+    return () => report(false);
+  }, [dirty]);
   return (
-    <Card>
-      <CardHeader title={m.presence_class({ name: classGroup.name })} icon={false} />
-      <ListState query={query} explain={errorMessage}>
-        {() => null}
-      </ListState>
-    </Card>
+    <>
+      {query.data ? (
+        <Register
+          {...props}
+          data={query.data}
+          onDirty={setRegisterDirty}
+          onReview={() => setReviewing(true)}
+        />
+      ) : (
+        <Card>
+          <CardHeader title={m.presence_class({ name: classGroup.name })} icon={false} />
+          <ListState query={query} explain={errorMessage}>
+            {() => null}
+          </ListState>
+        </Card>
+      )}
+      {reviewing && (
+        <ReviewSheet
+          unit={unit}
+          classGroup={classGroup}
+          day={day}
+          can={can}
+          onDirty={setReviewDirty}
+          onClose={() => setReviewing(false)}
+        />
+      )}
+    </>
   );
+}
+
+function offersReview(can: PanelProps["can"], data: RegisterPreview) {
+  const late = !!data.accepted && !data.editable && can.request;
+  return can.review && (!!data.pending || !!data.setAside || late);
 }
 
 function Register({
@@ -54,8 +88,9 @@ function Register({
   can,
   onDirty,
   onBack,
+  onReview,
   data,
-}: PanelProps & { data: RegisterPreview }) {
+}: PanelProps & { data: RegisterPreview; onReview: () => void }) {
   const rows = useRef<HTMLDivElement>(null);
   const { name } = classGroup;
   const allowed = data.accepted ? can.correct : can.submit;
@@ -66,15 +101,12 @@ function Register({
       toast.success(corrected ? m.presence_saved({ name }) : m.presence_sent({ name })),
   );
   const { pupils } = data;
-  const [reviewDirty, setReviewDirty] = useState(false);
-  const dirty = reviewDirty || (register.dirty && register.editing);
-  const report = useEffectEvent(onDirty);
+  const dirty = register.dirty && register.editing;
   useEffect(() => {
-    report(dirty);
-    return () => report(false);
-  }, [dirty]);
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
   const open = openPupils(pupils, register.shown).length;
-  const review = useReview({ unit, classGroup, day, can, onDirty: setReviewDirty }, data);
 
   function submit() {
     register.submit();
@@ -89,7 +121,7 @@ function Register({
         <Standing
           data={data}
           onCorrect={data.editable && allowed && !register.editing ? register.correct : undefined}
-          onReview={review.open}
+          onReview={offersReview(can, data) ? onReview : undefined}
         />
         {/* The marks of a set-aside register count nowhere, so they show only inside the review. */}
         {data.setAside ? null : pupils.length ? (
@@ -116,38 +148,8 @@ function Register({
           onSubmit={submit}
         />
       )}
-      {review.sheet}
     </>
   );
-}
-
-/** The review of this class day: how to open it, when there is something to review or ask, and the sheet itself. */
-function useReview(
-  {
-    unit,
-    classGroup,
-    day,
-    can,
-    onDirty,
-  }: Pick<PanelProps, "unit" | "classGroup" | "day" | "can" | "onDirty">,
-  data: RegisterPreview,
-) {
-  const [reviewing, setReviewing] = useState(false);
-  const late = !!data.accepted && !data.editable && can.request;
-  const offered = can.review && (!!data.pending || !!data.setAside || late);
-  return {
-    open: offered ? () => setReviewing(true) : undefined,
-    sheet: reviewing && (
-      <ReviewSheet
-        unit={unit}
-        classGroup={classGroup}
-        day={day}
-        can={can}
-        onDirty={onDirty}
-        onClose={() => setReviewing(false)}
-      />
-    ),
-  };
 }
 
 function RollHeading({

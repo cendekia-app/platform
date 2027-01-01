@@ -5,11 +5,12 @@ import {
   type RegisterPreview,
 } from "@cendekia/api-client/attendance";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { preview } from "../hooks/attendance-api";
 import { change } from "../hooks/review-api";
+import { RegisterPanel } from "./register-panel";
 import { ReviewPanel } from "./review-panel";
 import { ReviewSheet } from "./review-sheet";
 
@@ -332,6 +333,92 @@ const withdrawn = new ApiError(
   "Kalender belum terkonfirmasi",
   undefined,
   "https://cendekia.app/problems/attendance-calendar-unconfirmed",
+);
+
+it.each([withdrawn, new ApiError(503, "Server")])(
+  "protects an edited daily review during $status through Stay and recovery",
+  async (error) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    const hold = vi.fn<(dirty: boolean) => void>();
+    vi.mocked(preview).mockResolvedValue(original);
+    render(
+      <QueryClientProvider client={client}>
+        <RegisterPanel
+          unit="unit"
+          classGroup={{ id: "class", name: "7A" }}
+          day={request.day}
+          can={{ submit: true, correct: true, review: true, request: true, decide: false }}
+          onDirty={hold}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Ajukan koreksi" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Murid Satu: Hadir" }));
+    await pick("Alasan koreksi", "Kabar dari wali");
+    await waitFor(() => expect(hold).toHaveBeenLastCalledWith(true));
+    vi.mocked(preview).mockRejectedValueOnce(error);
+    await act(() => client.invalidateQueries({ queryKey: ["attendance-register"] }));
+    await screen.findAllByText(error === withdrawn ? /Kalender belum/ : /Terjadi kendala/);
+    expect(dialog).toBeVisible();
+    expect(hold).toHaveBeenLastCalledWith(true);
+    expect(within(dialog).queryByText("Murid Satu")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Ajukan" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: "Tetap di sini" }));
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Muat ulang" }));
+    await within(dialog).findByRole("button", { name: "Murid Satu: Sakit" });
+    expect(within(dialog).getByRole("combobox", { name: "Alasan koreksi" })).toHaveTextContent(
+      "Kabar dari wali",
+    );
+    expect(send()).toBeEnabled();
+    expect(hold).toHaveBeenLastCalledWith(true);
+  },
+);
+
+it("restores a decision reason only after a successful server retry", async () => {
+  const pending = { ...request, yearClosed: false, makerName: "Guru A" };
+  vi.mocked(preview).mockResolvedValue({ ...original, pending });
+  const client = queue([pending]);
+  fireEvent.click(await screen.findByText("Diajukan oleh Guru A"));
+  await screen.findByRole("button", { name: "Setujui" });
+  await pick("Alasan keputusan", "Salah isi");
+  vi.mocked(preview).mockRejectedValueOnce(new ApiError(503, "Server"));
+  await act(() => client.invalidateQueries({ queryKey: ["attendance-register"] }));
+  await screen.findByText(/Terjadi kendala/);
+  expect(screen.queryByRole("button", { name: /Setujui|Tolak/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Muat ulang" }));
+  await screen.findByRole("button", { name: "Setujui" });
+  expect(screen.getByRole("combobox", { name: "Alasan keputusan" })).toHaveTextContent("Salah isi");
+  expect(change).not.toHaveBeenCalled();
+});
+
+it.each([withdrawn, new ApiError(503, "Server")])(
+  "does not replay an unanswered approval after a $status preview refusal",
+  async (error) => {
+    const pending = { ...request, yearClosed: false, makerName: "Guru A" };
+    vi.mocked(preview).mockResolvedValue({ ...original, pending });
+    vi.mocked(change).mockRejectedValueOnce(new TypeError("offline"));
+    const client = queue([pending]);
+    fireEvent.click(await screen.findByText("Diajukan oleh Guru A"));
+    fireEvent.click(await screen.findByRole("button", { name: "Setujui" }));
+    await screen.findByRole("button", { name: "Kirim ulang" });
+    vi.mocked(preview).mockRejectedValue(error);
+    await act(() => client.invalidateQueries({ queryKey: ["attendance-register"] }));
+    await screen.findByText(error === withdrawn ? /Kalender belum/ : /Terjadi kendala/);
+    fireEvent.online(window);
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(change).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Setujui" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: "Tinggalkan" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.online(window);
+    expect(change).toHaveBeenCalledOnce();
+  },
 );
 
 it.each([new ApiError(403, "Tidak diizinkan"), withdrawn])(

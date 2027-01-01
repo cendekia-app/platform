@@ -237,7 +237,18 @@ func TestSemesterRecapAndReview(t *testing.T) {
 	totals(t, "a1", recap["a1"], map[string]any{"expected": 5, "recorded": 5, "hadir": 3, "sakit": 1, "izin": 1, "alpa": 0, "missing": 0, "held": 0, "complete": true})
 	totals(t, "a2", recap["a2"], map[string]any{"alpa": 1, "complete": true})
 	sheet := w.must(w.call(w.subjects["homeroom_a"], "GET", w.cards.report(), ""), 200)
-	for _, pupil := range rows(sheet, "items") {
+	report := rows(sheet, "items")
+	want := []string{w.students["a1"].String(), w.students["a2"].String(), w.students["desk"].String()}
+	got := make([]string, len(report))
+	for i, pupil := range report {
+		got[i] = fmt.Sprint(pupil["studentId"])
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatal("report card must include exactly the three pupils of the class")
+	}
+	for _, pupil := range report {
 		for name, id := range w.students {
 			if pupil["studentId"] != id.String() {
 				continue
