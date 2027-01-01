@@ -324,6 +324,181 @@ components:
         - basis
         - marks
       type: object
+    CorrectionRequest:
+      additionalProperties: false
+      description: A proposal that waits for, or had, a second person.
+      properties:
+        baseVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - amend
+            - rebase
+            - void
+          maxLength: 6
+          type: string
+        makerName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        marks:
+          description: Proposed marks of the whole class; absent for a void.
+          items:
+            $ref: "#/components/schemas/Mark"
+          maxItems: 200
+          type: array
+        mine:
+          description: The caller made it, so the caller cannot decide it.
+          type: boolean
+        reason:
+          enum:
+            - entry_error
+            - guardian_confirmation
+            - reviewed_evidence
+            - roster_change
+            - calendar_change
+          maxLength: 21
+          type: string
+        registerId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending
+            - approved
+            - rejected
+            - stale
+          maxLength: 8
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        yearClosed:
+          description: The school year of the day has closed, so the request can only be rejected.
+          type: boolean
+      required:
+        - id
+        - registerId
+        - classGroupId
+        - classGroupName
+        - day
+        - baseVersion
+        - kind
+        - reason
+        - status
+        - version
+        - createdAt
+        - mine
+        - yearClosed
+      type: object
+    CorrectionRequests:
+      additionalProperties: false
+      description: Correction requests, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CorrectionRequest"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 36
+          pattern: ^[a-f0-9-]+$
+          type: string
+      required:
+        - items
+      type: object
+    Decision:
+      additionalProperties: false
+      description: Approve or reject.
+      properties:
+        decision:
+          enum:
+            - approve
+            - reject
+          maxLength: 7
+          type: string
+        reason:
+          enum:
+            - entry_error
+            - guardian_confirmation
+            - reviewed_evidence
+            - roster_change
+            - calendar_change
+          maxLength: 21
+          type: string
+      required:
+        - decision
+        - reason
+      type: object
+    DepartedPupil:
+      additionalProperties: false
+      description: A pupil who left the class.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    FoundationMonth:
+      additionalProperties: false
+      description: Register coverage of a foundation's units in one month.
+      properties:
+        from:
+          format: date
+          maxLength: 10
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/UnitCoverage"
+          maxItems: 500
+          type: array
+        releasedOn:
+          description: The first day the month's figures show.
+          format: date
+          maxLength: 10
+          type: string
+        through:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - from
+        - through
+        - releasedOn
+        - items
+      type: object
     GateArrival:
       additionalProperties: false
       description: A suggestion for the dated register.
@@ -488,6 +663,91 @@ components:
       required:
         - code
         - ageSeconds
+      type: object
+    HeldRegister:
+      additionalProperties: false
+      description: One class day to review.
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        pending:
+          description: A request for this register awaits a decision.
+          type: boolean
+        registerId:
+          format: uuid
+          maxLength: 36
+          type: string
+        state:
+          enum:
+            - held
+            - voided
+          maxLength: 6
+          type: string
+      required:
+        - registerId
+        - classGroupId
+        - classGroupName
+        - day
+        - state
+        - pending
+      type: object
+    HeldRegisters:
+      additionalProperties: false
+      description: Held and voided class days.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/HeldRegister"
+          maxItems: 500
+          type: array
+        more:
+          description: More days wait than are listed.
+          type: boolean
+        yearClosed:
+          description: The school year has closed, so these days can no longer be opened or changed.
+          type: boolean
+      required:
+        - items
+        - more
+        - yearClosed
+      type: object
+    HistoricalMark:
+      additionalProperties: false
+      description: A pupil's read-only mark, not a verified attendance count.
+      properties:
+        late:
+          type: boolean
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        status:
+          enum:
+            - hadir
+            - sakit
+            - izin
+            - alpa
+          maxLength: 5
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - name
+        - studentId
+        - status
+        - late
       type: object
     LeaveNotice:
       additionalProperties: false
@@ -747,6 +1007,52 @@ components:
         - title
         - status
       type: object
+    Proposal:
+      additionalProperties: false
+      description: A proposed revision.
+      properties:
+        basis:
+          maxLength: 64
+          minLength: 64
+          pattern: ^[a-f0-9]{64}$
+          type: string
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          enum:
+            - amend
+            - rebase
+            - void
+          maxLength: 6
+          type: string
+        marks:
+          description: Required unless the kind is void.
+          items:
+            $ref: "#/components/schemas/Mark"
+          maxItems: 200
+          type: array
+        reason:
+          enum:
+            - entry_error
+            - guardian_confirmation
+            - reviewed_evidence
+            - roster_change
+            - calendar_change
+          maxLength: 21
+          type: string
+      required:
+        - classGroupId
+        - day
+        - basis
+        - kind
+        - reason
+      type: object
     Pupil:
       additionalProperties: false
       description: A member of the dated class roster.
@@ -793,6 +1099,117 @@ components:
         - firstDay
         - lastDay
       type: object
+    PupilRecap:
+      additionalProperties: false
+      description: One pupil's semester totals.
+      properties:
+        alpa:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        complete:
+          description: No school day is missing or held, so the totals are official.
+          type: boolean
+        expected:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        hadir:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        held:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        izin:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        late:
+          description: Included in hadir.
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        missing:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nis:
+          maxLength: 30
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nisn:
+          maxLength: 10
+          pattern: ^[0-9]*$
+          type: string
+        recorded:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        sakit:
+          format: int64
+          maximum: 366
+          minimum: 0
+          type: integer
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - name
+        - complete
+        - expected
+        - recorded
+        - hadir
+        - sakit
+        - izin
+        - alpa
+        - late
+        - missing
+        - held
+      type: object
+    RecapClass:
+      additionalProperties: false
+      description: A class with a semester recap.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    RecapClasses:
+      additionalProperties: false
+      description: The classes the caller may read a recap of.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/RecapClass"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
     Register:
       additionalProperties: false
       description: An accepted revision.
@@ -837,11 +1254,20 @@ components:
           minLength: 64
           pattern: ^[a-f0-9]{64}$
           type: string
+        departed:
+          description: Pupils the set-aside register marks who are no longer in the class on that day.
+          items:
+            $ref: "#/components/schemas/DepartedPupil"
+          maxItems: 200
+          type: array
         editable:
           description: The caller may submit or correct this register now.
           type: boolean
         eligible:
           type: boolean
+        pending:
+          $ref: "#/components/schemas/CorrectionRequest"
+          description: The request that awaits a decision.
         pupils:
           items:
             $ref: "#/components/schemas/Pupil"
@@ -856,8 +1282,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        setAside:
+          $ref: "#/components/schemas/Register"
+          description: The held or voided register, for review. Its marks count nowhere.
         stale:
           description: The class or calendar changed after the accepted register; it needs review.
+          type: boolean
+        voided:
+          description: The set-aside register was voided.
           type: boolean
       required:
         - semesterId
@@ -867,6 +1299,8 @@ components:
         - editable
         - routineThrough
         - pupils
+        - departed
+        - voided
       type: object
     SchoolGate:
       additionalProperties: false
@@ -882,6 +1316,60 @@ components:
       required:
         - devices
         - policy
+      type: object
+    SemesterRecap:
+      additionalProperties: false
+      description: The pupils of one class over a semester.
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        from:
+          format: date
+          maxLength: 10
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/PupilRecap"
+          maxItems: 500
+          type: array
+        schoolYear:
+          maxLength: 9
+          pattern: ^[0-9]{4}/[0-9]{4}$
+          type: string
+        semesterId:
+          format: uuid
+          maxLength: 36
+          type: string
+        semesterNumber:
+          format: int32
+          maximum: 2
+          minimum: 1
+          type: integer
+        through:
+          format: date
+          maxLength: 10
+          type: string
+        unconfirmedDays:
+          description: Past marks for viewing only, excluded from verified totals and exports.
+          items:
+            $ref: "#/components/schemas/UnconfirmedDay"
+          maxItems: 366
+          type: array
+      required:
+        - semesterId
+        - classGroupId
+        - classGroupName
+        - schoolYear
+        - semesterNumber
+        - from
+        - through
+        - items
       type: object
     Submission:
       additionalProperties: false
@@ -911,6 +1399,70 @@ components:
         - day
         - basis
         - marks
+      type: object
+    UnconfirmedDay:
+      additionalProperties: false
+      description: A recorded day whose calendar is unconfirmed.
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        marks:
+          items:
+            $ref: "#/components/schemas/HistoricalMark"
+          maxItems: 500
+          type: array
+      required:
+        - day
+        - marks
+      type: object
+    UnitCoverage:
+      additionalProperties: false
+      description: Register coverage of one unit.
+      properties:
+        coverage:
+          enum:
+            - released
+            - suppressed
+            - pending
+            - unconfirmed
+            - "off"
+          maxLength: 11
+          type: string
+        expected:
+          description: Pupil-days; with the three below, only when released.
+          format: int64
+          maximum: 10000000
+          minimum: 0
+          type: integer
+        held:
+          format: int64
+          maximum: 10000000
+          minimum: 0
+          type: integer
+        missing:
+          format: int64
+          maximum: 10000000
+          minimum: 0
+          type: integer
+        recorded:
+          format: int64
+          maximum: 10000000
+          minimum: 0
+          type: integer
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        unitName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - unitId
+        - unitName
+        - coverage
       type: object
     VersionConflictProblem:
       additionalProperties: false
@@ -1004,9 +1556,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -1124,9 +1674,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1229,9 +1777,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1300,6 +1846,281 @@ paths:
         - attendance
       x-permission: attendance.register.read
       x-scope: unit
+  /correction-requests:
+    get:
+      description: "Newest first. A homeroom teacher sees their own requests of their classes. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-source-unavailable."
+      operationId: listAttendanceCorrectionRequests
+      parameters:
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - pending
+              - approved
+              - rejected
+              - stale
+            maxLength: 8
+            type: string
+        - explode: false
+          in: query
+          name: classGroupId
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            maxLength: 36
+            pattern: ^[a-f0-9-]+$
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrectionRequests"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                pattern: ^private, no-store$
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat pengajuan koreksi
+      tags:
+        - attendance
+      x-permission: attendance.correction_request.read
+      x-scope: unit
+  /correction-requests/{correctionRequestId}/decide:
+    post:
+      description: "A principal other than the maker approves or rejects. A proposal that no longer fits the register turns stale. Once the school year has closed it can only be rejected. Problems: attendance-off, attendance-class-unknown, same-person-refused, attendance-request-decided, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-day-closed, version-conflict, attendance-source-unavailable, idempotency-key-reused."
+      operationId: decideAttendanceCorrectionRequest
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Correction request ID.
+          in: path
+          name: correctionRequestId
+          required: true
+          schema:
+            description: Correction request ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted request version.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted request version.
+            maxLength: 12
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decision"
+        description: The decision.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrectionRequest"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                pattern: ^private, no-store$
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Putuskan pengajuan koreksi
+      tags:
+        - attendance
+      x-permission: attendance.correction_request.decide
+      x-scope: unit
   /devices:
     post:
       description: "Register a kiosk code. Problems: gate-off, gate-conflict, idempotency-key-reused."
@@ -1342,9 +2163,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -1462,9 +2281,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1564,9 +2381,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1654,9 +2469,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -1942,6 +2755,104 @@ paths:
         - attendance
       x-permission: attendance.leave_notice.cancel
       x-scope: child
+  /foundation/monthly-reports:
+    get:
+      description: "Register coverage per unit for one month, without pupils or absences. Problems: attendance-month-closed, attendance-source-unavailable."
+      operationId: listFoundationAttendanceMonthlyReports
+      parameters:
+        - description: Foundation whose permitted units are read.
+          in: header
+          name: X-Foundation-ID
+          required: true
+          schema:
+            description: Foundation whose permitted units are read.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: School month in Jakarta.
+          explode: false
+          in: query
+          name: month
+          required: true
+          schema:
+            description: School month in Jakarta.
+            maxLength: 7
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationMonth"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                pattern: ^private, no-store$
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat kelengkapan presensi yayasan
+      tags:
+        - attendance
+      x-permission: attendance.foundation_report.read
+      x-scope: foundation
   /gate:
     get:
       description: "List the school's readers and current policy. Problems: gate-off."
@@ -1967,9 +2878,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2072,9 +2981,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2155,6 +3062,110 @@ paths:
         - attendance
       x-permission: attendance.device.manage
       x-scope: unit
+  /held-registers:
+    get:
+      description: "Class days whose register is held or voided. Problems: attendance-off, attendance-semester-missing, attendance-no-staff-record, attendance-source-unavailable."
+      operationId: listAttendanceHeldRegisters
+      parameters:
+        - description: Semester ID.
+          explode: false
+          in: query
+          name: semesterId
+          required: true
+          schema:
+            description: Semester ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldRegisters"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                pattern: ^private, no-store$
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat presensi yang perlu ditinjau
+      tags:
+        - attendance
+      x-permission: attendance.correction_request.read
+      x-scope: unit
   /kiosk/pair:
     post:
       description: "Exchange a code once. Problems: gate-denied."
@@ -2188,9 +3199,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2297,9 +3306,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -2394,9 +3401,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2510,9 +3515,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
         "400":
           content:
@@ -2623,9 +3626,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -2700,6 +3701,153 @@ paths:
         - attendance
       x-permission: attendance.register.create
       x-scope: unit
+  /registers/{registerId}/correction-requests:
+    post:
+      description: "Proposes a late correction, or the replacement or voiding of a held register. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-source-unavailable, attendance-day-closed, attendance-roster-mismatch, attendance-basis-conflict, version-conflict, attendance-request-pending, attendance-not-held, attendance-window-open, idempotency-key-reused."
+      operationId: createAttendanceCorrectionRequest
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Register ID.
+          in: path
+          name: registerId
+          required: true
+          schema:
+            description: Register ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted revision number.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted revision number.
+            maxLength: 12
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Proposal"
+        description: The proposal.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrectionRequest"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                pattern: ^private, no-store$
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan koreksi presensi
+      tags:
+        - attendance
+      x-permission: attendance.correction_request.create
+      x-scope: unit
   /registers/{registerId}/corrections:
     post:
       description: "Appends a full replacement and keeps the earlier revision. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-source-unavailable, attendance-day-closed, attendance-roster-mismatch, attendance-class-limit, attendance-basis-conflict, attendance-version-conflict, attendance-correction-window, idempotency-key-reused."
@@ -2760,9 +3908,7 @@ paths:
             Cache-Control:
               schema:
                 description: Private attendance data cannot be cached.
-                enum:
-                  - private
-                  - " no-store"
+                pattern: ^private, no-store$
                 type: string
             Idempotent-Replayed:
               description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
@@ -2848,6 +3994,236 @@ paths:
       tags:
         - attendance
       x-permission: attendance.correction.create
+      x-scope: unit
+  /semester-recaps:
+    get:
+      description: "Each pupil whose last class of the semester is this one, with the days of every class they were in. The read is audited. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable."
+      operationId: listAttendanceSemesterRecaps
+      parameters:
+        - description: Semester ID.
+          explode: false
+          in: query
+          name: semesterId
+          required: true
+          schema:
+            description: Semester ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Class group ID.
+          explode: false
+          in: query
+          name: classGroupId
+          required: true
+          schema:
+            description: Class group ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Export is audited as a download.
+          explode: false
+          in: query
+          name: purpose
+          schema:
+            default: view
+            description: Export is audited as a download.
+            enum:
+              - view
+              - export
+            maxLength: 6
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SemesterRecap"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                pattern: ^private, no-store$
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat rekap semester
+      tags:
+        - attendance
+      x-permission: attendance.semester_recap.read
+      x-scope: unit
+  /semester-recaps/classes:
+    get:
+      description: "Names the classes whose recap the caller may read: every class of the school for a principal or an operator, their own for a homeroom teacher. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable."
+      operationId: listAttendanceRecapClasses
+      parameters:
+        - description: Semester ID.
+          explode: false
+          in: query
+          name: semesterId
+          required: true
+          schema:
+            description: Semester ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecapClasses"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                pattern: ^private, no-store$
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat rombel rekap semester
+      tags:
+        - attendance
+      x-permission: attendance.semester_recap.read
       x-scope: unit
 servers:
   - url: /api/v1/attendance

@@ -19,10 +19,12 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/admission"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/communication"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
@@ -34,20 +36,24 @@ import (
 // organisation, the memberships (createMembership is 501), the first operator, the school year with its semesters and grade level (ST-06.12), and the
 // sign-in accounts, which Clerk creates in production. The console seeds the entitlements through entitlement.Seeder.
 type savingsWorld struct {
-	t        *testing.T
-	router   http.Handler
-	unit     value.ID
-	classes  map[string]value.ID
-	subjects map[string]string // role -> account subject
-	staff    map[string]value.ID
-	students map[string]value.ID
-	accounts map[string]value.ID
-	exec     func(string, ...any)
-	last     *lastCall
-	db       *testpg.Database
-	logs     *bytes.Buffer
-	clock    *movingClock
-	files    *keptFiles
+	t                                *testing.T
+	router                           http.Handler
+	unit                             value.ID
+	foundationID, yearID, semesterID value.ID
+	enrolments                       map[string]value.ID
+	bus                              event.Bus
+	directory                        auth.Service
+	classes                          map[string]value.ID
+	subjects                         map[string]string // role -> account subject
+	staff                            map[string]value.ID
+	students                         map[string]value.ID
+	accounts                         map[string]value.ID
+	exec                             func(string, ...any)
+	last                             *lastCall
+	db                               *testpg.Database
+	logs                             *bytes.Buffer
+	clock                            *movingClock
+	files                            *keptFiles
 }
 
 // lastCall names the latest call in a failure message. Some tests call from several goroutines at once.
@@ -100,6 +106,11 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 // savingsWorldOn also activates the named modules, before the first request caches the entitlements.
 func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWorld {
 	t.Helper()
+	return savingsWorldAt(t, d, time.Time{}, also...)
+}
+
+func savingsWorldAt(t *testing.T, d *testpg.Database, classStart time.Time, also ...string) *savingsWorld {
+	t.Helper()
 	mods := make([]fx.Option, 0, len(servingModules)+3)
 	for _, m := range servingModules {
 		mods = append(mods, m)
@@ -135,12 +146,19 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 	w.exec(`INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, 'operator', false)`, w.unit)
 	w.exec(`INSERT INTO access.membership_role (unit_id, subject, role) VALUES ($1, 'operator', 'operator')`, w.unit)
 	year, semester, grade := value.NewID(), value.NewID(), value.NewID()
+	w.foundationID, w.yearID, w.semesterID = foundation, year, semester
+	w.enrolments = make(map[string]value.ID)
 	w.exec(`INSERT INTO roster.school_year(id,unit_id,name,starts_on,ends_on,status) VALUES ($1,$2,'2026/2027','2026-07-01','2027-06-30','active')`, year, w.unit)
 	w.exec(`INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,1,'2026-07-13','2026-12-19'),($4,$2,$3,2,'2027-01-04','2027-06-30')`, value.NewID(), w.unit, year, semester)
 	w.exec(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'seven','Seven',7)`, grade, w.unit)
 
 	w.clock = &movingClock{time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
+	today := w.clock.now
+	if !classStart.IsZero() {
+		w.clock.now = classStart
+	}
 	w.router = signedInHandlerWithLog(t, d.AppURL, slog.New(slog.NewJSONHandler(w.logs, nil)), append(mods, modules.BindRelations,
+		fx.Populate(&w.bus, &w.directory),
 		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))), fx.Provide(func() admission.Files { return w.files }, func() communication.Files { return w.files }),
 	)...)
 
@@ -168,10 +186,12 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 	// Two students in 7A, one in 7B and one at the teller desk, in 7A.
 	for _, s := range []struct{ name, class string }{{"a1", "homeroom_a"}, {"a2", "homeroom_a"}, {"b1", "homeroom_b"}, {"desk", "homeroom_a"}} {
 		student := w.id(w.must(w.call(w.subjects["operator"], "POST", "/people/students", fmt.Sprintf(`{"fullName":"Siswa %s","nis":"%s","gender":"male","birthDate":"2012-03-04","admission":{"kind":"new"}}`, s.name, "1"+s.name)), 201))
-		w.must(w.call(w.subjects["operator"], "POST", "/roster/enrolments", fmt.Sprintf(`{"studentId":"%s","semesterId":"%s","classGroupId":"%s","effectiveFrom":"2027-01-04"}`, student, semester, w.classes[s.class])), 201)
+		enrolment := w.must(w.call(w.subjects["operator"], "POST", "/roster/enrolments", fmt.Sprintf(`{"studentId":"%s","semesterId":"%s","classGroupId":"%s","effectiveFrom":"2027-01-04"}`, student, semester, w.classes[s.class])), 201)
+		w.enrolments[s.name] = w.id(enrolment)
 		w.students[s.name] = student
 		w.accounts[s.name] = w.id(w.must(w.call(w.subjects["treasurer"], "POST", "/finance/savings/accounts", fmt.Sprintf(`{"studentId":"%s"}`, student)), 201))
 	}
+	w.clock.now = today
 	return w
 }
 

@@ -2,6 +2,10 @@ import type { Class } from "@cendekia/api-client/attendance";
 
 export { longDay, plainDay, shortDay } from "~/lib/day-text";
 
+/** Today at a school in Jakarta, as "2027-01-04". */
+export const schoolToday = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
+
 /** The current month and the ones before it, newest first, as "2027-01". */
 export function recentMonths(today: string, count = 6): string[] {
   const [year = 0, month = 1] = today.split("-").map(Number);

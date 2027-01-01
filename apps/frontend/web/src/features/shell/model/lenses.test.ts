@@ -220,6 +220,16 @@ describe("the class ledger, where deposits are put right (spec 0001 FR-018, FR-0
   });
 });
 
+it("opens attendance for an operator, who only reads the semester recap there", () => {
+  const attendance = feature("/attendance/students");
+  const operator = held(["operator"], "attendance.semester_recap.read");
+  expect(lensesFor(attendance, operator)).toEqual(["pantau"]);
+  expect(lensesFor(attendance, held(["operator"], "attendance.export.read"))).toEqual([]);
+  expect(
+    canAct("attendance.register.create", "pantau", { access: operator, state: "active" }),
+  ).toBe(false);
+});
+
 it("opens the weekly report for the principal, who only ever reads it", () => {
   const reader: Access = {
     roles: ["principal"],

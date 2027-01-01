@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -48,6 +47,12 @@ var problems = []struct {
 	{domain.ErrLeaveDays, 422, "leave-days-out-of-range", "Pilih paling lama 31 hari, mulai 14 hari yang lalu sampai 90 hari ke depan"},
 	{domain.ErrLeaveKind, 422, "leave-kind-unknown", "Pilih sakit atau izin"},
 	{domain.ErrLeaveReason, 422, "leave-reason-invalid", "Tulis alasan, paling banyak 500 karakter"},
+	{domain.ErrPending, 409, "attendance-request-pending", "Sudah ada pengajuan yang menunggu keputusan"},
+	{domain.ErrNotHeld, 409, "attendance-not-held", "Presensi ini tidak sedang ditahan"},
+	{domain.ErrWindowOpen, 409, "attendance-window-open", "Masih bisa dikoreksi langsung"},
+	{domain.ErrMakerChecker, 422, "same-person-refused", "Persetujuan harus oleh orang lain"},
+	{domain.ErrDecided, 409, "attendance-request-decided", "Pengajuan ini sudah diputuskan"},
+	{domain.ErrNoRequest, 404, "attendance-request-unknown", "Pengajuan tidak ditemukan"},
 	{domain.ErrUnavailable, 503, "attendance-source-unavailable", "Data presensi belum bisa diperiksa"},
 }
 
@@ -69,6 +74,15 @@ func (h Handler) day(raw string) (value.Date, error) {
 		return day, app.Problem(422, "Tanggal tidak valid", nil)
 	}
 	return day, nil
+}
+
+// month reads the first day of a month, and refuses the year 0000 no calendar has.
+func month(raw string) (value.Date, error) {
+	first, err := value.ParseDate(raw + "-01")
+	if err != nil {
+		return first, app.Problem(422, "Bulan tidak valid", nil)
+	}
+	return first, nil
 }
 
 const noStore = "private, no-store"
@@ -138,6 +152,10 @@ func (h Handler) preview(ctx context.Context, in *previewInput) (*Result[Registe
 	body := RegisterPreview{
 		Semester: p.Facts.Semester, Basis: p.Facts.Basis(), Eligible: p.Facts.Open,
 		Stale: p.Stale, Editable: p.Editable, Through: p.Through, Pupils: make([]Pupil, 0, len(p.Names)),
+		Departed: make([]DepartedPupil, len(p.Departed)),
+	}
+	for i, gone := range p.Departed {
+		body.Departed[i] = DepartedPupil{ID: gone.ID, Name: gone.Name}
 	}
 	for _, n := range p.Names {
 		body.Pupils = append(body.Pupils, Pupil{ID: n.ID, Arrival: arrivalView(arrivals[in.ID][n.ID]), Name: n.Name, Leave: pupilLeave(p.Leaves, n.ID)})
@@ -145,6 +163,14 @@ func (h Handler) preview(ctx context.Context, in *previewInput) (*Result[Registe
 	if p.Accepted != nil {
 		r := register(*p.Accepted)
 		body.Accepted = &r
+	}
+	if p.SetAside != nil {
+		r := register(*p.SetAside)
+		body.SetAside, body.Voided = &r, p.SetAside.Voided
+	}
+	if p.Pending != nil {
+		r := correctionRequest(*p.Pending)
+		body.Pending = &r
 	}
 	out := private(body)
 	return &out, nil
@@ -194,11 +220,10 @@ func (h Handler) month(ctx context.Context, in *reportInput) (*Result[MonthlyRep
 	if err != nil {
 		return nil, problem(domain.ErrDenied)
 	}
-	start, err := time.Parse("2006-01", in.Month)
+	first, err := month(in.Month)
 	if err != nil {
-		return nil, app.Problem(422, "Bulan tidak valid", nil)
+		return nil, err
 	}
-	first := value.DateFromUTC(start)
 	t, last, err := h.service.Month(ctx, class, first)
 	if errors.Is(err, domain.ErrClosed) {
 		return nil, fault(422, "attendance-month-closed", "Bulan ini belum dimulai")

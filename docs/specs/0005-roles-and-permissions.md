@@ -375,6 +375,10 @@ names those specs' contracts must use. The v0.4.0 mobile grants for the `guardia
 
 These grants activate only with the requesting release and its feature and scope checks. A dash in every staff column permits only the named capability in the notes. “C” still requires the separately named console scope. Existing Pilot cells retain their meaning.
 
+For 0022, `attendance.semester_recap.read` includes read-only past marks after calendar withdrawal. Principals and
+designated operators are limited to their school. Homeroom teachers need their own class now and on the recorded day,
+and lose access when the year closes. This adds no register, correction or decision permission.
+
 | Permission                                        | Release                  | op  | tre | tel | hrt | tch | pri | brd | con | Relation and notes                                                                                                                     |
 | ------------------------------------------------- | ------------------------ | --- | --- | --- | --- | --- | --- | --- | --- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `billing.signup_quote.read`                       | Release v0.3.0, for 0017 | —   | —   | —   | —   | —   | —   | —   | —   | Public catalogue, estimate or sample                                                                                                   |

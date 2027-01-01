@@ -143,6 +143,7 @@ type Revision struct {
 	Marks    []Mark
 	At       time.Time
 	Deadline value.Date
+	Voided   bool // set aside by an approved request; its marks count nowhere
 }
 
 type Totals struct {
@@ -154,7 +155,7 @@ func (t *Totals) Count(f Facts, r *Revision) {
 	if f.Open {
 		t.Expected += len(f.Pupils)
 	}
-	if r == nil {
+	if r == nil || r.Voided {
 		if f.Open {
 			t.Missing += len(f.Pupils)
 		}
@@ -193,42 +194,6 @@ type AbsenceRecap struct {
 	Complete                 bool
 }
 
-// Recap counts the days away of every pupil the registers name. Registers of days that are no longer school days are
-// left out.
-func Recap(cal Calendar, first, last value.Date, registers map[value.Date]*Revision) map[value.ID]AbsenceRecap {
-	var open int
-	marked := map[value.ID]int{}
-	out := map[value.ID]AbsenceRecap{}
-	for day := first; !day.After(last); day = day.AddDays(1) {
-		if !cal.Open(day) {
-			continue
-		}
-		open++
-		r := registers[day]
-		if r == nil {
-			continue
-		}
-		for _, m := range r.Marks {
-			marked[m.Student]++
-			c := out[m.Student]
-			switch m.Status {
-			case "sakit":
-				c.Sick++
-			case "izin":
-				c.Excused++
-			case "alpa":
-				c.Unexcused++
-			}
-			out[m.Student] = c
-		}
-	}
-	for id, c := range out {
-		c.Complete = marked[id] == open
-		out[id] = c
-	}
-	return out
-}
-
 // DayCount adds up the marks of one school day over every class with a register.
 type DayCount struct {
 	Day value.Date
@@ -239,7 +204,9 @@ type DayCount struct {
 func CountDay(day value.Date, registers map[value.ID]*Revision) DayCount {
 	out := DayCount{Day: day}
 	for _, r := range registers {
-		out.Add(r.Marks)
+		if !r.Voided {
+			out.Add(r.Marks)
+		}
 	}
 	return out
 }

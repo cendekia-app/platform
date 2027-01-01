@@ -15,17 +15,26 @@ for (const width of [360, 1280]) {
     await expect(rows).toHaveCount(28);
     // Everyone starts present; the whole class is on the page and each pupil is one finger-sized button.
     await expect(main.getByRole("button", { name: /: Hadir$/ })).toHaveCount(28);
-    const seen = await rows.evaluateAll(
-      (list, bottom) =>
-        list.filter((node) => {
-          const rect = node.getBoundingClientRect();
-          return rect.top >= 0 && rect.bottom <= bottom && rect.height >= 44;
-        }).length,
-      (await main.locator("[data-register-bar]").boundingBox())!.y,
-    );
-    expect(seen).toBeGreaterThanOrEqual(width === 360 ? 10 : 20);
+    const seen = async () =>
+      rows.evaluateAll(
+        (list, bottom) =>
+          list.filter((node) => {
+            const row = node.getBoundingClientRect();
+            const target = node.querySelector("button")!.getBoundingClientRect();
+            return row.top >= 0 && row.bottom <= bottom && row.height >= 44 && target.height >= 44;
+          }).length,
+        (await main.locator("[data-register-bar]").boundingBox())!.y,
+      );
+    const enough = width === 360 ? 10 : 20;
+    expect(await seen()).toBeGreaterThanOrEqual(enough);
     await shoot(page, "guru-awal-" + width);
     const ill = rows.filter({ hasText: "Aisyah Pratama" });
+    // The first absence brings the totals and the reset into the bar, and still as many pupils show.
+    await ill.getByRole("button").click();
+    await expect(main.locator("[data-register-bar]")).toContainText("27 hadir, 1 sakit");
+    expect(await seen()).toBeGreaterThanOrEqual(enough);
+    await shoot(page, "guru-satu-" + width);
+    await main.getByRole("button", { name: "Hadir semua" }).click();
     const all = main.getByRole("button", { name: "Hadir semua" });
     await expect(all).toHaveCount(0); // everyone already is
     await expect(main.getByRole("button", { name: "Kirim, semua hadir" })).toBeVisible();

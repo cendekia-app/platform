@@ -31,6 +31,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/adapters/collectiontest"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
@@ -77,7 +78,17 @@ func TestLiveStack(t *testing.T) {
 	migrate(t, d.OwnerURL)
 	gateway := collectiontest.New()
 	api := serveAPI(t, d, idp, fx.Provide(func() finance.PaymentGateway { return gateway }))
-	school := seed(t, d, api, idp)
+	today := value.Today(value.SystemClock{})
+	past := today.AddDays(-2)
+	if past.Weekday() == time.Saturday || past.Weekday() == time.Sunday {
+		past = past.AddDays(-1)
+	}
+	historical := api
+	now := today.MidnightUTC()
+	if past.MidnightUTC().Month() == now.Month() || (now.Month() != time.January && now.Month() != time.July) {
+		historical = apiHandler(t, d, idp, attendanceClock(past))
+	}
+	school := seedWithClassHistory(t, d, api, idp, historical)
 	seeder{t, api, idp}.feeRule(school)
 	seedClosing(t, d, api, idp, &school)
 	seedPreschool(t, d, api, idp, &school)
@@ -94,6 +105,7 @@ func TestLiveStack(t *testing.T) {
 	seedOffice(t, d, api, idp, &school)
 	seedSavingsMadrasah(t, d, api, idp, &school)
 	api = collectionFixture(seeder{t, api, idp}, d, school, gateway)
+	api = attendanceFixture(api, seeder{t, historical, idp}, school, past)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 
 	if mode == "up" {
@@ -101,16 +113,46 @@ func TestLiveStack(t *testing.T) {
 		<-ctx.Done()
 		return
 	}
+	runBrowser(t, ctx, roles, school.fixture(), os.Getenv("CDK_LIVE_SPEC"))
+}
+
+func attendanceClock(day value.Date) fx.Option {
+	return fx.Replace(fx.Annotate(value.FixedClock{T: day.MidnightUTC()}, fx.As(new(value.Clock))))
+}
+
+func TestMidSemesterAttendance(t *testing.T) {
+	if os.Getenv(modeEnv) != "test" {
+		t.Skip("set CDK_LIVE=test")
+	}
+	dist := buildWeb(t)
+	idp := newIdentity(t)
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL)
+	today := value.DateFromUTC(time.Date(2027, time.March, 17, 0, 0, 0, 0, time.UTC))
+	past := today.AddDays(-2)
+	api := serveAPI(t, d, idp, attendanceClock(today))
+	historical := apiHandler(t, d, idp, attendanceClock(past))
+	school := seedRoster(t, d, api, idp, historical, today.MidnightUTC())
+	seeder{t, api, idp}.schoolWeek(school, today)
+	api = attendanceFixture(api, seeder{t, historical, idp}, school, past)
+	roles := serveRoles(t, api, idp, school.accounts, dist)
+	fixture := school.fixture()
+	fixture["attendanceDay"] = today.String()
+	runBrowser(t, t.Context(), roles, fixture, `zzzzzz-semester-attendance\.stack\.spec\.ts`)
+}
+
+func runBrowser(t *testing.T, ctx context.Context, roles map[string]string, school map[string]any, pattern string) {
+	t.Helper()
 	urls, err := json.Marshal(roles)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture, err := json.Marshal(school.fixture())
+	fixture, err := json.Marshal(school)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(ctx, "pnpm", "exec", "playwright", "test", "--config=playwright.live.config.ts", "--workers=1")
-	if pattern := os.Getenv("CDK_LIVE_SPEC"); pattern != "" {
+	if pattern != "" {
 		cmd.Args = append(cmd.Args, pattern)
 	}
 	cmd.Dir = frontend + "web"
@@ -152,14 +194,21 @@ func migrate(t *testing.T, ownerURL string) {
 // them, each on its own database login, and returns the api's handler.
 func serveAPI(t *testing.T, d *testpg.Database, idp identity, options ...fx.Option) http.Handler {
 	t.Helper()
+	h := apiHandler(t, d, idp, options...)
+	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys })
+	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
+		auth.Worker, notify.Worker, finance.Worker, integration.Worker, app.Work))
+	return h
+}
+
+func apiHandler(t *testing.T, d *testpg.Database, idp identity, options ...fx.Option) http.Handler {
+	t.Helper()
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	files := &browserFiles{data: map[string][]byte{}, links: map[string]fileLease{}}
 	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys })
 	var h http.Handler
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, files.providers(), fx.Options(options...), app.Handler(&h)))
-	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
-		auth.Worker, notify.Worker, finance.Worker, integration.Worker, app.Work))
 	return files.serve(h)
 }
 

@@ -416,6 +416,22 @@ func (s *service) Policies(ctx context.Context, on value.Date, out map[string]an
 	return nil
 }
 
+// PoliciesBetween reads the values in force over a span of days for the ctx unit, in one query.
+func (s *service) PoliciesBetween(ctx context.Context, keys []string, first, last value.Date) (History, error) {
+	periods, err := s.policies.History(ctx, keys, first, last)
+	if errors.Is(err, domain.ErrUnknownPolicy) {
+		return nil, fmt.Errorf("%w: %w", ErrUnknownKey, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make(History, len(periods))
+	for i, p := range periods {
+		out[i] = Period{From: p.From, values: p.Values}
+	}
+	return out, nil
+}
+
 // policyRecorder audits a change (FR-010) and publishes its events (FR-011) in the transaction that stores it.
 func policyRecorder(svc audit.Service, clock value.Clock, money map[string]bool) postgres.PolicyRecorder {
 	return func(ctx context.Context, tx pgx.Tx, action string, c domain.Change) error {

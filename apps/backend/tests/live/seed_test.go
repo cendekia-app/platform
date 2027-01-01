@@ -97,6 +97,16 @@ func (s seeder) call(method string, account, unit value.ID, path, body string, h
 
 func (s seeder) response(method string, account, unit value.ID, path, body string, headers ...string) *httptest.ResponseRecorder {
 	s.t.Helper()
+	req, rec := s.request(method, account, unit, path, body, headers...)
+	// "Expect-Status" names one more status the caller accepts.
+	if rec.Code != http.StatusOK && rec.Code != http.StatusCreated && fmt.Sprint(rec.Code) != req.Header.Get("Expect-Status") {
+		s.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
+	}
+	return rec
+}
+
+func (s seeder) request(method string, account, unit value.ID, path, body string, headers ...string) (*http.Request, *httptest.ResponseRecorder) {
+	s.t.Helper()
 	req := httptest.NewRequestWithContext(s.t.Context(), method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+s.idp.token(s.t, account))
 	if unit != (value.ID{}) { // console staff act on no unit
@@ -109,11 +119,7 @@ func (s seeder) response(method string, account, unit value.ID, path, body strin
 	}
 	rec := httptest.NewRecorder()
 	s.api.ServeHTTP(rec, req)
-	// "Expect-Status" names one more status the caller accepts.
-	if rec.Code != http.StatusOK && rec.Code != http.StatusCreated && fmt.Sprint(rec.Code) != req.Header.Get("Expect-Status") {
-		s.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
-	}
-	return rec
+	return req, rec
 }
 
 func (s seeder) create(account, unit value.ID, path, body string) value.ID {
@@ -132,6 +138,26 @@ func (s seeder) create(account, unit value.ID, path, body string) value.ID {
 // guardians, PINs, savings accounts and opening balances go through the api,
 // permission checks included.
 func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) school {
+	t.Helper()
+	return seedWithClassHistory(t, d, api, idp, api)
+}
+
+func seedWithClassHistory(t *testing.T, d *testpg.Database, api http.Handler, idp identity, historical http.Handler) school {
+	t.Helper()
+	out := seedRoster(t, d, api, idp, historical, time.Now())
+	s := seeder{t, api, idp}
+	s.openAccounts(out)
+	s.openingBalances(out)
+	s.schoolWeek(out, value.Today(value.SystemClock{}))
+	s.feeConsent(out)
+	s.invitedSignIns(out)
+	pastSubscription(t, d, out)
+	lateBooks(t, d, out)
+	openSignUp(t, d)
+	return out
+}
+
+func seedRoster(t *testing.T, d *testpg.Database, api http.Handler, idp identity, historical http.Handler, now time.Time) school {
 	t.Helper()
 	s := seeder{t, api, idp}
 	out := school{
@@ -155,7 +181,6 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	entitle(t, d, foundation, out.units[:])
 
 	// July to June, in two semesters that meet, so today is always inside the active year.
-	now := time.Now()
 	start := now.Year()
 	if now.Month() < time.July {
 		start--
@@ -279,7 +304,11 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 				member(account("homeroom_4b", "staff", &teacher, &foundation), unit, "homeroom_teacher", false)
 			}
 		}
-		class := s.create(operator, unit, "/roster/class-groups", fmt.Sprintf(`{"schoolYearId":%q,"gradeLevelId":%q,"name":%q,"homeroomStaffId":%q}`, years[c.unit], grades[c.unit], c.name, teacher))
+		classOffice := s
+		if c.name == "4A" {
+			classOffice.api = historical
+		}
+		class := classOffice.create(operator, unit, "/roster/class-groups", fmt.Sprintf(`{"schoolYearId":%q,"gradeLevelId":%q,"name":%q,"homeroomStaffId":%q}`, years[c.unit], grades[c.unit], c.name, teacher))
 		out.classes[c.name] = class
 		for _, names := range c.students {
 			number++
@@ -297,14 +326,6 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			out.students[c.name] = append(out.students[c.name], entry)
 		}
 	}
-	s.openAccounts(out)
-	s.openingBalances(out)
-	s.schoolWeek(out)
-	s.feeConsent(out)
-	s.invitedSignIns(out)
-	pastSubscription(t, d, out)
-	lateBooks(t, d, out)
-	openSignUp(t, d)
 	return out
 }
 
@@ -413,10 +434,10 @@ func (s seeder) openingBalances(out school) {
 
 // schoolWeek makes every day a school day, so the attendance spec runs on any date. The calendar itself
 // stays unconfirmed: the spec confirms it on screen.
-func (s seeder) schoolWeek(out school) {
+func (s seeder) schoolWeek(out school, today value.Date) {
 	s.t.Helper()
 	unit := out.units[0]
-	change := s.create(out.accounts["operator"], unit, "/setting/policy-changes", fmt.Sprintf(`{"key":"attendance.school_week","value":{"weekdays":[1,2,3,4,5,6,7]},"effectiveFrom":%q,"reason":"Sekolah berasrama"}`, value.Today(value.SystemClock{}).String()))
+	change := s.create(out.accounts["operator"], unit, "/setting/policy-changes", fmt.Sprintf(`{"key":"attendance.school_week","value":{"weekdays":[1,2,3,4,5,6,7]},"effectiveFrom":%q,"reason":"Sekolah berasrama"}`, today.String()))
 	s.post(out.accounts["principal"], unit, "/setting/policy-changes/"+change.String()+"/approve", "{}")
 }
 
