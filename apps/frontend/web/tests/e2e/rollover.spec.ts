@@ -28,10 +28,9 @@ for (const width of [360, 1280]) {
       await sheet.getByRole("button", { name: "Simpan keputusan" }).click();
       await expect(sheet.getByText("Wajib diisi.").first()).toBeVisible();
       await sheet.getByRole("button", { name: /Tanggal lulus/ }).click();
-      await page
-        .getByRole("button", { name: /^Hari ini|15/ })
-        .first()
-        .click();
+      const today = page.locator('button[aria-current="date"]');
+      await expect(today).toBeEnabled();
+      await today.click();
       await sheet.getByRole("textbox", { name: "Nomor surat keputusan" }).fill("SK 421.2/015/2027");
       if (name === "6A") await shoot(page, "lulus-" + width);
       await sheet.getByRole("button", { name: "Simpan keputusan" }).click();
