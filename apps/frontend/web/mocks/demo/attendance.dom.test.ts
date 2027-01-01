@@ -5,6 +5,60 @@ import { change, pendingRequests, type Change } from "~/features/attendance/hook
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
+it("scopes queue and preview to the active reader, class and maker after persona changes", async () => {
+  const unit = "school-c";
+  const day = "2026-01-06";
+  const own = (await pendingRequests(unit)).items[0]!;
+  const groups = ["demo-class-4a", "demo-class-4b"];
+  for (const classGroupId of groups) {
+    const { accepted, basis } = await preview(unit, classGroupId, day);
+    const item = await change(unit, {
+      kind: "propose",
+      key: classGroupId,
+      register: accepted!,
+      body: {
+        classGroupId,
+        day,
+        basis,
+        kind: "amend",
+        reason: "entry_error",
+        marks: accepted!.marks,
+      },
+    });
+    expect((await preview(unit, classGroupId, day)).pending).toEqual(item);
+  }
+  const all = (await pendingRequests(unit)).items;
+  expect(all).toHaveLength(3);
+  window.history.replaceState(null, "", "/?persona=homeroom_teacher");
+  const mine = { ...own, mine: true };
+  expect.soft((await pendingRequests(unit)).items.map(({ id }) => id)).toEqual([own.id]);
+  expect((await preview(unit, own.classGroupId, own.day)).pending).toEqual(mine);
+  for (const group of groups)
+    expect.soft((await preview(unit, group, day)).pending).toBeUndefined();
+  const classGroupId = own.classGroupId;
+  const { accepted, basis } = await preview(unit, classGroupId, day);
+  await expect(
+    change(unit, {
+      kind: "propose",
+      key: "duplicate",
+      register: accepted!,
+      body: {
+        classGroupId,
+        day,
+        basis,
+        kind: "amend",
+        reason: "entry_error",
+        marks: accepted!.marks,
+      },
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  window.history.replaceState(null, "", "/?persona=guardian");
+  expect.soft((await pendingRequests(unit)).items).toEqual([]);
+  expect.soft((await preview(unit, own.classGroupId, own.day)).pending).toBeUndefined();
+  window.history.replaceState(null, "", "/");
+  expect((await pendingRequests(unit)).items).toEqual(all);
+});
+
 it("opens the listed demo request on the same register and clears it after approval", async () => {
   const unit = "school-a";
   const item = (await pendingRequests(unit)).items[0]!;

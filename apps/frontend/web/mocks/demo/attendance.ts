@@ -118,10 +118,21 @@ function queue(unit: string) {
 }
 
 function waiting(unit: string) {
-  return Array.from(queue(unit).values(), ({ item, maker }) => ({
-    ...item,
-    mine: maker === activeDemoPersona(),
-  }));
+  const reader = activeDemoPersona();
+  const grant = accessOf(unit, reader).permissions.find(
+    ({ key }) => key === "attendance.correction_request.read",
+  );
+  const visible: CorrectionRequest[] = [];
+  if (!grant) return visible;
+  for (const { item, maker } of queue(unit).values()) {
+    const mine = maker === reader;
+    if (
+      grant.relation === "all" ||
+      (grant.relation === "own" && mine && find(item.classGroupId)?.name === "4A")
+    )
+      visible.push({ ...item, mine });
+  }
+  return visible;
 }
 
 const replies = new Map<string, { signature: string; item: CorrectionRequest }>();
@@ -212,7 +223,7 @@ export const demoAttendanceHandlers = [
           return refuse(404, "attendance-class-unknown", "Rombel tidak ditemukan");
         if (request.headers.get("If-Match") !== `"${register.version}"`)
           return refuse(412, "version-conflict", "Presensi sudah dikoreksi orang lain");
-        if (waiting(unit).some((item) => item.registerId === register.id))
+        if ([...queue(unit).values()].some(({ item }) => item.registerId === register.id))
           return refuse(409, "attendance-request-pending", "Pengajuan masih menunggu");
         if (body.kind !== "amend" || !body.marks)
           return refuse(409, "attendance-not-held", "Presensi tidak tertahan");
