@@ -41,16 +41,21 @@ it("lists each document with its format and next number, and opens nothing for a
   expect(screen.queryByRole("button", { name: /Kuitansi/ })).toBeNull();
 });
 
-it("shows the example while typing and saves the format the server knows (0010 AC-017)", async () => {
+it("shows the example while typing and saves the format the server knows (0010 AC-017)", async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers({ now: new Date("2026-12-31T17:00:00Z"), toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const demo = january();
   const renumber = vi.fn<SettingsRepository["renumber"]>((...args) => demo.renumber(...args));
   show({ ...demo, renumber });
   const form = await openReceipts();
-  const year = new Date().getFullYear();
   type(form, "Format", "kwt/{tahun}/");
   expect(form.getByRole("status")).toHaveTextContent("Contoh: –");
   fireEvent.click(form.getByRole("button", { name: "Nomor urut" }));
-  expect(form.getByRole("status")).toHaveTextContent(`Contoh: KWT/${year}/0001`);
+  expect(form.getByRole("status")).toHaveTextContent("Contoh: KWT/2027/0001");
   fireEvent.click(form.getByRole("button", { name: "Simpan nomor" }));
   expect(await screen.findByText("KWT/{tahun}/{urut:4}")).toBeInTheDocument();
   // The period and the start stay out of the request: a used series would refuse them.
