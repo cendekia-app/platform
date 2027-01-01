@@ -1,12 +1,10 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
+import { pickDate } from "../pick-date";
 import { asRole, type Role, school } from "./stack";
 
 const policies = "/foundation-org/policies";
 const audits = "/foundation-org/audit";
-
-/** A day of the calendar is named in full: "1 Desember 2026". */
-const dayName = (day: number) => new RegExp(`(^|\\s)${day} \\p{L}+ \\d{4}$`, "u");
 
 async function as(browser: Browser, role: Role, unit: string | undefined, width: number) {
   const page: Page = await asRole(browser, role, { width });
@@ -28,13 +26,6 @@ async function as(browser: Browser, role: Role, unit: string | undefined, width:
         .click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    },
-    day: async (label: string, day: number) => {
-      await dialog.getByLabel(label, { exact: true }).click();
-      await page
-        .getByRole("button", { name: dayName(day) })
-        .first()
-        .click();
     },
     shot: async (name: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -112,10 +103,12 @@ for (const width of [360, 1280]) {
     await office.page.getByRole("option", { name: "SD Contoh Sejahtera" }).click();
     await office.dialog.getByLabel("Yang diperiksa").fill(subject);
     await office.dialog.getByLabel("Ketua pemeriksa").fill("Hasyim Asnawi");
-    await office.day("Periksa data dari", 1);
-    await office.day("Periksa data sampai", 1);
-    await office.day("Hari pertama pemeriksaan", 1);
-    await office.day("Hari terakhir pemeriksaan", 28);
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+    const first = `${today.slice(0, 8)}01`;
+    await pickDate(office.dialog, "Periksa data dari", first);
+    await pickDate(office.dialog, "Periksa data sampai", first);
+    await pickDate(office.dialog, "Hari pertama pemeriksaan", first);
+    await pickDate(office.dialog, "Hari terakhir pemeriksaan", `${today.slice(0, 8)}28`);
     await office.shot("06-rencana-audit");
     await office.send("Simpan");
     await office.main.getByRole("button", { name: new RegExp(subject) }).click();
@@ -126,12 +119,9 @@ for (const width of [360, 1280]) {
     await office.shot("07-temuan");
     await office.dialog.getByRole("button", { name: "Lanjut" }).click();
     await office.dialog.getByLabel("Yang harus diperbaiki").fill("Tunjuk petugas pengganti.");
-    await office.dialog.getByLabel("Batas perbaikan").click();
-    await office.page.getByRole("button", { name: "Bulan berikutnya" }).click();
-    await office.page
-      .getByRole("button", { name: dayName(15) })
-      .first()
-      .click();
+    const deadline = new Date(first);
+    deadline.setUTCMonth(deadline.getUTCMonth() + 1, 15);
+    await pickDate(office.dialog, "Batas perbaikan", deadline.toISOString().slice(0, 10));
     await office.dialog.getByRole("button", { name: "Lanjut" }).click();
     await office.shot("08-temuan-periksa");
     await office.send("Simpan draf");

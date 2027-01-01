@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
-import { capture } from "./fee-fixture";
+import { pickDate } from "../pick-date";
+import { capture, day } from "./fee-fixture";
 import { asRole, type Role, school } from "./stack";
 
 const shot = async (page: Page, width: number, name: string) => {
@@ -38,8 +39,7 @@ for (const { width, fee, kind, pupil } of runs) {
     }
     await sheet.getByRole("button", { name: "Lanjut" }).click();
     if (kind) {
-      await sheet.getByRole("button", { name: /^Jatuh tempo/ }).click();
-      await treasurer.getByRole("button", { name: /^28 / }).first().click();
+      await pickDate(sheet, sheet.getByRole("button", { name: /^Jatuh tempo/ }), day());
     }
     await sheet.getByRole("textbox", { name: /^Jumlah/ }).fill("350000");
     await sheet.getByRole("button", { name: "Lanjut" }).click();
