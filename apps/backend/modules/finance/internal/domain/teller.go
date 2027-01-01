@@ -10,6 +10,7 @@ import (
 var (
 	ErrCardBlocked     = errors.New("card blocked")
 	ErrNotRegistered   = errors.New("student not registered")
+	ErrStudentLookup   = errors.New("student status unavailable")
 	ErrChannelDisabled = errors.New("deposit channel disabled")
 )
 

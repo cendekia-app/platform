@@ -86,7 +86,7 @@ func pageContent(slips []SlipText) []byte {
 			label, text string
 			draw        func(int, int, int, int, string)
 		}{
-			{"Nomor", s.Number, b.fitComplete}, {"Murid", s.Student, b.fit}, {"Kelas", s.Class, b.fit},
+			{"Nomor", s.Number, b.fitComplete}, {"Murid", s.Student, b.fit}, {"Rombel", s.Class, b.fit},
 			{"Setoran", s.Amount, b.fitComplete}, {"Tanggal", s.Day, b.fitComplete}, {"Cara", s.Channel, b.fitComplete},
 			{"Petugas", s.Staff, b.fit}, {"Saldo setelah", s.Balance, b.fitComplete}, {"Status", s.Status, b.fitComplete}, {"Tertunda", s.Pending, b.fitComplete},
 		} {

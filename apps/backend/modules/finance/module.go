@@ -368,9 +368,12 @@ func (in accountInputs) depositStore() postgres.PendingStore {
 			if err != nil {
 				return "", "", fmt.Errorf("receipt staff: %w", err)
 			}
-			name, err := in.Classes.ClassName(ctx, class)
-			if err != nil {
-				return "", "", fmt.Errorf("receipt class: %w", err)
+			name := ""
+			if class != (value.ID{}) {
+				name, err = in.Classes.ClassName(ctx, class)
+				if err != nil {
+					return "", "", fmt.Errorf("receipt class: %w", err)
+				}
 			}
 			return info.FullName, name, nil
 		}
@@ -382,7 +385,7 @@ func (in accountInputs) depositStore() postgres.PendingStore {
 	// Deposits stay fail-closed (501) until every cross-module provider is present.
 	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil && store.ReceiptNames != nil {
 		store.Access = in.Access
-		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
+		store.Directory = postgres.ClassDirectory{Clock: in.Clock, Access: in.Access, Roster: in.Roster, People: in.People}
 		store.Numbers = in.Setting
 		store.Cards = in.Repo
 	}
