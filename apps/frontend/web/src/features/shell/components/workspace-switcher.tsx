@@ -27,7 +27,7 @@ import {
 const overview = "";
 
 const trigger =
-  "group flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm outline-none transition-colors hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover";
+  "group flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm outline-none transition-colors hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover pointer-coarse:h-11";
 
 /**
  * The workspace as one line in the top bar (spec 0031 FR-008): yayasan / lembaga. Someone who acts across units
@@ -49,7 +49,9 @@ export function WorkspaceSwitcher() {
       <span className="flex shrink-0 max-sm:hidden">
         <OrgTile icon={unit ? AcademicCapOutline : Squares2X2Micro} size="xs" />
       </span>
-      <span className="truncate font-medium">{unitName}</span>
+      <span className="line-clamp-2 font-medium wrap-anywhere sm:block sm:truncate">
+        {unitName}
+      </span>
     </>
   );
 
