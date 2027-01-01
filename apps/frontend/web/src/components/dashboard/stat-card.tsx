@@ -141,7 +141,9 @@ export function StatCard({
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-sm font-medium wrap-anywhere text-muted-foreground">{title}</span>
+          <span className="text-md font-semibold tracking-snug wrap-anywhere text-muted-foreground">
+            {title}
+          </span>
           <Figure value={value} money={money} of={of} />
         </span>
         {meter !== undefined && (
