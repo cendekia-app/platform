@@ -2,6 +2,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 
 import { pickDate } from "../pick-date";
 import { confirmCalendar } from "./attendance-calendar";
+import { call } from "./lessons";
 import { asRole, type Role, school } from "./stack";
 
 async function as(browser: Browser, role: Role, width: number) {
@@ -88,7 +89,8 @@ for (const width of [360, 1280]) {
     const head = await as(browser, "principal", width);
     const money = await as(browser, "treasurer", width);
     // Each width has its own year, because a school has one evaluation and one regular grant a year.
-    const year = new Date().getFullYear() - (width === 360 ? 0 : 1);
+    const { today } = await call<{ today: string }>(head.page, "GET", "/quality/grants");
+    const year = Number(today.slice(0, 4)) - (width === 360 ? 0 : 1);
     const evaluation = `/quality/self-eval?tahun=${year}`;
     const improve = `Guru saling mengamati kelas ${width}`;
     const grant = `BOS Reguler ${year}`;
@@ -178,15 +180,26 @@ for (const width of [360, 1280]) {
     }
     await head.press("Setujui rencana");
     await expect(head.dialog).toContainText("Rencana ini di luar batas aturan");
-    await pickDate(
-      head.dialog,
-      "Tanggal rapat dengan komite sekolah",
-      `${new Date().getFullYear()}-01-15`,
-    );
+    const metOn = `${today.slice(0, 8)}01`;
+    await head.dialog
+      .getByRole("button", { name: "Tanggal rapat dengan komite sekolah", exact: true })
+      .press("Enter");
+    const meetingDay = head.page.locator(`button[data-date="${metOn}"]`);
+    await expect(meetingDay).toBeEnabled();
+    await meetingDay.press("Enter");
+    await expect(head.dialog.locator('input[name="metOn"]')).toHaveValue(metOn);
     await head.dialog.getByLabel("Alasannya").fill("Buku sudah dibantu dinas");
     await head.shot("10-setujui");
     await head.send("Setujui rencana");
-    await expect(head.main).toContainText(`Disepakati rapat 15 Jan ${new Date().getFullYear()}`);
+    const meetingDate = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(metOn));
+    await expect(
+      head.main.getByText(`Disepakati rapat ${meetingDate}`, { exact: true }),
+    ).toBeVisible();
 
     const id = new URL(money.page.url()).searchParams.get("dana") ?? "";
     await money.open(`/quality/bku?dana=${id}`);
