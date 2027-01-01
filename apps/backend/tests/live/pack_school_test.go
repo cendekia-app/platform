@@ -43,6 +43,7 @@ type packClass struct {
 type packed struct {
 	seeder
 	foundation, operator, unit, year value.ID
+	semester                         value.ID
 	teacher                          value.ID // the staff record
 	classes                          []value.ID
 }
@@ -52,6 +53,7 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	made := packed{seeder: seeder{t, api, idp}, unit: value.NewID(), year: value.NewID()}
 	foundation, institution, unit, semester := value.NewID(), value.NewID(), made.unit, value.NewID()
 	made.foundation = foundation
+	made.semester = semester
 	today := value.Today(value.SystemClock{})
 	start, end := today.AddDays(-120), today.AddDays(120)
 	second := today.AddDays(31)

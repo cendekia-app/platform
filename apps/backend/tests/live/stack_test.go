@@ -103,6 +103,7 @@ func TestLiveStack(t *testing.T) {
 	seedVocationalSchool(t, d, api, idp, &school)
 	seedInternationalSchool(t, d, api, idp, &school)
 	seedOffice(t, d, api, idp, &school)
+	seedSavingsMadrasah(t, d, api, idp, &school)
 	api = collectionFixture(seeder{t, api, idp}, d, school, gateway)
 	api = attendanceFixture(api, seeder{t, historical, idp}, school, past)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
