@@ -160,6 +160,41 @@ async function pick(field: string, choice: string) {
   fireEvent.click(await screen.findByRole("option", { name: choice }));
 }
 
+it("uses the replacement request's reason after a refused decision refreshes the sheet", async () => {
+  const first = { ...request, yearClosed: false };
+  const next = { ...first, id: "replacement", reason: "entry_error" as const };
+  vi.mocked(preview)
+    .mockResolvedValueOnce({ ...original, pending: first })
+    .mockResolvedValue({ ...original, pending: next });
+  vi.mocked(change)
+    .mockRejectedValueOnce(new ApiError(409, "Sudah diputuskan"))
+    .mockResolvedValueOnce({ ...next, status: "rejected" });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewSheet
+        unit="unit"
+        classGroup={{ id: "class", name: "7A" }}
+        day={request.day}
+        can={{ request: true, decide: true }}
+        onClose={vi.fn<() => void>()}
+        onDirty={vi.fn<(dirty: boolean) => void>()}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Tolak" }));
+  await screen.findByText("Alasan: Salah isi.");
+  expect(screen.getByRole("combobox", { name: "Alasan keputusan" })).toHaveTextContent("Salah isi");
+  fireEvent.click(screen.getByRole("button", { name: "Tolak" }));
+  await waitFor(() =>
+    expect(change).toHaveBeenLastCalledWith("unit", {
+      kind: "decide",
+      key: expect.any(String),
+      request: { id: next.id, version: next.version },
+      body: { decision: "reject", reason: next.reason },
+    }),
+  );
+});
+
 it.each(["mark", "reason"])("keeps an unsent %s until dismissal is confirmed", async (field) => {
   const close = await edit();
   if (field === "mark") fireEvent.click(screen.getByRole("button", { name: "Murid Satu: Hadir" }));

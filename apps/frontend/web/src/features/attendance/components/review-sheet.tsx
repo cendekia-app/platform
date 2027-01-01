@@ -267,7 +267,7 @@ function Waiting({
           {!changed.length && <li className="py-2">{m.review_no_change()}</li>}
         </ul>
       )}
-      <Verdict request={request} can={can} write={write} />
+      <Verdict key={request.id} request={request} can={can} write={write} />
     </>
   );
 }
