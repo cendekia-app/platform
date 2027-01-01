@@ -16,6 +16,8 @@ import { useIsMutating } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { ignoreHeldEnter } from "~/lib/held-enter";
+
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
 import { useDepositDefaults } from "../hooks/use-deposit-defaults";
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
@@ -167,6 +169,7 @@ export function DepositForm(props: DepositProps) {
   return (
     <form
       className="flex flex-col gap-4"
+      onKeyDownCapture={ignoreHeldEnter}
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();
