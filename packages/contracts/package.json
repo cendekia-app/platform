@@ -20,7 +20,7 @@
   "devDependencies": {
     "@cendekia/config": "workspace:*",
     "@types/node": "catalog:",
-    "orval": "^8.51.0",
+    "orval": "^8.55.0",
     "typescript": "catalog:"
   },
   "nx": {

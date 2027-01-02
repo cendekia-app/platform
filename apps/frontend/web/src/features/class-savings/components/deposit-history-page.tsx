@@ -142,7 +142,7 @@ function Deposits({
   });
   return (
     <>
-      <Rows
+      <Rows<DepositEntry>
         query={query}
         empty={m.correction_no_deposits()}
         next={m.correction_no_deposits_next()}
@@ -204,7 +204,7 @@ function Corrections({
   });
   return (
     <>
-      <Rows
+      <Rows<Correction>
         query={query}
         empty={m.correction_none()}
         next={m.correction_none_next()}

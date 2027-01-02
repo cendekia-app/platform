@@ -133,7 +133,7 @@ jobs:
       # Versions come from .tool-versions, the same pins developers install with `mise install`; mise verifies each
       # download through the aqua registry and caches the binaries.
       - name: Install repository linters
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           cache_save: ${{ env.WARM_CACHES }}
           install_args: >-
@@ -426,7 +426,7 @@ jobs:
             go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-
       - name: Install sqlc and vacuum
         if: needs.changes.outputs.sqlc == 'true' || needs.changes.outputs.openapi == 'true'
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           cache_save: ${{ env.WARM_CACHES }}
           install_args: >-
@@ -471,7 +471,7 @@ jobs:
           done
       - name: golangci-lint (includes gosec)
         if: needs.changes.outputs.backend == 'true'
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version-file: .tool-versions
           args: --build-tags=integration,e2e

@@ -39,8 +39,10 @@ const sheetName = (name: string) =>
 
 /** Writes the table as a real CSV or Excel file and starts the download. ExcelJS loads only when Excel is chosen. */
 export async function downloadTable(t: ExportTable, base: string, format: "csv" | "xlsx") {
-  if (format === "csv")
-    return saveFile(new Blob([toCsv(t)], { type: "text/csv;charset=utf-8" }), `${base}.csv`);
+  if (format === "csv") {
+    saveFile(new Blob([toCsv(t)], { type: "text/csv;charset=utf-8" }), `${base}.csv`);
+    return;
+  }
   const { Workbook } = await import("exceljs");
   const wb = new Workbook();
   const sheet = (name: string, part: Pick<ExportTable, "header" | "rows" | "text">) => {

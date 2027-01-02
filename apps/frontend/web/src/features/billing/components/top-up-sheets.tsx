@@ -56,7 +56,10 @@ export function TopUpFormSheet({ unit, onClose }: { unit: string; onClose: () =>
           onSubmit={(event) => {
             event.preventDefault();
             setTried(true);
-            if (!valid) return event.currentTarget.querySelector("input")?.focus();
+            if (!valid) {
+              event.currentTarget.querySelector("input")?.focus();
+              return;
+            }
             write.send((headers) =>
               billing.request(unit, amount, headers["Idempotency-Key"] ?? crypto.randomUUID()),
             );
@@ -126,7 +129,10 @@ export function TopUpSheet({
   const [confirming, setConfirming] = useState(false);
   const write = useCashWrite<void>(unit, onClose);
   const cancel = () => {
-    if (!confirming) return setConfirming(true);
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
     write.send((headers) =>
       billing.cancel(unit, request.id, headers["Idempotency-Key"] ?? crypto.randomUUID()),
     );

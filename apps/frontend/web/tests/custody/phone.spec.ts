@@ -90,7 +90,7 @@ test("a blind handover count survives a lost response at 360px", async ({ page }
   await page.route("**/handovers/*/count", async (route) => {
     keys.push(route.request().headers()["idempotency-key"] ?? "");
     if (keys.length === 1) return route.abort();
-    await route.fulfill({
+    return route.fulfill({
       headers: { "Idempotent-Replayed": "true" },
       json: { ...handover, status: "closed", version: 2 },
     });

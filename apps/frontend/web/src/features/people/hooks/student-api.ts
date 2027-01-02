@@ -9,6 +9,8 @@ import {
 import { listStudentClassHistory } from "@cendekia/api-client/roster";
 import { formatIsoDate } from "@cendekia/i18n";
 
+import { hasValue } from "~/lib/has-value";
+
 import { changes, creation, type Fields } from "../model/student-form";
 
 const scope = (unit: string) => ({ "X-Unit-ID": unit });
@@ -57,7 +59,9 @@ export async function save(
   data?: Student,
 ) {
   if (data) {
-    const response = await updateStudent(data.id, changes(fields, data), {
+    const patch = changes(fields, data);
+    if (!hasValue(patch)) return;
+    const response = await updateStudent(data.id, patch, {
       headers: { ...scope(unit), "If-Match": '"' + data.version + '"' },
     });
     if (response.status !== 200) throw new Error("updateStudent");

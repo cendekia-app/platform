@@ -7,10 +7,12 @@ import { titleCase } from "~/features/shell/model/title-case";
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario } from "../../mocks/demo/scenario";
 import { createDemoStore } from "../../mocks/demo/store";
+import { useMobileNavigation } from "../mobile-navigation";
 import { renderApp } from "../render-app";
 
 describe("locked system details", () => {
   it("names the dialog and explains the lock without leaving mobile navigation", async () => {
+    useMobileNavigation();
     const store = createDemoStore(scenario.tenants[0]!);
     const sd = store.read().units.find(({ key }) => key === "sd")!;
     const repositories = createDemoRepositories(store);

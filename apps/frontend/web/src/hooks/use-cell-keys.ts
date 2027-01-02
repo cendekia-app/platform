@@ -39,7 +39,10 @@ export function useCellKeys(rows: number, columns: number) {
       row += down;
       column += across;
       const next = table.current?.querySelector<HTMLElement>(`[data-cell="${row}:${column}"]`);
-      if (next) return next.focus();
+      if (next) {
+        next.focus();
+        return;
+      }
     }
   }
   return { table, move };

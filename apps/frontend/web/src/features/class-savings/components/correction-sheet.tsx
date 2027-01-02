@@ -42,7 +42,10 @@ export function CorrectionSheet(props: Props) {
   const meta = correctionMeta[correction.status];
   const own = props.canCancel && correction.requestedByViewer && correction.status === "pending";
   const cancel = () => {
-    if (!confirming) return setConfirming(true);
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
     write.send(
       (headers) => repository.cancelCorrection(correction.id, headers),
       correction.version,

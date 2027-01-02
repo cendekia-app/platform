@@ -9,6 +9,7 @@ import { type ReactNode, useId } from "react";
 
 import { weekdayLabel } from "~/lib/weekdays";
 
+import type { PolicyDraft } from "../model/policy-draft";
 import { booleanText, denominationLabel, optionLabel } from "../model/policy-text";
 import type { Policy, PolicyValue } from "../model/settings-repository";
 import { DatesControl } from "./dates-control";
@@ -68,8 +69,8 @@ const toggle = <T,>(list: T[], item: T, on: boolean, same: (a: T, b: T) => boole
 
 interface ControlProps {
   policy: Policy;
-  draft: PolicyValue;
-  onChange: (value: PolicyValue) => void;
+  draft: PolicyDraft;
+  onChange: (value: PolicyDraft) => void;
   error?: string;
   disabled: boolean;
 }

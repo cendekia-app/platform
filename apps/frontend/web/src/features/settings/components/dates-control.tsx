@@ -7,8 +7,8 @@ import { useId, useState } from "react";
 
 import { dateRanges, daysBetween } from "~/lib/day-ranges";
 
+import type { PolicyDraft } from "../model/policy-draft";
 import { rangeText } from "../model/policy-text";
-import type { PolicyValue } from "../model/settings-repository";
 
 /** A list of days, added one day or one break at a time and read back as ranges. */
 export function DatesControl({
@@ -17,8 +17,8 @@ export function DatesControl({
   error,
   disabled,
 }: {
-  draft: PolicyValue;
-  onChange: (value: PolicyValue) => void;
+  draft: PolicyDraft;
+  onChange: (value: PolicyDraft) => void;
   error?: string;
   disabled: boolean;
 }) {

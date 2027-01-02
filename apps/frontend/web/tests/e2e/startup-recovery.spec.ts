@@ -71,7 +71,7 @@ test("the document retry has a touch target without styles or scripts and preser
     if (!unavailable) return route.continue();
     const response = await route.fetch();
     // Model a host that refuses inline CSS and JavaScript without changing the app's policy.
-    await route.fulfill({
+    return route.fulfill({
       response,
       headers: {
         ...response.headers(),

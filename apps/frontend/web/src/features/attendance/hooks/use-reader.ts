@@ -98,7 +98,7 @@ export function useReader() {
     const current = reader.current;
     if (!current || current.token !== active.token) return;
     if (save({ ...current, pending: current.pending.filter((row) => row.key !== scan.key) }))
-      return sendNext();
+      await sendNext();
   }
 
   async function flush() {

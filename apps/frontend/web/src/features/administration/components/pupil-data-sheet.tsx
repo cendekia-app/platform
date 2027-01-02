@@ -1,5 +1,5 @@
 import type { Graduate } from "@cendekia/api-client/administration";
-import type { StudentIdentityCheck } from "@cendekia/api-client/people";
+import type { StudentIdentityCheck, UpdateStudentRequest } from "@cendekia/api-client/people";
 import { nisnInput } from "@cendekia/core/identity";
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
@@ -12,6 +12,7 @@ import { useState } from "react";
 import { FormError } from "~/api/errors";
 import { FormSheet } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
+import { hasValue } from "~/lib/has-value";
 
 import { officeApi } from "../hooks/office-api";
 
@@ -43,7 +44,7 @@ export function PupilDataSheet({
       submit={m.ofc_save()}
       send={async (_, form) => {
         if (needsNisn && !source) throw new FormError(m.ofc_nisn_pick_source());
-        return officeApi.completePupil(unit, pupil.id, {
+        const patch: Partial<UpdateStudentRequest> = {
           ...(missing.includes("birth") ? { birthPlace: formText(form, "birthPlace") } : {}),
           ...(needsNisn && source
             ? {
@@ -58,7 +59,9 @@ export function PupilDataSheet({
                 ],
               }
             : {}),
-        });
+        };
+        if (!hasValue(patch)) throw new FormError(m.ofc_incomplete());
+        return officeApi.completePupil(unit, pupil.id, patch);
       }}
       onSaved={onSaved}
       onClose={onClose}

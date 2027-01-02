@@ -23,8 +23,8 @@
     "@cendekia/config": "workspace:*",
     "@faker-js/faker": "^10.6.0",
     "@types/react": "catalog:",
-    "msw": "^3.0.8",
-    "orval": "^8.51.0",
+    "msw": "^3.0.13",
+    "orval": "^8.55.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

@@ -55,7 +55,10 @@ export function ProposePurposeDialog({
 
   const submit = () => {
     setTried(true);
-    if (problem) return nameRef.current?.focus();
+    if (problem) {
+      nameRef.current?.focus();
+      return;
+    }
     write.send((headers) =>
       purposes.propose({ name: name.trim(), ...(maxAmount > 0 && { maxAmount }) }, headers),
     );

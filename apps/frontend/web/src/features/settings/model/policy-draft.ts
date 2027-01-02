@@ -4,7 +4,9 @@ import { m } from "@cendekia/i18n/messages";
 import { clock } from "./policy-text";
 import type { Policy, PolicyChange, PolicyValue } from "./settings-repository";
 
-const sorted = (v: PolicyValue) =>
+export type PolicyDraft = Partial<PolicyValue>;
+
+const sorted = (v: PolicyDraft) =>
   JSON.stringify({
     ...v,
     choices: v.choices?.toSorted(),
@@ -12,10 +14,10 @@ const sorted = (v: PolicyValue) =>
     weekdays: v.weekdays?.toSorted((x, y) => x - y),
     denominations: v.denominations?.map((d) => `${d.form}${d.value}`).toSorted(),
   });
-const same = (a: PolicyValue, b: PolicyValue) => sorted(a) === sorted(b);
+const same = (a: PolicyDraft, b: PolicyDraft) => sorted(a) === sorted(b);
 
 type Check = (
-  draft: PolicyValue,
+  draft: PolicyDraft,
   limits: Policy["constraints"],
   key: Policy["key"],
 ) => string | null;
@@ -54,7 +56,7 @@ const checks: Partial<Record<Policy["type"], Check>> = {
 };
 
 /** What is wrong with a new value, in words that say how to fix it; null when the server will take it. */
-export function draftProblem(policy: Policy, draft: PolicyValue): string | null {
+export function draftProblem(policy: Policy, draft: PolicyDraft): string | null {
   return (
     checks[policy.type]?.(draft, policy.constraints, policy.key) ??
     (same(policy.value, draft) ? m.policy_unchanged() : null)

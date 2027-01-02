@@ -400,11 +400,18 @@ function Ask({ classGroup, day, data, write }: Props & { data: RegisterPreview; 
   function submit() {
     if (!register || !kind) return;
     const marks = kind === "void" ? undefined : (marksOf(data.pupils, shown) ?? undefined);
-    if (kind !== "void" && !marks)
-      return setProblem(m.presence_missing({ count: openPupils(data.pupils, shown).length }));
-    if (kind === "amend" && !differences(data.pupils, register.marks, marks ?? []).length)
-      return setProblem(m.presence_unchanged());
-    if (!reason) return setProblem(m.review_reason_needed());
+    if (kind !== "void" && !marks) {
+      setProblem(m.presence_missing({ count: openPupils(data.pupils, shown).length }));
+      return;
+    }
+    if (kind === "amend" && !differences(data.pupils, register.marks, marks ?? []).length) {
+      setProblem(m.presence_unchanged());
+      return;
+    }
+    if (!reason) {
+      setProblem(m.review_reason_needed());
+      return;
+    }
     setProblem("");
     write.send({
       kind: "propose",

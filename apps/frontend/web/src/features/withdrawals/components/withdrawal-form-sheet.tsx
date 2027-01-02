@@ -98,7 +98,10 @@ function useWithdrawalForm({ unit, maxPerTransaction, onOpenChange }: Props) {
   const submit = () => {
     const found = firstProblem();
     setProblem(found);
-    if (found) return focus(found.field);
+    if (found) {
+      focus(found.field);
+      return;
+    }
     setOffline(!navigator.onLine);
     if (!navigator.onLine) return;
     const input = {

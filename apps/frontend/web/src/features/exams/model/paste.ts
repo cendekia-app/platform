@@ -87,8 +87,10 @@ function addLine(to: Reading, line: string) {
   const parts = line.split(sameLine);
   const letter = option.exec(parts[0] ?? "")?.[1]?.toUpperCase();
   // The letters run on from A, so a sentence such as "C. Kolombus berlayar" inside a text is not taken for an option.
-  if (letter === "ABCDEF".charAt(to.options.length) && to.part !== "guide")
-    return addOptions(to, parts);
+  if (letter === "ABCDEF".charAt(to.options.length) && to.part !== "guide") {
+    addOptions(to, parts);
+    return;
+  }
   if (to.part === "option") to.options.push(`${to.options.pop() ?? ""}\n${line.trim()}`);
   else to[to.part].push(line.trim());
 }

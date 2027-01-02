@@ -116,7 +116,7 @@ for (const [index, width] of [360, 1280].entries()) {
       async (route) => {
         if (route.request().method() !== "POST") return route.fallback();
         await route.fetch();
-        await route.abort();
+        return route.abort();
       },
       { times: 1 },
     );
