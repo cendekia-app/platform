@@ -1,7 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { Block } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { cn } from "@cendekia/ui/lib/utils";
 import { useQueries } from "@tanstack/react-query";
 
 import { StatCard, type StatCardProps } from "./stat-card";
@@ -17,16 +16,6 @@ export type FigureTopic = Pick<StatCardProps, "icon" | "route"> & {
     unit: string,
   ) => Promise<Pick<StatCardProps, "value" | "money" | "of" | "facts" | "meter"> | null>;
 };
-
-/** Columns per card count, so a module the school does not have leaves no gap. */
-const columns = [
-  "",
-  "",
-  "@md:grid-cols-2",
-  "@md:grid-cols-2 @4xl:grid-cols-3",
-  "@md:grid-cols-2 @5xl:grid-cols-4",
-  "@md:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-5",
-];
 
 /** One card per module, each read on its own: one that fails says so and leaves the others standing. */
 export function Figures({ unit, topics }: { unit: string; topics: readonly FigureTopic[] }) {
@@ -57,5 +46,9 @@ export function Figures({ unit, topics }: { unit: string; topics: readonly Figur
     return [<Skeleton key={id} className="h-44 rounded-xl" />];
   });
   if (cards.length === 0) return null;
-  return <Block className={cn("grid gap-3", columns[cards.length])}>{cards}</Block>;
+  return (
+    <Block className="flex flex-wrap gap-3 *:grow *:basis-full @xs:*:basis-2/5 @4xl:*:basis-40">
+      {cards}
+    </Block>
+  );
 }

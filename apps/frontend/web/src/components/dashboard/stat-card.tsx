@@ -114,7 +114,7 @@ export function StatCard({
         )}
       >
         <span className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
-          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-card text-foreground shadow-control @3xs:size-10">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-kpi-tile text-white @3xs:size-10">
             <Glyph aria-hidden className="size-4 @3xs:size-5" />
           </span>
           {hasChange && (
@@ -136,7 +136,7 @@ export function StatCard({
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-md font-semibold tracking-snug wrap-anywhere text-muted-foreground">
+          <span className="text-sm font-semibold tracking-snug wrap-anywhere text-muted-foreground @3xs:text-md">
             {title}
           </span>
           <Figure value={value} money={money} of={of} />

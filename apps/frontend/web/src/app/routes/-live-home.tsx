@@ -1,4 +1,4 @@
-import { Page } from "@cendekia/ui/components/page";
+import { Block, Page } from "@cendekia/ui/components/page";
 
 import { LatestAnnouncements } from "~/features/announcements";
 import { ApprovalsLink, DashboardHeader } from "~/features/dashboards";
@@ -12,7 +12,7 @@ import {
 } from "~/features/shell";
 
 import { useOpenSchool } from "./-for-foundation";
-import { SchoolToday } from "./-school-today";
+import { SchoolActivities, SchoolToday } from "./-school-today";
 import { Waiting } from "./-waiting";
 import { useApprovalTopics } from "./-waiting-topics";
 
@@ -35,7 +35,7 @@ export function LiveFoundationHome({ person }: { person: NonNullable<Home>["pers
   );
 }
 
-/** Beranda of a school, read from the API: what waits for this person, then the school today. */
+/** Beranda of a school, read from the API. */
 export function LiveSchoolHome({ unit, home }: { unit: string; home: Home }) {
   const offered = useIsOffered("/messaging/announcements");
   const reads = useReadPermission("communication.announcement.read");
@@ -46,11 +46,18 @@ export function LiveSchoolHome({ unit, home }: { unit: string; home: Home }) {
       <DashboardHeader person={home?.person ?? null}>
         {home?.leads && home.approvalsRoute && <ApprovalsLink route={home.approvalsRoute} />}
       </DashboardHeader>
-      <Waiting key={unit} unit={unit} more={approvals} preview />
       <SchoolToday unit={unit} />
-      {offered && reads && <LatestAnnouncements unit={unit} />}
-      {home?.leads && canReadLedger && <CashStatus />}
-      <LedgerStatus allowed={canReadLedger} />
+      <Block className="flex flex-wrap gap-3 *:grow *:basis-84 empty:hidden @5xl:*:basis-3/10">
+        <Waiting key={unit} unit={unit} more={approvals} preview />
+        <SchoolActivities unit={unit} />
+        {offered && reads && <LatestAnnouncements unit={unit} />}
+        {canReadLedger && (
+          <div className="flex min-w-0 flex-col gap-3 *:first:grow empty:hidden">
+            {home?.leads && <CashStatus />}
+            <LedgerStatus allowed={canReadLedger} />
+          </div>
+        )}
+      </Block>
     </Page>
   );
 }

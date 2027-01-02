@@ -56,17 +56,17 @@ export function WaitingWork({
   const unread = shown.filter((_, at) => results[at]?.isError);
   if (!waiting.length && !unread.length)
     return results.some(({ isPending }) => isPending) ? null : empty;
-  const visible = preview && !expanded ? waiting.slice(0, previewSize) : waiting;
+  const canExpand = preview && waiting.length > previewSize;
+  const visible = canExpand && !expanded ? waiting.slice(0, previewSize) : waiting;
   return (
-    <Card>
+    <Card className={canExpand && expanded ? "min-w-full" : undefined}>
       <CardHeader
         title={m.waiting_elsewhere()}
         description={
           preview && waiting.length > 0 && m.waiting_topics({ count: String(waiting.length) })
         }
         actions={
-          preview &&
-          waiting.length > previewSize && (
+          canExpand && (
             <Button
               aria-controls={listId}
               aria-expanded={expanded}

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+const top = (element: Element) => element.getBoundingClientRect().top;
+
 test("Beranda aligns rupiah and attendance figures in the same row", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1041 });
   await page.clock.setFixedTime(new Date("2026-12-16T12:00:00+07:00"));
@@ -16,13 +18,26 @@ test("Beranda aligns rupiah and attendance figures in the same row", async ({ pa
   const amount = savings.getByText(/^[\d,.]+$/).first();
   await expect(percent).toBeVisible();
   await expect(amount).toBeVisible();
+  const queue = main.getByRole("heading", { name: "Menunggu Anda" });
+  await expect(queue).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expect(amount).toHaveCSS(
     "font-size",
     await percent.evaluate((el) => getComputedStyle(el).fontSize),
   );
-  const top = (element: Element) => element.getBoundingClientRect().top;
   expect(Math.abs((await amount.evaluate(top)) - (await percent.evaluate(top)))).toBeLessThan(1);
+  expect(await queue.evaluate(top)).toBeGreaterThan(await percent.evaluate(top));
+  const queueCard = main
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Menunggu Anda" }) });
+  const toggle = queueCard.getByRole("button", { name: "Lihat semua", exact: true });
+  await toggle.click();
+  expect(await queueCard.getByRole("link").count()).toBeGreaterThan(2);
+  expect(await queueCard.evaluate((el) => el.clientWidth === el.parentElement?.clientWidth)).toBe(
+    true,
+  );
+  await main.getByRole("button", { name: "Ringkas", exact: true }).click();
+  await expect(toggle).toBeFocused();
 });
 
 const cases = [
