@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { WaitingWork, type WaitingTopic } from "./waiting-work";
@@ -20,11 +20,11 @@ const topic = (key: string, load: Load, shown = true): WaitingTopic => ({
   load,
 });
 
-function show(topics: WaitingTopic[]) {
+function show(topics: WaitingTopic[], preview = false) {
   const root = createRootRoute({
     component: () => (
       <>
-        <WaitingWork unit="u1" topics={topics} empty={<p>kosong</p>} />
+        <WaitingWork unit="u1" topics={topics} preview={preview} empty={<p>kosong</p>} />
         <p>siap</p>
       </>
     ),
@@ -37,6 +37,36 @@ function show(topics: WaitingTopic[]) {
     </QueryClientProvider>,
   );
 }
+
+const pending = ["Pembagian", "Mutasi", "Privasi"].map((key) =>
+  topic(key, async () => ({ items: [1, 2] })),
+);
+
+it("previews two topics and reveals the remaining work in place", async () => {
+  show([...pending, topic("Kosong", async () => ({ items: [] }))], true);
+  const toggle = await screen.findByRole("button", { expanded: false });
+  expect(screen.getByText("3 topik")).toBeVisible();
+  expect(screen.getAllByRole("link")).toHaveLength(2);
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByText("Privasi")).toBeVisible();
+  fireEvent.click(toggle);
+  expect(screen.queryByText("Privasi")).toBeNull();
+});
+
+it("shows all topics outside the preview", async () => {
+  show(pending);
+  expect(await screen.findByText("Privasi")).toBeVisible();
+  expect(screen.getAllByRole("link")).toHaveLength(3);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("leaves no card or disclosure when the preview has no work", async () => {
+  show([topic("Kosong", async () => ({ items: [] }))], true);
+  expect(await screen.findByText("kosong")).toBeVisible();
+  expect(screen.queryByText(m.waiting_elsewhere())).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});
 
 it("names each topic with work, how much waits, and the way there", async () => {
   show([

@@ -14,10 +14,12 @@ export function Waiting({
   unit,
   more,
   empty,
+  preview,
 }: {
   unit: string;
   more?: readonly WaitingTopic[];
   empty?: ReactNode;
+  preview?: boolean;
 }) {
   const topics = [
     ...(more ?? []),
@@ -26,5 +28,5 @@ export function Waiting({
     ...useRecordTopics(),
     ...useGovernanceTopics(),
   ];
-  return <WaitingWork unit={unit} topics={topics} empty={empty} />;
+  return <WaitingWork unit={unit} topics={topics} empty={empty} preview={preview} />;
 }

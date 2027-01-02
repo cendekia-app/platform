@@ -46,7 +46,7 @@ export function LiveSchoolHome({ unit, home }: { unit: string; home: Home }) {
       <DashboardHeader person={home?.person ?? null}>
         {home?.leads && home.approvalsRoute && <ApprovalsLink route={home.approvalsRoute} />}
       </DashboardHeader>
-      <Waiting unit={unit} more={approvals} />
+      <Waiting key={unit} unit={unit} more={approvals} preview />
       <SchoolToday unit={unit} />
       {offered && reads && <LatestAnnouncements unit={unit} />}
       {home?.leads && canReadLedger && <CashStatus />}
