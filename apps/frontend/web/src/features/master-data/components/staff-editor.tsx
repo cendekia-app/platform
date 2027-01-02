@@ -73,7 +73,17 @@ function useStaffForm({ unit, editor, close }: Props) {
       if (editor.kind === "match" && !match) {
         const kind = identifiers.find((k) => data.has(k));
         if (!kind) throw new Error("missing identifier");
-        return staff!.match(unit, { [kind]: field(data, kind) });
+        const value = field(data, kind);
+        switch (kind) {
+          case "nik":
+            return staff!.match(unit, { nik: value });
+          case "nip":
+            return staff!.match(unit, { nip: value });
+          case "nuptk":
+            return staff!.match(unit, { nuptk: value });
+          case "email":
+            return staff!.match(unit, { email: value });
+        }
       }
       key.current ||= crypto.randomUUID();
       await staff!.write(unit, change(data, editor, action, match), key.current);

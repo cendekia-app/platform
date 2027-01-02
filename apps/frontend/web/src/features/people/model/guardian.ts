@@ -93,8 +93,8 @@ export function newGuardian(c: Contact, link: FirstLink, ack: boolean): CreateGu
 }
 
 /** Only what changed. An emptied phone or email is cleared; an empty NIK means "keep it", because it is never shown. */
-export function contactChanges(c: Contact, data: Guardian): UpdateGuardianRequest {
-  const patch: UpdateGuardianRequest = {};
+export function contactChanges(c: Contact, data: Guardian) {
+  const patch: Partial<UpdateGuardianRequest> = {};
   if (c.fullName.trim() !== data.fullName) patch.fullName = c.fullName.trim();
   if (c.nik.trim()) patch.nik = c.nik.trim();
   const phone = c.phone ? phoneNumber(c.phone) : "";

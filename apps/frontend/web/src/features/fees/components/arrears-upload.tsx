@@ -46,12 +46,23 @@ export function ArrearsUpload({
     setBusy(true);
     try {
       const table = await readTable(file).catch(() => undefined);
-      if (!table) return setFailure(m.fee_sheet_unreadable());
+      if (!table) {
+        setFailure(m.fee_sheet_unreadable());
+        return;
+      }
       const sheet = readArrears(table, cutoff);
-      if (sheet.problems.length) return setProblems(sheet.problems);
-      if (!sheet.debts.length) return setFailure(m.fee_sheet_empty());
-      if (sheet.debts.length > room)
-        return setFailure(m.fee_sheet_full({ count: sheet.debts.length, room, most: mostArrears }));
+      if (sheet.problems.length) {
+        setProblems(sheet.problems);
+        return;
+      }
+      if (!sheet.debts.length) {
+        setFailure(m.fee_sheet_empty());
+        return;
+      }
+      if (sheet.debts.length > room) {
+        setFailure(m.fee_sheet_full({ count: sheet.debts.length, room, most: mostArrears }));
+        return;
+      }
       const people = await studentsByNis(
         unit,
         sheet.debts.map(({ nis }) => nis),
@@ -68,7 +79,10 @@ export function ArrearsUpload({
         else return [{ ...debt, person }];
         return [];
       });
-      if (wrong.length) return setProblems(wrong);
+      if (wrong.length) {
+        setProblems(wrong);
+        return;
+      }
       onAdd(found);
       toast.success(m.fee_sheet_added({ count: found.length }));
     } catch (error) {

@@ -35,7 +35,7 @@ export function parsePeriod(
     }
     case "editGrade": {
       const body = UpdateGradeLevelBody.safeParse({ name, position });
-      return body.success ? { ...editor, body: body.data } : "invalid";
+      return body.success ? { ...editor, body: { name, position } } : "invalid";
     }
     case "year": {
       return newYear(name, dates, key);
@@ -43,13 +43,13 @@ export function parsePeriod(
     case "editYear": {
       const body = UpdateSchoolYearBody.safeParse(period);
       return body.success && period.startsOn <= period.endsOn
-        ? { ...editor, body: body.data }
+        ? { ...editor, body: period }
         : "invalid";
     }
     case "semester": {
       const body = UpdateSemesterBody.safeParse(period);
       return body.success && period.startsOn <= period.endsOn
-        ? { ...editor, body: body.data }
+        ? { ...editor, body: period }
         : "invalid";
     }
     default:

@@ -70,9 +70,13 @@ export function GuardianPinEntry({ unit, guardian, reset, close }: Props) {
   function submit() {
     if (digits.length < PIN_LENGTH || request.current) return;
     if (step === "first") {
-      if (easyPin(digits)) return restart("first", m.family_pin_simple());
+      if (easyPin(digits)) {
+        restart("first", m.family_pin_simple());
+        return;
+      }
       setFirst(digits);
-      return show("second");
+      show("second");
+      return;
     }
     if (digits === first) send(first, digits, check);
     else restart("first", m.family_pin_mismatch());

@@ -47,6 +47,6 @@ describe("Popover", () => {
     const outside = screen.getByText("Daftar setoran");
     fireEvent.pointerDown(outside, { button: 0 });
     fireEvent.click(outside);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });

@@ -43,7 +43,10 @@ function useDecision(unit: string, item: ApprovalItem, onHold: Props["onHold"]) 
   const reject = () => {
     const text = reason.trim();
     setShort(text.length < minReason);
-    if (text.length < minReason) return field.current?.focus();
+    if (text.length < minReason) {
+      field.current?.focus();
+      return;
+    }
     asked.current = "rejected";
     write.send(
       (headers) => approvals.decide(item, { approve: false, reason: text }, headers),

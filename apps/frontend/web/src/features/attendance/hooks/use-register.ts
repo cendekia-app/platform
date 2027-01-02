@@ -79,12 +79,24 @@ export function useRegister(
   function submit() {
     if (locked) return;
     const marks = marksOf(data.pupils, shown);
-    if (!marks) return setProblem("missing");
+    if (!marks) {
+      setProblem("missing");
+      return;
+    }
     const body = { classGroupId: classGroup, day, basis: data.basis, marks };
     const key = crypto.randomUUID();
-    if (!data.accepted) return submission.mutate({ key, body });
-    if (!changed) return setProblem("unchanged");
-    if (!reason) return setProblem("reason");
+    if (!data.accepted) {
+      submission.mutate({ key, body });
+      return;
+    }
+    if (!changed) {
+      setProblem("unchanged");
+      return;
+    }
+    if (!reason) {
+      setProblem("reason");
+      return;
+    }
     const { id, version } = data.accepted;
     submission.mutate({ key, body, register: { id, version }, reason });
   }

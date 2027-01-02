@@ -258,7 +258,10 @@ function EditCell<T>({
   }, [editing]);
   const commit = () => {
     const problem = edit.validate?.(draft, row) ?? null;
-    if (problem) return setError(problem);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     if (draft !== shown) edit.onSave(row, draft);
     setEditing(false);
   };
