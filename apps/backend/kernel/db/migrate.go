@@ -12,7 +12,8 @@ import (
 
 // Migrate applies the goose migrations in migrations to schema. Each module
 // keeps its own version table (<schema>.goose_db_version), so modules migrate
-// independently and can later move to their own database.
+// independently and can later move to their own database. It refuses a connection
+// that does not honour the search_path it asks for.
 func Migrate(ctx context.Context, url, schema string, migrations fs.FS) error {
 	if err := createSchema(ctx, url, schema); err != nil {
 		return err
@@ -23,7 +24,7 @@ func Migrate(ctx context.Context, url, schema string, migrations fs.FS) error {
 	}
 	// Unqualified names in migrations land in the module's own schema.
 	cfg.RuntimeParams["search_path"] = schema
-	conn := stdlib.OpenDB(*cfg)
+	conn := stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(requireSchema(schema)))
 	defer func() { _ = conn.Close() }()
 
 	provider, err := goose.NewProvider(goose.DialectPostgres, conn, migrations,
@@ -36,6 +37,22 @@ func Migrate(ctx context.Context, url, schema string, migrations fs.FS) error {
 		return fmt.Errorf("migrate %s: up: %w", schema, err)
 	}
 	return nil
+}
+
+// requireSchema fails a new connection whose unqualified names would not land in
+// schema. A connection pooler can drop search_path without an error, and the
+// migrations would then create their objects in public.
+func requireSchema(schema string) func(context.Context, *pgx.Conn) error {
+	return func(ctx context.Context, conn *pgx.Conn) error {
+		var current string
+		if err := conn.QueryRow(ctx, "SELECT coalesce(current_schema(), '')").Scan(&current); err != nil {
+			return fmt.Errorf("read current schema: %w", err)
+		}
+		if current != schema {
+			return fmt.Errorf("the connection ignored search_path=%s (current schema %q): use a direct database URL, not a pooled one", schema, current)
+		}
+		return nil
+	}
 }
 
 func createSchema(ctx context.Context, url, schema string) error {

@@ -135,6 +135,17 @@ two api instances stay well within the direct connection limit.
 
    Check: the execution succeeds. If it fails, read its log in Cloud Run.
 
+   - `the connection ignored search_path`: the `owner-database-url` secret is not a direct connection string. Add a new
+     version of it with the host without `-pooler`, then run the job again.
+   - To run a fixed commit, build it (step 4), then point the existing job at the image. OpenTofu does not change the
+     image of a job that already exists:
+
+     ```sh
+     image=$(../infra/scripts/build-image.sh "$commit")
+     gcloud run jobs update cendekia-staging-migrate --project cendekia-dev --region asia-southeast1 --image "$image"
+     gcloud run jobs execute cendekia-staging-migrate --project cendekia-dev --region asia-southeast1 --wait
+     ```
+
 6. Create the login roles with SQL, never in the Neon console, and store their URLs (direct host).
 
    ```sh
