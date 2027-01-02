@@ -84,6 +84,41 @@ for (const width of [320, 390]) {
   }
 }
 
+test.describe("AC-020: enlarged touch targets", () => {
+  test.use({ hasTouch: true });
+  test("keeps the controls reachable and search separate from theme", async ({ page }) => {
+    await page.goto("/");
+    const header = page.getByRole("banner");
+    const search = header.getByRole("button", { name: "Cari", exact: true });
+    await expect(search).toBeVisible();
+    for (const [width, size] of [
+      [320, "17px"],
+      [360, "125%"],
+      [360, "200%"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.locator("html").evaluate((root, z) => (root.style.fontSize = z), size);
+      const safe = await header.getByRole("button").evaluateAll((buttons) =>
+        buttons.every((button) => {
+          const rect = button.getBoundingClientRect();
+          return (
+            rect.width >= 44 &&
+            rect.height >= 44 &&
+            rect.left >= 0 &&
+            rect.right <= innerWidth &&
+            [rect.left + 3, rect.right - 3].every(
+              (x) =>
+                document.elementFromPoint(x, rect.top + rect.height / 2)?.closest("button") ===
+                button,
+            )
+          );
+        }),
+      );
+      expect(safe, `${width} at ${size}`).toBe(true);
+    }
+  });
+});
+
 test("AC-020: larger text keeps every mobile header control inside the viewport", async ({
   page,
 }) => {

@@ -17,11 +17,11 @@ export function ClassScopeSelect() {
 }
 
 /** On a phone the top bar has no room for a readable choice, so it takes its own row above the page. */
-export function PhoneClassScope() {
+export function PhoneClassScope({ inline = false }: { inline?: boolean }) {
   const scope = useScopeSelector();
   if (!scope.showSelector || scope.selected === null) return null;
   return (
-    <div className="px-4 pt-3 sm:hidden">
+    <div className={inline ? "min-w-0 flex-1 basis-32 sm:hidden" : "px-4 pt-3 sm:hidden"}>
       <ScopeSelect scope={scope} className="w-full" />
     </div>
   );

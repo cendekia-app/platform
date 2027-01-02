@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AttendancePage } from "~/features/attendance";
-import { useCanDecide, useReadPermission, useScopeUnit } from "~/features/shell";
+import { PhoneClassScope, useCanDecide, useReadPermission, useScopeUnit } from "~/features/shell";
 
 const route = "/attendance/students";
 
@@ -18,6 +18,6 @@ function AttendanceRoute() {
     request: useCanDecide(route, "attendance.correction_request.create"),
     decide: useCanDecide(route, "attendance.correction_request.decide"),
   };
-  return <AttendancePage unit={useScopeUnit()} can={can} />;
+  return <AttendancePage unit={useScopeUnit()} can={can} phoneScope={<PhoneClassScope inline />} />;
 }
 export const Route = createFileRoute("/attendance/students")({ component: AttendanceRoute });
