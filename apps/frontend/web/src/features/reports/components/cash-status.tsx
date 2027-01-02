@@ -1,5 +1,4 @@
-import { ApiError } from "@cendekia/api-client";
-import { getReconciliationSummary, type ReconciliationSummary } from "@cendekia/api-client/finance";
+import type { ReconciliationSummary } from "@cendekia/api-client/finance";
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
@@ -14,36 +13,34 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
+import { figureKey } from "~/components/dashboard/figures";
 import { Money } from "~/components/dashboard/money";
 import { useActiveUnit } from "~/hooks";
 
+import { savingsFigure } from "../hooks/savings-figure";
 import { LedgerStatus } from "./ledger-status";
 import { ReportDownload } from "./report-download";
 import { CloseBadge, day, money, nextActor, Wait } from "./report-parts";
 
 const scales = <ScalesIcon />;
 
-function useCashStatus(date: string) {
-  const [unit] = useActiveUnit();
+function useCashStatus(unit: string | null, date: string) {
+  const { key, load } = savingsFigure(date);
   const query = useQuery({
-    queryKey: ["cash-status", unit, date],
-    queryFn: async () => {
-      const result = await getReconciliationSummary({ date });
-      if (result.status !== 200) throw new Error();
-      return result.data;
-    },
-    retry: (count, error) => !(error instanceof ApiError) && count < 2,
+    queryKey: figureKey(unit ?? "", key),
+    queryFn: () => load(unit ?? ""),
+    enabled: !!unit,
+    select: (result) => result?.summary ?? null,
   });
   // No day has been locked yet: the normal state of a school in its first days, not a failure.
-  const none = query.error instanceof ApiError && query.error.status === 409;
+  const none = query.isSuccess && query.data === null;
   return { query, none };
 }
 
 /** Cash against the books, in one card on the home page. Opens the full reconciliation. */
-export function CashStatus() {
-  const [today] = useState(() => formatIsoDate(new Date()));
-  const { query, none } = useCashStatus(today);
-  const status = query.data;
+export function CashStatus({ unit, today }: { unit: string; today: string }) {
+  const { query, none } = useCashStatus(unit, today);
+  const status = query.isSuccess ? query.data : null;
   if (!status && !none)
     return query.isError ? (
       <ErrorState title={m.sr_error()} onRetry={() => void query.refetch()} />
@@ -52,20 +49,18 @@ export function CashStatus() {
     );
   return (
     <Card>
-      <CardHeader
-        icon={scales}
-        title={m.sr_recon()}
-        actions={
-          <Link
-            to="/bookkeeping/reconciliation"
-            search={true}
-            className="inline-flex min-h-9 items-center gap-1 rounded-md px-1 text-sm font-medium text-primary outline-none hover:underline focus-visible:shadow-focus pointer-coarse:min-h-11"
-          >
-            {m.sr_open()}
-            <CaretRightIcon aria-hidden className="size-4" />
-          </Link>
-        }
-      />
+      <Link
+        to="/bookkeeping/reconciliation"
+        search={true}
+        title={m.sr_open()}
+        className="block rounded-xl outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <CardHeader
+          icon={scales}
+          title={m.sr_recon()}
+          actions={<CaretRightIcon aria-hidden className="size-5 text-primary" />}
+        />
+      </Link>
       {status ? (
         <>
           <dl className="mx-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border">
@@ -73,7 +68,7 @@ export function CashStatus() {
             <Difference label={m.sr_books()} amount={status.differenceAmount} />
           </dl>
           <p className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm text-muted-foreground">
-            <CloseBadge status={status.closeStatus} />
+            {status.closeStatus !== "locked" && <CloseBadge status={status.closeStatus} />}
             <span>{m.sr_locked_through({ date: day(status.asOfDate) })}</span>
             {nextActor(status) && <span>{nextActor(status)}</span>}
           </p>
@@ -128,8 +123,9 @@ function Reconciliation({
   onDate: (date: string) => void;
   canExport: boolean;
 }) {
-  const { query, none } = useCashStatus(date);
-  const status = query.data;
+  const [unit] = useActiveUnit();
+  const { query, none } = useCashStatus(unit, date);
+  const status = query.isSuccess ? query.data : null;
   const checks = <LedgerStatus detail allowed />;
   return (
     <>

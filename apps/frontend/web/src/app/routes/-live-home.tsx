@@ -1,4 +1,6 @@
+import { formatIsoDate } from "@cendekia/i18n";
 import { Block, Page } from "@cendekia/ui/components/page";
+import { useState } from "react";
 
 import { LatestAnnouncements } from "~/features/announcements";
 import { ApprovalsLink, DashboardHeader } from "~/features/dashboards";
@@ -37,23 +39,25 @@ export function LiveFoundationHome({ person }: { person: NonNullable<Home>["pers
 
 /** Beranda of a school, read from the API. */
 export function LiveSchoolHome({ unit, home }: { unit: string; home: Home }) {
+  const [today] = useState(() => formatIsoDate(new Date()));
   const offered = useIsOffered("/messaging/announcements");
   const reads = useReadPermission("communication.announcement.read");
   const approvals = useApprovalTopics();
+  const reconciliation = useIsOffered("/bookkeeping/reconciliation");
   const canReadLedger = !!home?.canReadLedger;
   return (
     <Page>
       <DashboardHeader person={home?.person ?? null}>
         {home?.leads && home.approvalsRoute && <ApprovalsLink route={home.approvalsRoute} />}
       </DashboardHeader>
-      <SchoolToday unit={unit} />
+      <SchoolToday unit={unit} today={today} />
       <Block className="flex flex-wrap gap-3 *:grow *:basis-84 empty:hidden @5xl:*:basis-3/10">
         <Waiting key={unit} unit={unit} more={approvals} preview />
         <SchoolActivities unit={unit} />
         {offered && reads && <LatestAnnouncements unit={unit} />}
         {canReadLedger && (
           <div className="flex min-w-0 flex-col gap-3 *:first:grow empty:hidden">
-            {home?.leads && <CashStatus />}
+            {reconciliation && <CashStatus unit={unit} today={today} />}
             <LedgerStatus allowed={canReadLedger} />
           </div>
         )}

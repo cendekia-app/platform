@@ -1,19 +1,23 @@
 import { ApiError } from "@cendekia/api-client";
 import { getReconciliationSummary } from "@cendekia/api-client/finance";
-import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
-import { json } from "~/api/desk-requests";
+import { uncachedJson } from "~/api/unit-requests";
+
+export function savingsFigure(date: string) {
+  return {
+    key: ["cash", "held", date] as const,
+    load: (unit: string) => loadSavings(unit, date),
+  };
+}
 
 /** What the school holds for its pupils at the last closed day. Null before the first one. */
-export async function savingsFigure(unit: string) {
+async function loadSavings(unit: string, date: string) {
   try {
-    const { data, status } = await getReconciliationSummary(
-      { date: formatIsoDate(new Date()) },
-      json(unit),
-    );
+    const { data, status } = await getReconciliationSummary({ date }, uncachedJson(unit));
     if (status !== 200) throw new Error("getReconciliationSummary");
     return {
+      summary: data,
       money: data.studentSavingsTotal,
       facts: [
         { label: m.sr_safe(), money: data.safeBalance },
