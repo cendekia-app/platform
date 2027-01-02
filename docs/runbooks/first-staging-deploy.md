@@ -26,8 +26,8 @@ It also adds records to the `cendekia.app` DNS zone.
 - [ ] Cloudflare: an API token with R2 and Pages rights (`CLOUDFLARE_API_TOKEN`) and the account ID.
 - [ ] Clerk: a staging instance of its own (`sk_test_`, `pk_test_`). The backend refuses `sk_live_` outside production.
 - [ ] A state passphrase of at least 16 characters (`TF_VAR_state_passphrase`), in your password manager.
-- [ ] Tools: `gcloud`, OpenTofu (version in `.tool-versions`), `psql`, Node and pnpm. Cloud Shell works; nothing is pushed
-      with Docker.
+- [ ] Tools: `gcloud`, OpenTofu (version in `.tool-versions`), `psql`, and Node, pnpm and Go (versions in `.tool-versions`; the
+      web build generates its API client from the Go code). Cloud Shell works; nothing is pushed with Docker.
 - [ ] A clean checkout of a pushed commit whose CI is green.
 
 ## Limits of this environment
@@ -36,6 +36,8 @@ It also adds records to the `cendekia.app` DNS zone.
   reaction to another's event does not happen.
 - No email provider exists outside `local`, so invitation and notification emails are never sent.
 - The scheduled jobs (backup, reconcile, restore drill) are not created.
+- **Nobody can see school data after signing in.** These steps create no account for a Clerk user, invitations are not
+  emailed, and the console is not deployed. This deploy proves the services run and reach each other, not the product.
 - Cloudflare Access protects the web app's hostnames, not the api. `api-staging.cendekia.app` and the api's `run.app`
   URL are public. The api's own sign-in and permissions are what guard it.
 - Cloud Run domain mapping, used for the api's domain, is a Google preview feature with limited availability.
@@ -43,8 +45,9 @@ It also adds records to the `cendekia.app` DNS zone.
 ## Steps
 
 Use Neon's **direct** connection strings everywhere (the host without `-pooler`). Neon recommends them for migrations,
-and lists `search_path`, which every backend pool sends at connect, as unsupported on pooled connections. Staging's
-two api instances stay well within the direct connection limit.
+and lists `search_path`, which every backend pool sends at connect, as unsupported on pooled connections. Each module
+has its own pool of up to 4 connections per api instance, opened when first used, so heavy use could pass Neon's limit
+(112 on a 0.25 CU compute). A rehearsal by one person stays far below it; load test before relying on more.
 
 1. Create the foundations, without the api or the job.
 
@@ -138,13 +141,15 @@ two api instances stay well within the direct connection limit.
    - `unsupported startup parameter in options: search_path`: the `owner-database-url` secret uses the pooled host. Add
      a new version of it with the host without `-pooler`, then run the job again.
    - `the connection ignored search_path`: something between the job and Postgres dropped the `options` parameter that
-     carries `search_path`. Nothing was created; keep the log and stop. (Neon's proxy drops a `search_path` parameter
-     sent on its own, direct hosts included, which is why the backend sends it in `options`.)
+     carries `search_path`. No migration ran in the schema it names, though the empty schema may now exist and a later
+     run reuses it. Keep the log and stop. (Neon's proxy drops a `search_path` parameter sent on its own, direct hosts
+     included, which is why the backend sends it in `options`.)
    - To run a fixed commit, build it (step 4), then point the existing job at the image. OpenTofu does not change the
      image of a job that already exists:
 
      ```sh
-     image=$(../infra/scripts/build-image.sh "$commit")
+     commit=$(git rev-parse HEAD)   # on the fixed, pushed commit
+     image=$("$(git rev-parse --show-toplevel)"/infra/scripts/build-image.sh "$commit")
      gcloud run jobs update cendekia-staging-migrate --project cendekia-dev --region asia-southeast1 --image "$image"
      gcloud run jobs execute cendekia-staging-migrate --project cendekia-dev --region asia-southeast1 --wait
      ```
@@ -212,18 +217,23 @@ two api instances stay well within the direct connection limit.
 12. Publish the web app from the same commit.
 
     ```sh
+    pnpm install --frozen-lockfile
     VITE_APP_ENV=staging VITE_API_URL=https://api-staging.cendekia.app VITE_CLERK_PUBLISHABLE_KEY='<pk_test_ key>' \
-      VITE_APP_VERSION='<version>' pnpm nx run web:build
+      VITE_APP_VERSION='<version>' pnpm nx run web:build --skip-nx-cache
     npx wrangler pages deploy apps/frontend/web/dist --project-name cendekia-staging-web --branch main
     ```
 
-    Check: the project's `pages.dev` address shows the Access page.
+    `--skip-nx-cache` matters: the `VITE_*` values are not part of Nx's cache key, so without it an earlier build with
+    other values is reused.
+
+    Check: `grep -l api-staging.cendekia.app apps/frontend/web/dist/assets/*.js` lists a file, and the project's
+    `pages.dev` address shows the Access page.
 
 13. Add `staging.cendekia.app` as the Pages project's custom domain. When it is active, add a self-hosted Access
     application for that hostname. Add them in this order: Pages refuses a domain that already has an Access policy.
 
-    Check: in a private window, `https://staging.cendekia.app` shows the Access page, then the sign-in page, and the
-    signed-in app loads its data.
+    Check: in a private window, `https://staging.cendekia.app` shows the Access page, then the sign-in page. School data
+    does not load (see [Limits](#limits-of-this-environment)).
 
 ## Verify
 
