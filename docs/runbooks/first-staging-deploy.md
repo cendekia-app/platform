@@ -166,7 +166,14 @@ has its own pool of up to 4 connections per api instance, opened when first used
    Check: `psql '<owner URL>' -c "select rolname, rolbypassrls from pg_roles where rolname in ('cendekia_api','cendekia_console_login')"`
    shows both with `f`.
 
-7. [Mark the environment database](mark-environment-database.md) as `staging`.
+7. Mark the database as `staging`, as the owner ([details](mark-environment-database.md)). The marker is the database
+   comment; the seed job refuses to run without it.
+
+   ```sh
+   psql '<owner URL>' -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE cendekia IS 'cendekia.environment=staging';"
+   ```
+
+   Check: psql prints `COMMENT`.
 
 8. Create the api service.
 

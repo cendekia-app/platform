@@ -58,7 +58,7 @@ func (s *Server) Migrate(t testing.TB, ownerURL string, modules ...fx.Option) {
 }
 
 // untouched reports whether nothing has used d yet: no connection from its
-// owner pool, no schema and no database setting that a copy would lose.
+// owner pool, no schema and no database setting or comment that a copy would lose.
 func (d *Database) untouched(ctx context.Context) (bool, error) {
 	if d.Owner.Stat().NewConnsCount() > 0 {
 		return false, nil
@@ -72,6 +72,7 @@ func (d *Database) untouched(ctx context.Context) (bool, error) {
 	err = conn.QueryRow(ctx, `SELECT NOT EXISTS (SELECT FROM pg_namespace WHERE nspname NOT LIKE 'pg\_%' AND nspname NOT IN ('information_schema','public'))
  AND NOT EXISTS (SELECT FROM pg_class WHERE relnamespace='public'::regnamespace)
  AND NOT EXISTS (SELECT FROM pg_db_role_setting s JOIN pg_database b ON b.oid=s.setdatabase WHERE b.datname=current_database())
+ AND NOT EXISTS (SELECT FROM pg_database WHERE datname=current_database() AND shobj_description(oid,'pg_database') IS NOT NULL)
  AND NOT EXISTS (SELECT FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid())`).Scan(&ok)
 	if err != nil {
 		return false, fmt.Errorf("testpg: inspect %s: %w", d.Name, err)

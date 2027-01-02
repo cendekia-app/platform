@@ -1,6 +1,6 @@
 # Mark a provisioned environment database
 
-- Purpose: Set the database-level `cendekia.environment` marker so `job seed` permits seeding non-production databases and refuses production or mismatched databases.
+- Purpose: Set the database's `cendekia.environment` marker, its database comment, so `job seed` permits seeding non-production databases and refuses production or mismatched databases.
 - When to use: Once when provisioning a new `development` or `staging` Neon database (never on `production`).
 - Environments: development | staging
 - Owner: Fariz
@@ -8,7 +8,7 @@
 
 ## Impact
 
-Metadata update only (`ALTER DATABASE`). No table locks, no downtime, and existing connections see the catalog setting immediately for seeder verification (`pg_db_role_setting`).
+Metadata update only (`COMMENT ON DATABASE`). No table locks and no downtime. It replaces any comment the database already has. A custom database setting is not used: setting one needs superuser rights, which a Neon owner does not have.
 
 ## Before you start
 
@@ -23,20 +23,20 @@ Metadata update only (`ALTER DATABASE`). No table locks, no downtime, and existi
 2. Set `cendekia.environment` to match the target environment (`development` or `staging`):
 
    ```sh
-   psql "<OWNER_DATABASE_URL>" -v ON_ERROR_STOP=1 -c "ALTER DATABASE cendekia SET cendekia.environment = '<development|staging>';"
+   psql "<OWNER_DATABASE_URL>" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE cendekia IS 'cendekia.environment=<development|staging>';"
    ```
 
-   Check: `psql` prints `ALTER DATABASE` and exits `0`.
+   Check: `psql` prints `COMMENT` and exits `0`.
 
 ## Verify
 
-Query the database catalog setting directly (matching the check in `apps/backend/cmd/job/seed_env.go`):
+Query the catalog directly (matching the check in `apps/backend/cmd/job/seed_env.go`):
 
 ```sh
-psql "<OWNER_DATABASE_URL>" -c "SELECT d.datname, s.setconfig FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase WHERE d.datname = current_database() AND s.setrole = 0;"
+psql "<OWNER_DATABASE_URL>" -c "SELECT datname, shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database();"
 ```
 
-Confirm `setconfig` contains an exact match for the intended target environment:
+Confirm the comment is an exact match for the intended target environment:
 
 - `cendekia.environment=development` for `development`
 - `cendekia.environment=staging` for `staging`
@@ -48,12 +48,12 @@ Do not proceed if the displayed marker belongs to another environment.
 Remove the marker if a non-production database must stop accepting seeds:
 
 ```sh
-psql "<OWNER_DATABASE_URL>" -v ON_ERROR_STOP=1 -c "ALTER DATABASE cendekia RESET cendekia.environment;"
+psql "<OWNER_DATABASE_URL>" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE cendekia IS NULL;"
 ```
 
 ## Escalation
 
-If `ALTER DATABASE` fails with a permission error, verify you are connecting as the Neon database owner (`cendekia_owner`) and check the Neon project settings with the platform owner.
+If `COMMENT ON DATABASE` fails with a permission error, verify you are connecting as the Neon database owner (`cendekia_owner`) and check the Neon project settings with the platform owner.
 
 ## References
 

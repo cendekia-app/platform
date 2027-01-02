@@ -20,7 +20,7 @@ func TestSavingsBrowser(t *testing.T) {
 	d := pg.NewDatabase(t)
 	owner := []string{"DATABASE_URL=" + d.OwnerURL}
 	job(t, owner, "migrate")
-	if _, err := d.Owner.Exec(ctx, "ALTER DATABASE "+pgx.Identifier{d.Name}.Sanitize()+" SET cendekia.environment = 'local'"); err != nil {
+	if _, err := d.Owner.Exec(ctx, "COMMENT ON DATABASE "+pgx.Identifier{d.Name}.Sanitize()+" IS 'cendekia.environment=local'"); err != nil {
 		t.Fatal(err)
 	}
 	job(t, owner, "seed")

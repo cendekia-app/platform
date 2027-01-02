@@ -13,7 +13,7 @@
    gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="backup" AND jsonPayload.msg="backup-complete"' --project=<production-project> --freshness=48h --limit=3
    ```
 
-2. Check the direct Neon endpoint, database marker `cendekia.environment=production`, backup role, public recipient, image digest and R2 access in the job configuration. Keep secrets in Secret Manager. If the database is healthy, correct the configuration and retry once.
+2. Check the direct Neon endpoint, database comment `cendekia.environment=production`, backup role, public recipient, image digest and R2 access in the job configuration. Keep secrets in Secret Manager. If the database is healthy, correct the configuration and retry once.
 
    ```sh
    gcloud run jobs execute backup --project=<production-project> --region=<region> --wait
@@ -26,7 +26,9 @@ Both archive jobs require a direct URL with `sslmode=verify-full` and the system
 database names and distinct non-owner logins. The backup login needs BYPASSRLS and only the inherited
 `pg_read_all_data` role, with no write grants. The drill login needs BYPASSRLS and CREATEDB with no memberships.
 Revoke PUBLIC CONNECT on the serving database after granting CONNECT explicitly to approved service and backup
-logins. Confirm the drill login cannot connect. Both databases must carry the production marker.
+logins. Confirm the drill login cannot connect. Both databases must carry the production marker, set by each database's owner
+with `COMMENT ON DATABASE <name> IS 'cendekia.environment=production';`. A setting made with `ALTER DATABASE` is no
+longer read.
 
 Fariz owns updates to the pinned PostgreSQL image in `apps/backend/Dockerfile`. Verify each client and library
 against `/usr/share/cendekia/postgres-clients.tsv` in the final image. Its columns are path, package, version and
@@ -58,7 +60,7 @@ package database. The extra CI step awaits approval.
    psql -X -v ON_ERROR_STOP=1 -d "$MAINTENANCE_DATABASE" -v target="$target" <<'SQL'
    CREATE DATABASE :"target" TEMPLATE template0 ALLOW_CONNECTIONS false;
    REVOKE CONNECT ON DATABASE :"target" FROM PUBLIC;
-   ALTER DATABASE :"target" SET cendekia.environment = 'production';
+   COMMENT ON DATABASE :"target" IS 'cendekia.environment=production';
    SELECT 1 / (EXISTS (
      SELECT FROM pg_database d WHERE d.datname=:'target' AND NOT datallowconn
        AND datdba=current_user::regrole
@@ -72,10 +74,10 @@ package database. The extra CI step awaits approval.
    SQL
    age -d -i "$IDENTITY_FILE" dump.age | pg_restore --exit-on-error --dbname="$target"
    psql -X -d "$target" -c 'SELECT current_database(), current_user'
-   psql -X -v ON_ERROR_STOP=1 -d "$target" -c 'SHOW cendekia.environment'
+   psql -X -v ON_ERROR_STOP=1 -d "$target" -c "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()"
    ```
 
-4. Require the marker to read `production`. Check the database-level setting again before switching traffic. Compare each table count and goose version with the manifest before running ledger checks. Confirm zero reconciliation differences and no failed units. Check ownership, RLS and tenant isolation, reapply [identifier purges](purge-identifiers.md) and erasures since the recovery point, and review queued notifications and outbox replays before enabling any delivery. Escalate a mismatch to Fariz. Keep the restored database isolated.
+4. Require the marker to read `cendekia.environment=production`. Check the database comment again before switching traffic. Compare each table count and goose version with the manifest before running ledger checks. Confirm zero reconciliation differences and no failed units. Check ownership, RLS and tenant isolation, reapply [identifier purges](purge-identifiers.md) and erasures since the recovery point, and review queued notifications and outbox replays before enabling any delivery. Escalate a mismatch to Fariz. Keep the restored database isolated.
 
 ## Verify and roll back
 
