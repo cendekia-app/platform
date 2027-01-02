@@ -7,6 +7,7 @@ import { useMediaQuery } from "~/hooks/use-media-query";
 
 import { ClassScopeProvider } from "../hooks/use-class-scope";
 import { useConversation } from "../hooks/use-conversation";
+import { useCurrentRoute } from "../hooks/use-current-route";
 import { ShellProvider, useShell } from "../hooks/use-shell";
 import { AssistantSlot } from "./assistant-slot";
 import { PhoneClassScope } from "./class-scope-select";
@@ -41,6 +42,7 @@ function focusStart(page: HTMLElement) {
 function ShellFrame({ children }: { children: ReactNode }) {
   const { sidebar, assistantOpen, setAssistantOpen, focusBeranda, finishBeranda } = useShell();
   const main = useRef<HTMLElement>(null);
+  const route = useCurrentRoute();
   useEffect(() => scrollStop(main.current), []);
   useEffect(() => {
     if (!focusBeranda || !main.current) return;
@@ -75,7 +77,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               tabIndex={-1}
               className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
-              <PhoneClassScope />
+              {route !== "/attendance/students" && <PhoneClassScope />}
               <div className="flex flex-1 flex-col p-4 sm:p-6">
                 <RouteGate>{children}</RouteGate>
               </div>

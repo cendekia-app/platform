@@ -44,7 +44,7 @@ export function SiteHeader() {
   const dark = theme.theme === "dark";
   return (
     <div className="@container/header min-w-0 shrink-0">
-      <header className="flex h-header items-center gap-1 px-3 sm:gap-2 sm:pr-4 lg:pl-2 @max-sm/header:gap-0.5 @max-sm/header:px-1 @max-[19.75rem]/header:h-auto @max-[19.75rem]/header:min-h-header @max-[19.75rem]/header:flex-wrap @max-[19.75rem]/header:py-1 @max-[19.75rem]/header:[&>nav]:basis-1/2">
+      <header className="flex h-header items-center gap-1 px-3 sm:gap-2 sm:pr-4 lg:pl-2 @max-sm/header:gap-0.5 @max-sm/header:px-1 @max-[19.75rem]/header:h-auto @max-[19.75rem]/header:min-h-header @max-[19.75rem]/header:flex-wrap @max-[19.75rem]/header:py-1 @max-[19.75rem]/header:pointer-coarse:[&_button]:min-h-11 @max-[19.75rem]/header:pointer-coarse:[&_button]:min-w-11 @max-[14rem]/header:pointer-coarse:[&_button]:min-h-8 @max-[14rem]/header:pointer-coarse:[&_button]:min-w-8 @max-[19.75rem]/header:pointer-coarse:[&>button]:after:h-full @max-[19.75rem]/header:pointer-coarse:[&>button]:after:min-w-full @max-[19.75rem]/header:[&>nav]:basis-1/2">
         <MobileNav />
         <Tooltip content={fold} shortcut={format("Mod+B")} side="bottom">
           <Button
@@ -64,16 +64,16 @@ export function SiteHeader() {
         <LensSwitcher />
         <ClassScopeSelect />
 
-        <div className="flex-1" />
+        <div className="flex-1 @max-[19.75rem]/header:hidden" />
 
-        <div className="flex shrink-0 items-center gap-0.5 pointer-coarse:mr-1.5">
+        <div className="flex shrink-0 items-center gap-0.5 @max-[19.75rem]/header:ml-auto pointer-coarse:mr-1.5 @max-[19.75rem]/header:[&>button]:size-8 @max-[19.75rem]/header:[&>button]:after:inset-0 @max-[19.75rem]/header:[&>button]:after:translate-x-0">
           <CommandPalette />
           <Tooltip content={dark ? m.shell_theme_light() : m.shell_theme_dark()} side="bottom">
             <Button
               variant="ghost"
               size="icon"
               // The coarse target fills the rounded corners and stays clear of the bell.
-              className="pointer-coarse:me-1.5 pointer-coarse:size-11 pointer-coarse:after:top-0 pointer-coarse:after:h-full pointer-coarse:after:translate-y-0"
+              className="pointer-coarse:me-1.5 pointer-coarse:size-11 pointer-coarse:after:top-0 pointer-coarse:after:h-full pointer-coarse:after:min-w-full pointer-coarse:after:translate-y-0"
               onClick={theme.toggle}
               aria-label={dark ? m.shell_to_light() : m.shell_to_dark()}
             >

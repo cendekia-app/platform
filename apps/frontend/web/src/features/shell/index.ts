@@ -1,5 +1,6 @@
 // The app frame: rail, sidebar, header with the workspace scope and the lens, and the unit passed to every API call.
 export { AppShell } from "./components/app-shell";
+export { PhoneClassScope } from "./components/class-scope-select";
 export { pageLabel } from "./model/page-label";
 export { shellApi, authenticatedShell } from "./hooks/shell-api";
 export { peopleFinderApi } from "./hooks/people-finder-api";

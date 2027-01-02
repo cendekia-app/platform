@@ -9,6 +9,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
@@ -48,7 +49,15 @@ const tabsFor = (can: Can) =>
  * what waits for review sit beside it; an operator has the semester recap alone. The day and the open class live in the
  * URL, so back, reload and a shared link all work.
  */
-export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; can: Can }) {
+export function AttendancePage({
+  unit: scopeUnit,
+  can,
+  phoneScope,
+}: {
+  unit: string | null;
+  can: Can;
+  phoneScope?: ReactNode;
+}) {
   const page = useHeldView(scopeUnit);
   const { unit, tanggal, kelas: open, tampilan } = page.shown;
   const tabs = tabsFor(can);
@@ -63,24 +72,27 @@ export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; 
     refetchOnWindowFocus: false,
   });
   return (
-    <Page className="max-sm:gap-2 [&_[data-slot=page-header]_span]:min-w-0">
+    <Page className="max-sm:gap-2 max-sm:[&_[data-slot=page-header]_h1]:w-full max-sm:[&_[data-slot=page-header]_h1+div]:w-full max-sm:[&_[data-slot=page-header]_h1+div>span]:w-full [&_[data-slot=page-header]_span]:min-w-0">
       <LeaveGuard active={page.held} moved={page.moved} onStay={page.stay} onLeave={page.leave} />
       <PageHeader
         title={m.presence_title()}
-        // Beside the title, not below it: on a phone that row belongs to the pupils.
         meta={
-          unit && view === "harian"
+          unit
             ? [
-                <DatePicker
-                  key="day"
-                  className="h-auto min-h-9 max-w-full pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:[&_button]:min-h-11 [&_button>span]:whitespace-normal"
-                  label={m.presence_day()}
-                  value={asked ?? query.data?.today ?? ""}
-                  max={query.data?.today}
-                  onChange={(next) =>
-                    page.go({ tanggal: next ? new Date(`${next}T00:00:00Z`) : null })
-                  }
-                />,
+                <div key="scope" className="flex w-full flex-wrap items-center gap-2 sm:contents">
+                  {phoneScope}
+                  {view === "harian" && (
+                    <DatePicker
+                      className="h-auto min-h-9 max-w-full max-sm:flex-auto pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:[&_button]:min-h-11 [&_button>span]:whitespace-normal"
+                      label={m.presence_day()}
+                      value={asked ?? query.data?.today ?? ""}
+                      max={query.data?.today}
+                      onChange={(next) =>
+                        page.go({ tanggal: next ? new Date(`${next}T00:00:00Z`) : null })
+                      }
+                    />
+                  )}
+                </div>,
               ]
             : undefined
         }
