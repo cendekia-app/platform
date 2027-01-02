@@ -6,6 +6,7 @@ import { failOnDefects, watchLayout } from "./layout";
 export interface School {
   mts: Record<360 | 1280, { unit: string; semester: string; classId: string }>;
   attendanceDay?: string;
+  attendanceWidth?: 360 | 1280;
   foundation: string;
   units: [string, string];
   accounts: Record<Role, string>;

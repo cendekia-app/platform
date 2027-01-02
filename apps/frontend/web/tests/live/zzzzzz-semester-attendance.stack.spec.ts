@@ -5,6 +5,112 @@ import { mark } from "../attendance-mark";
 import { asRole, type Role, school } from "./stack";
 
 const widths = [360, 1280] as const;
+const enrolled: string[] = [];
+
+function viewport(width: number) {
+  return { width, height: width < 600 ? 780 : 800 };
+}
+
+async function capture(page: Page, name: string, width = school().attendanceWidth) {
+  if (!width) return;
+  expect(page.viewportSize()!.width).toBe(width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  const dir = process.env.CDK_LIVE_SHOTS;
+  if (!dir) return;
+  const pupils = Object.values(school().students)
+    .flat()
+    .map((pupil) => pupil.name);
+  const dialog = page.getByRole("dialog");
+  const foreground = (await dialog.isVisible()) ? dialog : page.getByRole("main");
+  await page.screenshot({
+    path: `${dir}/${width}-semester-${name}.png`,
+    animations: "disabled",
+    style: 'body:has([role="dialog"]) main { visibility: hidden; }',
+    maskColor: "#64748b",
+    mask: [
+      page.locator("[data-desktop-sidebar]"),
+      page.getByRole("banner"),
+      foreground.locator('[data-slot="avatar"]'),
+      foreground.getByText(/^Diajukan oleh /),
+      ...[...pupils, ...enrolled].map((text) => foreground.getByText(text)),
+    ],
+  });
+}
+
+async function reloadAtTarget(page: Page, name?: string) {
+  const width = school().attendanceWidth;
+  if (!width) return;
+  await page.setViewportSize(viewport(width));
+  if (name) {
+    await refusedRead(page, /\/attendance\/semester-recaps\?.*purpose=view/, name, () =>
+      page.reload(),
+    );
+  } else {
+    await page.reload();
+  }
+}
+
+async function refusedRead(page: Page, path: RegExp, name: string, open: () => Promise<unknown>) {
+  if (!school().attendanceWidth) {
+    await open();
+    return;
+  }
+  await page.route(
+    path,
+    (route) => {
+      const headers = route.request().headers();
+      const scope = headers["x-foundation-id"] ? "x-foundation-id" : "x-unit-id";
+      return route.continue({ headers: { ...headers, [scope]: crypto.randomUUID() } });
+    },
+    { times: 1 },
+  );
+  const response = page.waitForResponse(path);
+  await open();
+  const denied = await response;
+  expect(denied.status()).toBe(403);
+  const url = new URL(denied.url());
+  const foundation = url.pathname.includes("/foundation/");
+  const alert = page
+    .getByRole("main")
+    .getByRole("alert")
+    .filter({
+      hasText: `Anda tidak memiliki akses ke ${foundation ? "yayasan" : "unit"} ini`,
+    });
+  await expect(alert).toBeVisible();
+  await alert.scrollIntoViewIfNeeded();
+  await capture(page, `${name}-ditolak`);
+  if (url.searchParams.get("purpose") === "export") return;
+  const next = page.waitForResponse(path);
+  await alert.getByRole("button", { name: "Muat ulang" }).click();
+  expect((await next).status()).toBe(200);
+  await expect(alert).toBeHidden();
+}
+
+async function staleWrite(page: Page, name: string, action: "Ajukan" | "Setujui") {
+  if (!school().attendanceWidth) return;
+  const path =
+    action === "Ajukan"
+      ? /\/registers\/[^/]+\/correction-requests$/
+      : /\/correction-requests\/[^/]+\/decide$/;
+  const dialog = page.getByRole("dialog");
+  const button = dialog.getByRole("button", { name: action, exact: true });
+  await page.route(
+    path,
+    (route) =>
+      route.continue({
+        headers: { ...route.request().headers(), "if-match": '"999"' },
+      }),
+    { times: 1 },
+  );
+  const response = page.waitForResponse(path);
+  await button.click();
+  expect((await response).status()).toBe(412);
+  const alert = dialog.locator('p[role="alert"]');
+  await expect(alert).toHaveText("Data ini baru saja diubah orang lain");
+  await alert.scrollIntoViewIfNeeded();
+  await capture(page, `${name}-ditolak`);
+  await expect(button).toBeEnabled();
+}
 
 async function openAttendance(page: Page, unit: string) {
   await page.goto(`/?unit=${unit}`);
@@ -18,16 +124,11 @@ async function openAttendance(page: Page, unit: string) {
 
 /** Both widths of one screen: no sideways scroll, and a picture when asked for. */
 async function shot(page: Page, name: string) {
-  for (const width of widths) {
-    await page.setViewportSize({ width, height: width < 600 ? 780 : 800 });
+  const target = school().attendanceWidth;
+  for (const width of target ? [target] : widths) {
+    await page.setViewportSize(viewport(width));
     await page.waitForTimeout(800); // sheets and figures have settled
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    const dir = process.env.CDK_LIVE_SHOTS;
-    if (dir)
-      await page.screenshot({
-        path: `${dir}/${width}-semester-${name}.png`,
-        animations: "disabled",
-      });
+    await capture(page, name, width);
   }
 }
 
@@ -57,7 +158,7 @@ test("held and late days are settled by request and the semester recap follows",
     fixed ?? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
   const headers = () => ({ "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() });
   const open = async (role: Role, width: number) => {
-    const page = await asRole(browser, role, { width });
+    const page = await asRole(browser, role, viewport(school().attendanceWidth ?? width));
     if (fixed) await page.clock.setFixedTime(new Date(`${fixed}T00:00:00Z`));
     page.setDefaultTimeout(15_000);
     return page;
@@ -122,6 +223,7 @@ test("held and late days are settled by request and the semester recap follows",
     .flatMap(({ semesters }) => semesters)
     .find(({ startsOn, endsOn }) => startsOn <= day && day <= endsOn)!;
   const enrol = async (fullName: string, nis: string) => {
+    enrolled.push(fullName);
     const student = await json<{ id: string }>(
       await operator.request.post("/api/v1/people/students", {
         headers: headers(),
@@ -149,12 +251,24 @@ test("held and late days are settled by request and the semester recap follows",
   // The held day is said apart from absences, and the download still works.
   const main = teacher.getByRole("main");
   await openAttendance(teacher, unit);
-  await teacher.getByRole("tab", { name: "Semester" }).click();
+  await refusedRead(teacher, /\/attendance\/semester-recaps\?.*purpose=view/, "rekap", () =>
+    teacher.getByRole("tab", { name: "Semester" }).click(),
+  );
   await expect(main.getByText("1 hari perlu ditinjau").first()).toBeVisible();
   await shot(teacher, "1-rekap-ditinjau");
+  if (school().attendanceWidth) {
+    const downloads: string[] = [];
+    teacher.on("download", (file) => downloads.push(file.suggestedFilename()));
+    await refusedRead(teacher, /\/attendance\/semester-recaps\?.*purpose=export/, "unduh", () =>
+      main.getByRole("button", { name: "Unduh rekap" }).click(),
+    );
+    expect(downloads).toHaveLength(0);
+  }
   const download = teacher.waitForEvent("download");
   await main.getByRole("button", { name: "Unduh rekap" }).click();
   expect((await download).suggestedFilename()).toMatch(/^rekap-presensi-4A-.+\.xlsx$/);
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await capture(teacher, "unduh-pulih");
 
   // Refusal on the recap: another class stays closed to this teacher.
   const other = await teacher.request.get(
@@ -198,7 +312,10 @@ test("held and late days are settled by request and the semester recap follows",
     await expect(sheet).toBeHidden();
     await teacher.getByRole("tab", { name: "Semester" }).click();
   }
-  await teacher.getByRole("tab", { name: "Tinjauan" }).click();
+  await reloadAtTarget(teacher);
+  await refusedRead(teacher, /\/attendance\/held-registers\?/, "tinjauan", () =>
+    teacher.getByRole("tab", { name: "Tinjauan" }).click(),
+  );
   await shot(teacher, "2-tinjauan");
   await main.getByRole("button", { name: /Rombel 4A/ }).click();
   await mark(sheet.getByRole("listitem").filter({ hasText: newcomer }), "Hadir");
@@ -218,6 +335,9 @@ test("held and late days are settled by request and the semester recap follows",
   );
   await expect(sheet.getByRole("button", { name: `${newcomer}: Hadir` })).toBeVisible();
   await shot(teacher, "3-ajukan");
+  await staleWrite(teacher, "ajukan", "Ajukan");
+  await expect(correctionReason).toContainText("Daftar murid berubah");
+  await expect(sheet.getByRole("button", { name: `${newcomer}: Hadir` })).toBeVisible();
   const sent = teacher.waitForResponse(
     (answer) =>
       answer.url().endsWith("/correction-requests") && answer.request().method() === "POST",
@@ -228,6 +348,7 @@ test("held and late days are settled by request and the semester recap follows",
     201,
   );
   await expect(teacher.getByText("Pengajuan terkirim")).toBeVisible();
+  await capture(teacher, "ajukan-pulih");
 
   // Refusal on the request: whoever made it cannot decide it.
   const own = await teacher.request.post(
@@ -242,7 +363,9 @@ test("held and late days are settled by request and the semester recap follows",
   await openAttendance(principal, unit);
   await principal.getByRole("tab", { name: "Semester" }).click();
   await expect(principal).toHaveURL(/tampilan=semester/);
-  await principal.getByRole("tab", { name: "Tinjauan" }).click();
+  await refusedRead(principal, /\/attendance\/correction-requests\?/, "menunggu", () =>
+    principal.getByRole("tab", { name: "Tinjauan" }).click(),
+  );
   await shot(principal, "4-menunggu");
   await principal
     .getByRole("main")
@@ -275,9 +398,11 @@ test("held and late days are settled by request and the semester recap follows",
   await expect(decide.getByText(newcomer)).toBeVisible();
   await expect(retry).toHaveCount(0);
   await shot(principal, "5-putuskan");
+  await staleWrite(principal, "putuskan", "Setujui");
   await decide.getByRole("button", { name: "Setujui" }).click();
   await expect(principal.getByText("Pengajuan disetujui")).toBeVisible();
   await expect(principal.getByText("Tidak ada pengajuan yang menunggu")).toBeVisible();
+  await capture(principal, "putuskan-pulih");
   await openAttendance(principal, unit);
   await principal.getByRole("tab", { name: "Semester" }).click();
   await expect(principal.getByRole("main").getByText(newcomer)).toBeVisible();
@@ -286,6 +411,7 @@ test("held and late days are settled by request and the semester recap follows",
 
   // The operator finds the recap in the menu, picks any class of the school, and has nothing of the registers.
   const reader = await open("operator", 360);
+  await reader.setViewportSize(viewport(360));
   const asks: string[] = [];
   reader.on("request", (request) => asks.push(new URL(request.url()).pathname));
   await reader.goto(`/?unit=${unit}`);
@@ -297,6 +423,8 @@ test("held and late days are settled by request and the semester recap follows",
   const recap = reader.getByRole("main");
   await expect(recap.getByText(newcomer)).toBeVisible();
   await expect(reader.getByRole("tab")).toHaveCount(0);
+  await reloadAtTarget(reader, "operator");
+  await expect(recap.getByText(newcomer)).toBeVisible();
   await shot(reader, "14-operator-rekap");
   await reader.setViewportSize({ width: 360, height: 780 });
   await recap.getByRole("combobox", { name: "Rombel", exact: true }).click();
@@ -373,7 +501,9 @@ test("held and late days are settled by request and the semester recap follows",
 
   // The board sees how complete each school is, and no pupil.
   const board = await open("foundation_board", 1280);
-  await board.goto("/foundation-org/attendance");
+  await refusedRead(board, /\/attendance\/foundation\/monthly-reports\?/, "yayasan", () =>
+    board.goto("/foundation-org/attendance"),
+  );
   const figures = board.getByRole("main");
   await expect(figures.getByRole("heading", { name: "Rekap Presensi" })).toBeVisible();
   await expect(figures.getByText(/Kalender belum dikonfirmasi|Tampil mulai/).first()).toBeVisible();
@@ -399,16 +529,22 @@ test("held and late days are settled by request and the semester recap follows",
     const dialog = principal.getByRole("dialog");
     await expect(dialog.getByText(shows).first()).toBeVisible();
     await shot(principal, name);
+    await staleWrite(principal, name, "Setujui");
+    await expect(dialog.getByText(shows).first()).toBeVisible();
     await dialog.getByRole("button", { name: "Setujui" }).click();
     await expect(principal.getByText("Tidak ada pengajuan yang menunggu")).toBeVisible();
+    await capture(principal, `${name}-pulih`);
   }
   const reason = async (name: string) => {
     await sheet.getByRole("combobox", { name: "Alasan koreksi" }).click();
     await teacher.getByRole("option", { name }).click();
   };
-  const ask = async () => {
+  const ask = async (name: string) => {
+    await staleWrite(teacher, name, "Ajukan");
     await sheet.getByRole("button", { name: "Ajukan", exact: true }).click();
     await expect(sheet).toBeHidden();
+    await expect(teacher.getByText("Pengajuan terkirim")).toBeVisible();
+    await capture(teacher, `${name}-pulih`);
   };
 
   // Another pupil joins: today's replacement is held in turn, and this time the class voids it.
@@ -420,7 +556,7 @@ test("held and late days are settled by request and the semester recap follows",
   await teacher.getByRole("option", { name: "Batalkan presensi" }).click();
   await reason("Daftar murid berubah");
   await shot(teacher, "8-batalkan");
-  await ask();
+  await ask("8-batalkan");
   await approve("Presensi hari ini tidak dipakai lagi.", "9-putuskan-batal");
   await expect(principal.getByRole("main").getByText("Presensi ini dibatalkan.")).toBeVisible();
   await shot(principal, "10-dibatalkan");
@@ -448,14 +584,16 @@ test("held and late days are settled by request and the semester recap follows",
   await fixture("register", { basis: then.basis, pupils: then.pupils.map(({ id }) => id) });
 
   const pupil = school().students["4A"]![0]!.name;
-  await teacher.goto(`/attendance/students?unit=${unit}&tanggal=${past}`);
+  await refusedRead(teacher, /\/register-preview\?/, "lewat-batas", () =>
+    teacher.goto(`/attendance/students?unit=${unit}&tanggal=${past}`),
+  );
   await expect(main.getByText(/^Masa koreksi berakhir/)).toBeVisible();
   await shot(teacher, "11-lewat-batas");
   await main.getByRole("button", { name: "Ajukan koreksi" }).click();
   await mark(sheet.getByRole("listitem").filter({ hasText: pupil }), "Izin");
   await reason("Kabar dari wali");
   await shot(teacher, "12-ajukan-koreksi");
-  await ask();
+  await ask("12-ajukan-koreksi");
   await approve(pupil, "13-putuskan-koreksi");
   const amended = await json<{ accepted: { version: number; marks: { status: string }[] } }>(
     await preview(past),
@@ -465,7 +603,9 @@ test("held and late days are settled by request and the semester recap follows",
   expect(amended.accepted.marks.filter(({ status }) => status === "izin")).toHaveLength(1);
   await fixture("withdraw-day", {});
   expect((await preview(past)).status()).toBe(409);
-  await teacher.goto(`/attendance/students?unit=${unit}&tampilan=semester`);
+  await refusedRead(teacher, /\/attendance\/semester-recaps\?.*purpose=view/, "riwayat", () =>
+    teacher.goto(`/attendance/students?unit=${unit}&tampilan=semester`),
+  );
   await expect(main.getByText("Kalender belum terkonfirmasi", { exact: true })).toBeVisible();
   const history = main.locator("details").filter({ hasText: pupil });
   await history.locator("summary").click();
