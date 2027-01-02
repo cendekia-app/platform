@@ -1,5 +1,5 @@
 import type { SchoolDay, Timetable } from "@cendekia/api-client/academic";
-import { formatNumber } from "@cendekia/i18n";
+import { formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { cn } from "@cendekia/ui/lib/utils";
@@ -34,7 +34,7 @@ export const tileClass = (tone: Tone | undefined) =>
 
 export type Cell = { key: string; day: SchoolDay; hour: Lesson; tiles: readonly Tile[] };
 
-const todayNumber = () => new Date().getDay() || 7;
+const todayNumber = () => new Date(formatIsoDate(new Date())).getUTCDay() || 7;
 
 /**
  * The week with lessons down and days across; on a phone one day at a time, with its breaks. `render` turns a lesson
