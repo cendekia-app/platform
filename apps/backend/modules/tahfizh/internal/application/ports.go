@@ -65,6 +65,7 @@ type Change struct {
 	Action, Target string
 	ID             value.ID
 	Fields         map[string]any
+	Redacted       []string
 }
 
 type Store interface {

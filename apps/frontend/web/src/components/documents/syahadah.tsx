@@ -14,7 +14,7 @@ import {
 } from "@cendekia/ui/components/sheet";
 import { useRef, useState } from "react";
 
-import { errorMessage, isClientError } from "~/api/errors";
+import { errorMessage, isClientError, problemCode } from "~/api/errors";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { plainDay } from "~/lib/day-text";
@@ -221,6 +221,16 @@ function Commands({ state, actions }: { state: State; actions: Actions }) {
     </SheetFooter>
   );
 }
+async function cancelResult(send: () => Promise<unknown>) {
+  try {
+    await send();
+  } catch (err) {
+    if (!isClientError(err)) return "unknown";
+    if (problemCode(err) !== "tahfizh-voided") throw err;
+  }
+  return "reload";
+}
+
 function Confirm({ state, actions }: { state: State; actions: Actions }) {
   const issuing = useRef<Promise<Syahadah> | null>(null);
   const { issue, cancel } = actions;
@@ -261,10 +271,15 @@ function Confirm({ state, actions }: { state: State; actions: Actions }) {
           title={m.syh_cancel()}
           action={m.syh_cancel()}
           about={m.syh_warn()}
-          send={(reason, key) => cancel(id, reason, key)}
-          onDone={() => {
+          send={(reason, key) => cancelResult(() => cancel(id, reason, key))}
+          onDone={(outcome) => {
             setAsk(undefined);
-            void load();
+            if (outcome === "reload") void load();
+            else {
+              setPaper(undefined);
+              setPending(true);
+              setError(m.syh_cancel_pending());
+            }
           }}
           onClose={() => setAsk(undefined)}
         />

@@ -19,8 +19,9 @@ import {
   readOnText,
   readsHere,
 } from "~/lib/memorisation";
+import { useRepositories } from "~/providers/repositories";
 
-import { childMemorisationQuery, childPaper } from "../hooks/child-api";
+import { childMemorisationQuery } from "../hooks/child-api";
 import { PartCard, PartNote } from "./part-card";
 
 const recent = 3;
@@ -116,9 +117,14 @@ function Exam({ exam: e, books, child }: { exam: TahfizhExam; books: Books; chil
   ];
   return (
     <Line title={examText(e, books)} facts={facts} note={e.note}>
-      {e.certified && <SyahadahButton read={() => childPaper(child, e.id)} />}
+      {e.certified && <ChildPaper child={child} exam={e.id} />}
     </Line>
   );
+}
+
+function ChildPaper({ child, exam }: { child: string; exam: string }) {
+  const { syahadah } = useRepositories();
+  return <SyahadahButton read={() => syahadah.child(child, exam)} />;
 }
 
 const Line = ({

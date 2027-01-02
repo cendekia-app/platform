@@ -52,13 +52,17 @@ surahs in Arabic.
 
 ## Requirements
 
-- FR-015 (ST-43.1): In any enabled unit the current principal reviews a passing, non-void exam and signs
-  a syahadah. Keep the school, pupil, juz range or book, mark, exam and issue dates, principal and staff
-  number as issued. Refuse an incomplete signer or changed review. Use the school's `tahfizh.syahadah`
-  series (`SYH-{SEQ:6}`, never reset by default) in the issue transaction. A reset requires period tokens.
-- FR-016: The principal can retrieve an exact number across periods and cancel with a reason. Block
-  voiding an exam while its syahadah stands. Only a fresh review after cancellation permits a replacement.
-  Guardians and pupils can open only their own valid paper. Recheck access before every view and print.
+- FR-015 (ST-43.1): When the current principal in an enabled unit confirms a passing, non-void exam,
+  tahfizh shall issue one valid syahadah with the reviewed school, pupil, juz range or book, mark,
+  exam and issue dates, principal and staff number. If the signer is incomplete or the review has
+  changed, then tahfizh shall refuse issuance. When issuing, tahfizh shall allocate the unit's
+  `tahfizh.syahadah` number (`SYH-{SEQ:6}`, continuous by default, period tokens required for resets)
+  and record the original facts and audit markers in the same transaction.
+- FR-016: When the principal searches by exact number across periods, tahfizh shall return the original
+  paper including any cancellation. When the principal cancels with a reason, tahfizh shall retain
+  the paper and require a fresh review and new number for replacement. If a valid paper exists,
+  then tahfizh shall refuse exam voiding. When anyone views or prints, tahfizh shall recheck access
+  and show a guardian or pupil only their own valid paper.
 
 - FR-001: When the office or the principal makes a circle, tahfizh shall keep its name, its teacher and its pupils. A
   pupil who joins another circle leaves the first on that day.
@@ -145,13 +149,52 @@ surahs in Arabic.
 Everything is behind the flag `tahfizh.progress`, which is off, and the module `tahfizh`. The family's side also needs
 `access.family_portal`.
 
-| Code                 | Status | Title (shown to users)                                | When            |
-| -------------------- | ------ | ----------------------------------------------------- | --------------- |
-| `tahfizh-off`        | 403    | Layanan tahfizh belum dibuka untuk sekolah ini        | The flag is off |
-| `tahfizh-no-circle`  | 409    | Murid ini belum punya halaqah                         | BR-004          |
-| `tahfizh-closed-day` | 409    | Setoran hanya bisa dicatat sampai 30 hari ke belakang | BR-002          |
-| `tahfizh-voided`     | 409    | Catatan ini sudah dibatalkan                          | FR-008          |
-| `halaqah-name-taken` | 409    | Nama halaqah ini sudah dipakai                        | FR-001          |
+### Syahadah requests and results
+
+Path IDs are UUIDs. Reads and issue responses use `Cache-Control: private, no-store`. The unit
+operations require both the current principal role and an active principal assignment; otherwise
+access is refused. Missing or out-of-scope records return 404. Common validation, access and
+availability errors apply. The constrained schemas below reference the [module contract](../../apps/backend/modules/tahfizh/openapi.yaml).
+
+| Operation          | Input                                     | Idempotency                                          | Success                                        | Additional errors                                                                                         | Covers |
+| ------------------ | ----------------------------------------- | ---------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------ |
+| `reviewSyahadah`   | `examId`                                  | Read                                                 | 200 `Syahadah` draft or valid paper            | `syahadah-ineligible`, `syahadah-signer`                                                                  | FR-015 |
+| `issueSyahadah`    | `examId`, `SyahadahForm`                  | Required `Idempotency-Key`                           | 201 `Syahadah`, same number on identical retry | `syahadah-ineligible`, `syahadah-signer`, `syahadah-changed`, `syahadah-number`, `idempotency-key-reused` | FR-015 |
+| `findSyahadah`     | Required full `number` (1–200 characters) | Read                                                 | 200 `Syahadah`, including cancelled            | `not-found`                                                                                               | FR-016 |
+| `cancelSyahadah`   | `certificateId`, `TahfizhVoidForm`        | No new record; check result after uncertain response | 204, no body                                   | `tahfizh-voided` on repeat                                                                                | FR-016 |
+| `getChildSyahadah` | `examId`, `X-Child-ID`                    | Read                                                 | 200 valid `Syahadah` only                      | `child-not-found`, `not-found`                                                                            | FR-016 |
+
+```yaml
+components:
+  schemas:
+    Syahadah:
+      $ref: ../../apps/backend/modules/tahfizh/openapi.yaml#/components/schemas/Syahadah
+    SyahadahForm:
+      $ref: ../../apps/backend/modules/tahfizh/openapi.yaml#/components/schemas/SyahadahForm
+    TahfizhVoidForm:
+      $ref: ../../apps/backend/modules/tahfizh/openapi.yaml#/components/schemas/TahfizhVoidForm
+```
+
+Only drafts include `review` (64 lowercase hexadecimal characters); issue sends that value
+and one key of 1–64 letters, digits, underscores or hyphens. Reusing a key for another review
+or exam is 422. A replay returns `Idempotent-Replayed: true`. Cancellation requires a nonblank
+`reason` (1–300 characters). The child response omits the certificate ID, review and reason.
+No events are published. Numbering uses `setting.Service.NextNumber` and the signer comes
+from `org.Service.LetterheadOn` for the issue day.
+
+| Code                  | Status | Title (shown to users)                                           | When                               |
+| --------------------- | ------ | ---------------------------------------------------------------- | ---------------------------------- |
+| `tahfizh-off`         | 403    | Layanan tahfizh belum dibuka untuk sekolah ini                   | The flag is off                    |
+| `tahfizh-no-circle`   | 409    | Murid ini belum punya halaqah                                    | BR-004                             |
+| `tahfizh-closed-day`  | 409    | Setoran hanya bisa dicatat sampai 30 hari ke belakang            | BR-002                             |
+| `tahfizh-voided`      | 409    | Catatan ini sudah dibatalkan                                     | FR-008                             |
+| `halaqah-name-taken`  | 409    | Nama halaqah ini sudah dipakai                                   | FR-001                             |
+| `syahadah-principal`  | 403    | Hanya kepala sekolah yang dapat mengelola syahadah               | Not the current principal          |
+| `syahadah-signer`     | 409    | Lengkapi nama dan nomor pegawai kepala sekolah di profil sekolah | Incomplete signer                  |
+| `syahadah-ineligible` | 409    | Ujian harus lulus dan belum dibatalkan                           | Failed or void exam                |
+| `syahadah-changed`    | 409    | Data syahadah berubah. Periksa hasil sebelum menerbitkan lagi    | Stale review or active paper       |
+| `syahadah-active`     | 409    | Batalkan syahadah sebelum membatalkan ujian                      | Voiding an exam with a valid paper |
+| `syahadah-number`     | 409    | Nomor sudah dipakai. Periksa pengaturan nomor syahadah           | Duplicate certificate number       |
 
 ## Data
 
@@ -176,14 +219,28 @@ for the child of the request only.
 - AC-010 (FR-007, BR-009): one goal reaches every pupil of the request or none, is refused for a pupil of another circle,
   and "An-Nas to Al-A'la" means 288 verses.
 - AC-011 (FR-012): the office lists books, a teacher does not; two books of one name and a page beyond the last are refused.
-- AC-013 (FR-015): concurrent issue and retry keep one number, rollback consumes none, and an unchanged
-  landscape A4 paper prints after profile edits. Refuse failed or void exams and missing signers.
-- AC-014 (FR-016): prove cancellation, void and replacement ordering, exact lookup, unit isolation,
-  role and child denials, and the live journey including a refusal at 360 and 1280 px.
 - AC-012: teacher and guardian also finish reading, the test of a book and a goal for two pupils, on the live stack at 360
   and 1280 px.
 - AC-008: teacher and guardian finish the journey, from circle to deposit, exam, print and portal, on the live stack at
   360 and 1280 px.
+
+### AC-013: C1 issuance, C2 validation, C5 concurrency and C7 audit
+
+Given a reviewed passing exam, when requests race or retry, then only one valid number is issued;
+a rollback consumes none. Given a failed or void exam, missing signer or changed facts, when the
+principal requests issuance, then the request is refused. Given a later profile edit, when the
+paper is reprinted, then its original facts remain visible on one landscape A4 page. Issue and
+cancellation record field markers without personal values. Covers: FR-011, FR-015, FR-016.
+
+### AC-014: C3 permission, C4 tenancy, C5 replacement and C12 usability
+
+Given a valid paper, when staff void the exam, then the request is refused. Given cancellation
+with a reason, when the principal searches the exact number across periods, then the cancelled
+paper remains readable; an old review is refused and a fresh review yields a new number. When
+the last valid paper is cancelled, then the exam can be voided. Given another unit, a former
+principal or revoked child access, when the caller requests the paper, then access is denied.
+At 360 and 1280 px, when the principal issues and the linked guardian and pupil print, then
+each sees the same facts; after cancellation a stale child print is refused. Covers: FR-015, FR-016.
 
 ## Open Questions
 

@@ -8,8 +8,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { SyahadahButton } from "~/components/documents/syahadah";
 import { shortDay } from "~/lib/day-text";
 import { examText, fluencyName, heardText, kindName } from "~/lib/memorisation";
-
-import { tahfizhApi } from "../hooks/tahfizh-api";
+import { useRepositories } from "~/providers/repositories";
 
 export type Voidable = { kind: "deposit" | "exam"; id: string };
 export const PrincipalUnit = createContext<string | null>(null);
@@ -61,6 +60,7 @@ export function ExamList({
   onVoid?: (record: Voidable) => void;
 }) {
   const unit = useContext(PrincipalUnit);
+  const { syahadah } = useRepositories();
   if (items.length === 0) return <Nothing>{m.thf_exam_none()}</Nothing>;
   return (
     <ul className="divide-y">
@@ -84,9 +84,9 @@ export function ExamList({
             exam.passed &&
             !exam.voidReason && (
               <SyahadahButton
-                read={() => tahfizhApi.review(unit, exam.id)}
-                issue={(review, key) => tahfizhApi.issue(unit, exam.id, review, key)}
-                cancel={(id, reason, key) => tahfizhApi.cancel(unit, id, reason, key)}
+                read={() => syahadah.review(unit, exam.id)}
+                issue={(review, key) => syahadah.issue(unit, exam.id, review, key)}
+                cancel={(id, reason, key) => syahadah.cancel(unit, id, reason, key)}
               />
             )
           }

@@ -1,11 +1,6 @@
 import { listStaff, type StaffSummary } from "@cendekia/api-client/people";
 import {
   createHalaqah,
-  cancelSyahadah,
-  findSyahadah,
-  issueSyahadah,
-  reviewSyahadah,
-  type Syahadah,
   type Deposit,
   type DepositForm,
   getStudentTahfizh,
@@ -44,13 +39,6 @@ export const keys = {
 };
 
 export const tahfizhApi = {
-  review: (unit: string, exam: string) => ok<Syahadah>(reviewSyahadah(exam, uncachedJson(unit))),
-  find: (unit: string, number: string) =>
-    ok<Syahadah>(findSyahadah({ number }, uncachedJson(unit))),
-  issue: (unit: string, exam: string, review: string, key: string) =>
-    ok<Syahadah>(issueSyahadah(exam, { review }, idempotentJson(unit, key))),
-  cancel: (unit: string, id: string, reason: string, key: string) =>
-    cancelSyahadah(id, { reason }, idempotentJson(unit, key)),
   halaqahs: (unit: string) => ok<Halaqahs>(listHalaqahs(uncachedJson(unit))),
   save: (unit: string, key: string, form: HalaqahForm, halaqah?: Halaqah) =>
     ok<Halaqah>(

@@ -45,6 +45,9 @@ func (s session) Record(ctx context.Context, c a.Change) error {
 	if err != nil {
 		return db.Doing("audit tahfizh", err)
 	}
+	for _, field := range c.Redacted {
+		changes = append(changes, audit.Change{Field: field, Secret: true})
+	}
 	return db.Doing("audit tahfizh", s.Audit.Record(ctx, s.tx, audit.Entry{Action: c.Action, TargetType: c.Target, TargetID: c.ID, Changes: changes}))
 }
 

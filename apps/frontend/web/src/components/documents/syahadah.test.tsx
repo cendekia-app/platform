@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import type { Syahadah } from "@cendekia/api-client/tahfizh";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -17,6 +18,61 @@ const facts: Syahadah = {
   cancelled: false,
   replacement: false,
 };
+
+async function cancelPaper(error: Error) {
+  const issued = { ...facts, number: "SYH-000001", id: "paper" };
+  const read = vi
+    .fn<() => Promise<Syahadah>>()
+    .mockResolvedValueOnce(issued)
+    .mockResolvedValue({ ...issued, cancelled: true });
+  const cancel = vi.fn<() => Promise<void>>().mockRejectedValue(error);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SyahadahButton read={read} cancel={cancel} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Syahadah" }));
+  const name = "Batalkan syahadah";
+  fireEvent.click(await screen.findByRole("button", { name }));
+  const form = within(await screen.findByRole("dialog", { name }));
+  fireEvent.change(form.getByLabelText("Alasan"), { target: { value: "Salah ujian" } });
+  fireEvent.click(form.getByRole("button", { name }));
+  return { read, cancel };
+}
+
+it("hides the last valid paper after a lost cancellation and only reads to recover", async () => {
+  const { read, cancel } = await cancelPaper(new TypeError("offline"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Pembatalan belum terkonfirmasi.");
+  expect(screen.queryByText("Berlaku")).toBeNull();
+  expect(screen.queryByRole("article")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cetak" })).toBeNull();
+  expect(read).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Periksa hasil" }));
+  expect(await screen.findByRole("article")).toHaveTextContent("Dibatalkan");
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
+
+it("rechecks an already cancelled paper automatically", async () => {
+  const { read, cancel } = await cancelPaper(
+    new ApiError(
+      409,
+      "Sudah dibatalkan",
+      undefined,
+      "https://cendekia.app/problems/tahfizh-voided",
+    ),
+  );
+  expect(await screen.findByRole("heading", { name: "Dibatalkan" })).toBeVisible();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
+
+it("keeps other cancellation refusals in the dialog", async () => {
+  const { read } = await cancelPaper(new ApiError(403, "Tidak diizinkan"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Tidak diizinkan");
+  expect(screen.getByLabelText("Alasan")).toHaveValue("Salah ujian");
+  expect(read).toHaveBeenCalledTimes(1);
+});
 
 it("checks the result of a lost response without issuing twice", async () => {
   const read = vi

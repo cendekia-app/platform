@@ -19,6 +19,7 @@ import { SyahadahButton } from "~/components/documents/syahadah";
 import { PickUnit } from "~/components/states/pick-unit";
 import { shortPlainDay } from "~/lib/day-text";
 import { goalFacts, readOnText } from "~/lib/memorisation";
+import { useRepositories } from "~/providers/repositories";
 
 import { keys, tahfizhApi } from "../hooks/tahfizh-api";
 import { type Group, groupsOf } from "../model/groups";
@@ -47,6 +48,7 @@ export function MemorisationPage({
 }
 
 function Groups({ unit, principal }: { unit: string; principal: string | null }) {
+  const { syahadah } = useRepositories();
   const [asked, ask] = useQueryState("kelompok", parseAsString.withOptions({ history: "push" }));
   const query = useQuery({
     queryKey: keys.halaqahs(unit),
@@ -75,8 +77,8 @@ function Groups({ unit, principal }: { unit: string; principal: string | null })
         {principal === unit && (
           <SyahadahButton
             search
-            read={(number) => tahfizhApi.find(unit, number)}
-            cancel={(id, reason, key) => tahfizhApi.cancel(unit, id, reason, key)}
+            read={(number) => syahadah.find(unit, number)}
+            cancel={(id, reason, key) => syahadah.cancel(unit, id, reason, key)}
           />
         )}
         {group ? (

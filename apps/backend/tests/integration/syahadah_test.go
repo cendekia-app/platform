@@ -124,6 +124,37 @@ func TestSyahadah(t *testing.T) {
 	wantProblem(t, w.sign(path, review, "voided"), 409, "syahadah-ineligible")
 }
 
+func TestSyahadahEditionAndAudit(t *testing.T) {
+	t.Parallel()
+	w, _ := tahfizhWorld(t)
+	w.signatory()
+	path := w.examPath(true) + "/syahadah"
+	review := w.review(path)
+	first := w.must(w.sign(path, review, "first"), 201)
+	cancel := fmt.Sprintf("/tahfizh/syahadah/%v/cancel", first["id"])
+	w.must(w.teacher("principal", "POST", cancel, `{"reason":"Salah pilih ujian"}`), 204)
+	wantProblem(t, w.sign(path, review, "stale"), 409, "syahadah-changed")
+	fresh := w.review(path)
+	if fresh == review {
+		t.Fatal("unchanged facts reused a cancelled edition")
+	}
+	replacement := w.must(w.sign(path, fresh, "next"), 201)
+	if replacement["number"] != "SYH-000002" {
+		t.Fatal("expected a new number after cancellation")
+	}
+	for action, fields := range map[string][]string{
+		"issue":  {"number", "pupil", "principal", "staffNumber", "school", "subject", "mark", "heldOn", "issuedOn", "examId", "studentId", "edition", "issuedBy", "issuedAt"},
+		"cancel": {"cancelledAt", "cancelledBy", "reason"},
+	} {
+		if w.count(`SELECT count(*) FROM audit.entry WHERE action=$1 AND target_id=$2 AND
+			(SELECT array_agg(item->>'field' ORDER BY item->>'field') FROM jsonb_array_elements(changes) item
+			 WHERE item=jsonb_build_object('field',item->>'field','secret',true))=ARRAY(SELECT unnest($3::text[]) ORDER BY 1)
+			 AND jsonb_array_length(changes)=cardinality($3::text[])`, "tahfizh.syahadah."+action, first["id"], fields) != 1 {
+			t.Errorf("%s: expected only field markers, without values", action)
+		}
+	}
+}
+
 func TestSyahadahPeriodAndVoidRace(t *testing.T) {
 	t.Parallel()
 	w, _ := tahfizhWorld(t)

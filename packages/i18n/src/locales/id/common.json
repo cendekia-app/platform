@@ -2468,6 +2468,7 @@
   "syh_replace": "Terbitkan pengganti",
   "syh_number": "Nomor dibuat saat diterbitkan.",
   "syh_pending": "Penerbitan belum terkonfirmasi.",
+  "syh_cancel_pending": "Pembatalan belum terkonfirmasi.",
   "syh_check": "Periksa hasil",
   "syh_valid": "Berlaku",
   "syh_cancelled": "Dibatalkan",

@@ -165,7 +165,9 @@ func (s *Service) Issue(ctx context.Context, id value.ID, review, key string) (P
 		if out, err = tx.Issue(ctx, draft, me, key); err != nil {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: "tahfizh.syahadah.issue", Target: "tahfizh.syahadah", ID: out.ID})
+		return tx.Record(ctx, Change{Action: "tahfizh.syahadah.issue", Target: "tahfizh.syahadah", ID: out.ID,
+			Redacted: []string{"examId", "studentId", "edition", "number", "pupil", "school", "principal",
+				"staffNumber", "subject", "mark", "heldOn", "issuedOn", "issuedBy", "issuedAt"}})
 	})
 	return out, replay, err
 }
@@ -199,7 +201,8 @@ func (s *Service) Cancel(ctx context.Context, id value.ID, reason string) error 
 		if err := tx.Cancel(ctx, id, me, text); err != nil {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: "tahfizh.syahadah.cancel", Target: "tahfizh.syahadah", ID: id})
+		return tx.Record(ctx, Change{Action: "tahfizh.syahadah.cancel", Target: "tahfizh.syahadah", ID: id,
+			Redacted: []string{"cancelledAt", "cancelledBy", "reason"}})
 	})
 }
 

@@ -21,6 +21,10 @@ async function printPaper(page: Page, width: number, who: string, original: stri
   const output = page.locator(".doc-print article");
   await expect(output).toContainText(original);
   await expect(output).toContainText("Berlaku");
+  await page.emulateMedia({ media: "print" });
+  await expect(output.getByText(original, { exact: true })).toBeVisible();
+  await expect(output.getByText(/SYH-\d+/)).toBeVisible();
+  await expect(output.getByText("Kepala Contoh", { exact: true })).toBeVisible();
   const dir = process.env.CDK_LIVE_SHOTS;
   const pdf = await page.pdf({
     preferCSSPageSize: true,
@@ -29,6 +33,7 @@ async function printPaper(page: Page, width: number, who: string, original: stri
   const text = pdf.toString("latin1");
   expect(text.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
   expect(text).toMatch(/\/MediaBox\s*\[0 0 84\d(?:\.\d+)? 59\d(?:\.\d+)?\]/);
+  await page.emulateMedia({ media: "screen" });
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 }
 
