@@ -8,6 +8,10 @@ resource "google_cloud_run_v2_service" "api" {
   deletion_protection = var.environment == "production"
   labels              = merge(local.labels, { unit = "api" })
 
+  # Browsers call the api with a Clerk token, not a Google identity, so Cloud Run's own IAM check would answer every
+  # request with 403. The api authenticates and authorises requests itself.
+  invoker_iam_disabled = true
+
   template {
     service_account = google_service_account.backend.email
     timeout         = "30s"
@@ -138,8 +142,10 @@ resource "google_cloud_run_v2_job" "migrate" {
           name  = "CORS_ORIGINS"
           value = join(",", var.cors_origins)
         }
+        # Not CONSOLE_DATABASE_URL: its login role exists only after the first migration (sql/login-roles.sql), so the
+        # secret is still empty when this job first runs, and migrating never uses it.
         dynamic "env" {
-          for_each = google_secret_manager_secret.api
+          for_each = { for name, secret in google_secret_manager_secret.api : name => secret if name != "CONSOLE_DATABASE_URL" }
           content {
             name = env.key
             value_source {
