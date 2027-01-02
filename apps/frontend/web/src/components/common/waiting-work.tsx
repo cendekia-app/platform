@@ -3,9 +3,11 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import type { FileRoutesByTo } from "~/app/route-tree.gen";
+
+const previewSize = 2;
 
 export type WaitingTopic = {
   /** Where the topic's data lives in the query cache, so a decision on its own page refreshes the count here. */
@@ -25,12 +27,16 @@ export function WaitingWork({
   unit,
   topics,
   empty,
+  preview = false,
 }: {
   unit: string;
   topics: readonly WaitingTopic[];
   /** Shown once every topic is read and nothing waits. Without it nothing is shown. */
   empty?: ReactNode;
+  preview?: boolean;
 }) {
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
   const shown = topics.filter((topic) => topic.shown);
   const results = useQueries({
     queries: shown.map(({ key: [area, topic], load }) => ({
@@ -50,11 +56,29 @@ export function WaitingWork({
   const unread = shown.filter((_, at) => results[at]?.isError);
   if (!waiting.length && !unread.length)
     return results.some(({ isPending }) => isPending) ? null : empty;
+  const canExpand = preview && waiting.length > previewSize;
+  const visible = canExpand && !expanded ? waiting.slice(0, previewSize) : waiting;
   return (
-    <Card>
-      <CardHeader title={m.waiting_elsewhere()} />
-      <ul className="divide-y">
-        {waiting.map(({ key, label, waiting: say = m.fee_decisions_waiting, count, to, tab }) => (
+    <Card className={canExpand && expanded ? "min-w-full" : undefined}>
+      <CardHeader
+        title={m.waiting_elsewhere()}
+        description={
+          preview && waiting.length > 0 && m.waiting_topics({ count: String(waiting.length) })
+        }
+        actions={
+          canExpand && (
+            <Button
+              aria-controls={listId}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? m.waiting_collapse() : m.waiting_show_all()}
+            </Button>
+          )
+        }
+      />
+      <ul id={listId} className="divide-y">
+        {visible.map(({ key, label, waiting: say = m.fee_decisions_waiting, count, to, tab }) => (
           <li key={key.join()} className="flex min-h-14 items-center gap-3 px-5 py-2.5">
             <span className="flex min-w-0 flex-1 flex-col text-sm">
               <span className="font-medium">{label()}</span>

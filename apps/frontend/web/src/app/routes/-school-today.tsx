@@ -1,5 +1,4 @@
 import { m } from "@cendekia/i18n/messages";
-import { Block } from "@cendekia/ui/components/page";
 import {
   BanknotesIcon,
   DocumentTextIcon,
@@ -31,9 +30,6 @@ function useReads(route: string, permission: string) {
  */
 export function SchoolToday({ unit }: { unit: string }) {
   const attendance = useReads("/attendance/students", "attendance.register.read");
-  const calendar = useReads("/calendar", "roster.school_event.read");
-  const journal = useReads("/curriculum/journal", "academic.journal.read");
-  const writesJournal = useCanWrite("/curriculum/journal", "academic.journal.update");
   const topics: FigureTopic[] = [
     {
       key: ["attendance", "today"],
@@ -76,14 +72,19 @@ export function SchoolToday({ unit }: { unit: string }) {
       load: intakeFigure,
     },
   ];
+  return <Figures unit={unit} topics={topics} />;
+}
+
+export function SchoolActivities({ unit }: { unit: string }) {
+  const attendance = useReads("/attendance/students", "attendance.register.read");
+  const calendar = useReads("/calendar", "roster.school_event.read");
+  const journal = useReads("/curriculum/journal", "academic.journal.read");
+  const writesJournal = useCanWrite("/curriculum/journal", "academic.journal.update");
   return (
     <>
-      <Figures unit={unit} topics={topics} />
-      <Block className="grid items-start gap-3 empty:hidden @3xl:grid-cols-2">
-        {journal && <LessonsToday unit={unit} canWrite={writesJournal} />}
-        {attendance && <ClassesToday unit={unit} />}
-        {calendar && <ComingUp unit={unit} />}
-      </Block>
+      {attendance && <ClassesToday unit={unit} />}
+      {journal && <LessonsToday unit={unit} canWrite={writesJournal} />}
+      {calendar && <ComingUp unit={unit} />}
     </>
   );
 }

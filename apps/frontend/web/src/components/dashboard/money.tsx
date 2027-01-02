@@ -2,6 +2,7 @@ import { compactParts, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { cn } from "@cendekia/ui/lib/utils";
 
 const SIZE = {
+  inherit: { num: "max-w-full flex-wrap", rp: "text-[max(0.75rem,0.55em)] leading-none" },
   md: { num: "text-base", rp: "text-xs" },
   lg: { num: "text-2xl tracking-tight", rp: "text-base" },
   xl: { num: "text-3xl tracking-display", rp: "text-lg" },

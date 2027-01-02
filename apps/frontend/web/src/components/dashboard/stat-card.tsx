@@ -48,8 +48,8 @@ function Facts({ facts }: { facts: Fact[] }) {
           )}
         >
           <span className="text-xs wrap-anywhere text-muted-foreground">{f.label}</span>
-          <span className="truncate font-semibold tabular">
-            {"money" in f ? <Money value={f.money} compact /> : f.value}
+          <span className="mt-auto flex font-semibold wrap-anywhere tabular">
+            {"money" in f ? <Money value={f.money} size="inherit" compact /> : f.value}
           </span>
         </span>
       ))}
@@ -73,14 +73,9 @@ function Footer({ note, linked }: { note: string | undefined; linked: boolean })
 
 function Figure({ value, money, of }: Pick<StatCardProps, "value" | "money" | "of">) {
   return (
-    <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1">
-      <span
-        className={cn(
-          "max-w-full text-lg leading-none font-semibold tracking-tight tabular @3xs:text-3xl",
-          money === undefined ? "wrap-anywhere" : "truncate",
-        )}
-      >
-        {money === undefined ? value : <Money value={money} size="lg" compact />}
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex text-lg leading-none font-semibold tracking-tight wrap-anywhere tabular @3xs:text-3xl">
+        {money === undefined ? value : <Money value={money} size="inherit" compact />}
       </span>
       {of && (
         <span className="min-w-0 text-xs wrap-anywhere text-faint-foreground tabular @3xs:text-sm">
@@ -115,11 +110,11 @@ export function StatCard({
       <span
         className={cn(
           "grid gap-3 p-4 @3xs:p-5 @3xs:pb-4",
-          !hasChange && "@3xs:grid-cols-[auto_minmax(0,1fr)] @3xs:items-center",
+          !hasChange && "@3xs:grid-cols-[auto_minmax(0,1fr)] @3xs:items-start",
         )}
       >
         <span className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
-          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-card text-foreground shadow-control @3xs:size-10">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-kpi-tile text-white @3xs:size-10">
             <Glyph aria-hidden className="size-4 @3xs:size-5" />
           </span>
           {hasChange && (
@@ -141,7 +136,7 @@ export function StatCard({
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-md font-semibold tracking-snug wrap-anywhere text-muted-foreground">
+          <span className="text-sm font-semibold tracking-snug wrap-anywhere text-muted-foreground @3xs:text-md">
             {title}
           </span>
           <Figure value={value} money={money} of={of} />
