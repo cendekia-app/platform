@@ -45,7 +45,7 @@ function expiredRegisterDay(day: string) {
   return earlier.toISOString().slice(0, 10);
 }
 
-// The journey runs last: it adds a pupil to class 4A, which changes what other journeys count.
+// Run after the gate reads the daily register and before payout withdrawals change the 4A roster.
 test("held and late days are settled by request and the semester recap follows", async ({
   browser,
 }) => {
