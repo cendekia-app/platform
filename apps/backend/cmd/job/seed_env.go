@@ -76,39 +76,27 @@ func IsComposeDatabaseURL(rawURL string) bool {
 	return cfg.Port == 5432 && cfg.Database == "cendekia" && cfg.User == "cendekia"
 }
 
-// ParseEnvMarker extracts cendekia.environment from a pg_db_role_setting
-// setconfig array.
-func ParseEnvMarker(setconfig []string) (string, bool) {
-	prefix := envMarkerKey + "="
-	for _, entry := range setconfig {
-		if val, ok := strings.CutPrefix(entry, prefix); ok {
-			return val, true
-		}
-	}
-	return "", false
+// ParseEnvMarker reads the environment from the comment on the database.
+func ParseEnvMarker(comment string) (string, bool) {
+	return strings.CutPrefix(comment, envMarkerKey+"=")
 }
 
+// The marker is the database comment: only the owner can write it, without the
+// superuser rights a custom database setting needs, and no connection option
+// changes what the catalog holds.
 const markerQuery = `
-SELECT current_database(),
-       COALESCE(
-           (SELECT s.setconfig
-            FROM pg_db_role_setting s
-            JOIN pg_database d ON d.oid = s.setdatabase
-            WHERE d.datname = current_database() AND s.setrole = 0),
-           '{}'::text[]
-       )`
+SELECT datname, coalesce(shobj_description(oid, 'pg_database'), '')
+FROM pg_database
+WHERE datname = current_database()`
 
-// CheckDatabaseMarker verifies that the database-level cendekia.environment
-// catalog setting matches appEnv before any write occurs (FR-014, FR-015).
+// CheckDatabaseMarker verifies that the database's environment marker matches
+// appEnv before any write occurs (FR-014, FR-015).
 func CheckDatabaseMarker(ctx context.Context, conn *pgx.Conn, appEnv, databaseURL string) error {
-	var (
-		dbName    string
-		setconfig []string
-	)
-	if err := conn.QueryRow(ctx, markerQuery).Scan(&dbName, &setconfig); err != nil {
+	var dbName, comment string
+	if err := conn.QueryRow(ctx, markerQuery).Scan(&dbName, &comment); err != nil {
 		return fmt.Errorf("seed refused: check database environment marker failed: %w", err)
 	}
-	marker, found := ParseEnvMarker(setconfig)
+	marker, found := ParseEnvMarker(comment)
 	return verifyDatabaseMarker(appEnv, dbName, databaseURL, marker, found)
 }
 
@@ -130,7 +118,7 @@ func verifyDatabaseMarker(appEnv, dbName, databaseURL, marker string, found bool
 			)
 		}
 		return fmt.Errorf(
-			"seed refused: check database environment marker failed (database %q has no %s marker); fix: confirm DATABASE_URL points at the intended database, then have the database owner run: ALTER DATABASE %s SET %s = 'local'",
+			"seed refused: check database environment marker failed (database %q has no %s marker); fix: confirm DATABASE_URL points at the intended database, then have the database owner run: COMMENT ON DATABASE %s IS '%s=local'",
 			dbName, envMarkerKey, pgx.Identifier{dbName}.Sanitize(), envMarkerKey,
 		)
 	}

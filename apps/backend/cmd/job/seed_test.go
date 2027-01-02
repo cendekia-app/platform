@@ -122,7 +122,7 @@ func TestVerifyDatabaseMarker(t *testing.T) {
 			found:     true,
 			wantErr:   true,
 			contains:  []string{"environment marker", "production", "local", "intended database"},
-			forbidden: []string{"db:mark", "ALTER DATABASE"},
+			forbidden: []string{"db:mark", "COMMENT ON DATABASE"},
 		},
 		{
 			name:      "marked staging with local APP_ENV refused without suggesting mark",
@@ -133,7 +133,7 @@ func TestVerifyDatabaseMarker(t *testing.T) {
 			found:     true,
 			wantErr:   true,
 			contains:  []string{"environment marker", "staging", "local", "intended database"},
-			forbidden: []string{"db:mark", "ALTER DATABASE"},
+			forbidden: []string{"db:mark", "COMMENT ON DATABASE"},
 		},
 		{
 			name:      "unmarked compose db suggests pnpm db:mark",
@@ -143,16 +143,16 @@ func TestVerifyDatabaseMarker(t *testing.T) {
 			found:     false,
 			wantErr:   true,
 			contains:  []string{"environment marker", "confirm DATABASE_URL", "pnpm db:mark"},
-			forbidden: []string{"ALTER DATABASE"},
+			forbidden: []string{"COMMENT ON DATABASE"},
 		},
 		{
-			name:      "unmarked other local db suggests ALTER DATABASE",
+			name:      "unmarked other local db suggests COMMENT ON DATABASE",
 			appEnv:    "local",
 			dbName:    "t_123",
 			dbURL:     otherLocalURL,
 			found:     false,
 			wantErr:   true,
-			contains:  []string{"environment marker", "confirm DATABASE_URL", `ALTER DATABASE "t_123" SET cendekia.environment = 'local'`},
+			contains:  []string{"environment marker", "confirm DATABASE_URL", `COMMENT ON DATABASE "t_123" IS 'cendekia.environment=local'`},
 			forbidden: []string{"db:mark"},
 		},
 		{

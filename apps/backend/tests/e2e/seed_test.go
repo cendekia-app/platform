@@ -61,7 +61,7 @@ func TestSeedRefusals(t *testing.T) {
 		assertNoOrgRows(t, d.Owner)
 	})
 
-	t.Run("AC-019: unmarked database with session override refuses and names ALTER DATABASE", func(t *testing.T) {
+	t.Run("AC-019: unmarked database with session override refuses and names COMMENT ON DATABASE", func(t *testing.T) {
 		t.Parallel()
 		d := pg.NewDatabase(t)
 		job(t, []string{"DATABASE_URL=" + d.OwnerURL}, "migrate")
@@ -71,8 +71,8 @@ func TestSeedRefusals(t *testing.T) {
 		if err == nil {
 			t.Fatalf("expected non-zero exit for unmarked database with session override, got success: %s", out)
 		}
-		if !strings.Contains(out, "ALTER DATABASE") {
-			t.Errorf("expected output to suggest owner's ALTER DATABASE for non-Compose DB, got: %s", out)
+		if !strings.Contains(out, "COMMENT ON DATABASE") {
+			t.Errorf("expected output to suggest owner's COMMENT ON DATABASE for non-Compose DB, got: %s", out)
 		}
 		if strings.Contains(out, "db:mark") {
 			t.Errorf("non-Compose DB should not suggest pnpm db:mark, got: %s", out)
@@ -84,7 +84,7 @@ func TestSeedRefusals(t *testing.T) {
 		t.Parallel()
 		d := pg.NewDatabase(t)
 		job(t, []string{"DATABASE_URL=" + d.OwnerURL}, "migrate")
-		if _, err := d.Owner.Exec(t.Context(), "ALTER DATABASE "+pgx.Identifier{d.Name}.Sanitize()+" SET cendekia.environment = 'production'"); err != nil {
+		if _, err := d.Owner.Exec(t.Context(), "COMMENT ON DATABASE "+pgx.Identifier{d.Name}.Sanitize()+" IS 'cendekia.environment=production'"); err != nil {
 			t.Fatal(err)
 		}
 
@@ -96,7 +96,7 @@ func TestSeedRefusals(t *testing.T) {
 		if !strings.Contains(out, "production") || !strings.Contains(out, "intended database") {
 			t.Errorf("expected output to name production marker mismatch and intended database, got: %s", out)
 		}
-		if strings.Contains(out, "db:mark") || strings.Contains(out, "ALTER DATABASE") {
+		if strings.Contains(out, "db:mark") || strings.Contains(out, "COMMENT ON DATABASE") {
 			t.Errorf("refusal for differing marker must never suggest marking, got: %s", out)
 		}
 		assertNoOrgRows(t, d.Owner)
@@ -108,7 +108,7 @@ func TestSeedIdempotent(t *testing.T) {
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	job(t, []string{"DATABASE_URL=" + d.OwnerURL}, "migrate")
-	if _, err := d.Owner.Exec(ctx, "ALTER DATABASE "+pgx.Identifier{d.Name}.Sanitize()+" SET cendekia.environment = 'local'"); err != nil {
+	if _, err := d.Owner.Exec(ctx, "COMMENT ON DATABASE "+pgx.Identifier{d.Name}.Sanitize()+" IS 'cendekia.environment=local'"); err != nil {
 		t.Fatal(err)
 	}
 

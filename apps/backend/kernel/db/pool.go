@@ -82,7 +82,7 @@ func openPool(ctx context.Context, url, schema string, maxConns int32, check fun
 	cfg.MaxConns = maxConns
 	cfg.MinConns = 0
 	cfg.MaxConnIdleTime = time.Minute
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	useSchema(&cfg.ConnConfig.Config, schema)
 	cfg.ConnConfig.RuntimeParams["application_name"] = "cendekia-" + schema
 	if check != nil {
 		cfg.ConnConfig.RuntimeParams["application_name"] = "cendekia-console"

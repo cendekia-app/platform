@@ -59,7 +59,7 @@ func TestArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Owner.Exec(ctx, "ALTER DATABASE "+d.Name+" SET cendekia.environment='production'"); err != nil {
+	if _, err := d.Owner.Exec(ctx, "COMMENT ON DATABASE "+d.Name+" IS 'cendekia.environment=production'"); err != nil {
 		t.Fatal(err)
 	}
 	id, err := age.GenerateHybridIdentity()
@@ -67,7 +67,7 @@ func TestArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := objects{}
-	if _, err := maintenance.Owner.Exec(ctx, "ALTER DATABASE "+maintenance.Name+" SET cendekia.environment='production'"); err != nil {
+	if _, err := maintenance.Owner.Exec(ctx, "COMMENT ON DATABASE "+maintenance.Name+" IS 'cendekia.environment=production'"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Owner.Exec(ctx, "REVOKE CONNECT ON DATABASE "+d.Name+" FROM PUBLIC; GRANT CONNECT ON DATABASE "+d.Name+" TO backup_test"); err != nil {

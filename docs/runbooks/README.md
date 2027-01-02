@@ -44,3 +44,4 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | [Run the monthly restore drill](restore-drill.md)               | Verify the recovery time and investigate failed steps            | Not yet     |
 | [Pay out savings](pay-out-savings.md)                           | Run a payout day and find a pupil who is missing from it         | Not yet     |
 | [Erase a notification address](erase-notification-address.md)   | Remove delivery and suppression records for an approved request  | Not yet     |
+| [First staging deploy](first-staging-deploy.md)                 | Bring up staging once with made-up data                          | Not yet     |

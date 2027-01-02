@@ -94,14 +94,14 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
 - FR-013: If `pnpm db:seed` runs with `APP_ENV` set to anything other than `local`, `development` or `staging` (the
   values `kernel/config` accepts, minus `production`), including unset, then the system shall refuse before the first
   write and exit non-zero. The seeder reads the variable itself, so the config default of `local` does not apply.
-- FR-014: If the target database's environment marker (the database-level setting `cendekia.environment`, set by the
-  database owner when that environment's database is provisioned, never by the seeder, and read from the
-  `pg_db_role_setting` catalog row for the current database so that a session-level value cannot stand in for it) is
-  missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the first write and exit non-zero.
+- FR-014: If the target database's environment marker (the database comment `cendekia.environment=<environment>`, set
+  by the database owner when that environment's database is provisioned, never by the seeder, and read from the catalog
+  for the current database so that a session-level value cannot stand in for it) is missing or differs from `APP_ENV`,
+  then `pnpm db:seed` shall refuse before the first write and exit non-zero.
 - FR-015: When `pnpm db:seed` refuses, the system shall name the failed check and its fix: for FR-013, a permitted
   `APP_ENV`; for FR-014 with a marker that differs from `APP_ENV`, pointing the connection and `APP_ENV` at the intended
   database; for FR-014 with no marker, confirming that the connection points at the intended database, then, when
-  `APP_ENV=local`, `pnpm db:mark` if the connection targets the Compose `db` service or the owner's `ALTER DATABASE`
+  `APP_ENV=local`, `pnpm db:mark` if the connection targets the Compose `db` service or the owner's `COMMENT ON DATABASE`
   statement (Data) for any other local server, and the provisioning runbook otherwise. No refusal shall suggest marking
   a database whose marker differs.
 
@@ -183,11 +183,11 @@ membership or `console_staff` role, and the HTTP authorizer never sees it. Spec 
 tenant writes with actor kind `system` and subject `seeder`, so AC-014 starts from an empty database with no staff
 account.
 
-The environment marker of FR-014 is a database setting, not a row: `ALTER DATABASE cendekia SET cendekia.environment =
-'local'` (or `development`, `staging`), run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
-change it. The seeder reads the stored value from `pg_db_role_setting` (database row, no role), not
-`current_setting()`, because a connection option such as `options=-c cendekia.environment=development` overrides the
-session value but not the catalog. ST-73.9 adds `pnpm db:mark`, which runs that `ALTER DATABASE` statement against the local
+The environment marker of FR-014 is the database comment, not a row: `COMMENT ON DATABASE cendekia IS
+'cendekia.environment=local'` (or `development`, `staging`), run as the database owner. `cendekia_app` does not own the
+database, so it can read the marker but not change it. A custom database setting is not used because only a superuser,
+which a Neon owner is not, may set one. The seeder reads the comment with `shobj_description`, so a connection option
+cannot override it. ST-73.9 adds `pnpm db:mark`, which runs that `COMMENT ON DATABASE` statement against the local
 `db` service; it is idempotent, so an existing `db-data` volume is marked without losing data. `pnpm db:up` and
 `pnpm db:reset` run it once the service is healthy, the `compose.yaml` header names it for anyone who starts the
 database with `docker compose` directly, and the seeder names it when an unmarked database is the Compose `db` service (FR-015). It also
@@ -343,7 +343,7 @@ Given `APP_ENV=local` and a database whose environment marker is `production` or
 connection sets the session value `cendekia.environment=local`, when `pnpm db:seed` runs, then it exits non-zero,
 writes nothing and names the fix (FR-015): for `production`, pointing the connection and `APP_ENV` at the intended
 database, never marking it; for a missing marker, confirming the connection, then `pnpm db:mark` when the connection
-targets the Compose `db` service, or the owner's `ALTER DATABASE` statement for any other local server.
+targets the Compose `db` service, or the owner's `COMMENT ON DATABASE` statement for any other local server.
 
 ### AC-016: C12 usability: responsive screens
 
@@ -463,3 +463,5 @@ The issues this spec becomes, in build order. There is no contract story because
   FR-015 never suggests marking a database whose marker differs.
 - 2026-12-12: the seeder runs as the audited system actor `seeder`; FR-015 offers `pnpm db:mark` only for the Compose
   database.
+- 2027-01-02: the FR-014 marker is the database comment, not a custom setting: Neon refused `ALTER DATABASE ... SET` for
+  the owner, which is not a superuser (PR #1041).

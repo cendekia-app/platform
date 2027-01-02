@@ -60,7 +60,9 @@ processor and data locations in spec 0002.
    Check: `tofu output neon_project_id` prints an ID.
 
 2. Fill the secrets. Generate each key once and never reuse it in another environment. The owner URL comes from the
-   Neon console (role `cendekia_owner`, pooled endpoint, `sslmode=require`).
+   Neon console (role `cendekia_owner`, **direct** endpoint, the host
+   without `-pooler`, `sslmode=require`). Use direct hosts for every database URL: the backend sends `search_path` at
+   connect, which Neon's pooler refuses. Replace any pooled URL already stored.
 
    ```sh
    p=cendekia-production
@@ -104,12 +106,15 @@ processor and data locations in spec 0002.
    ```sh
    api_pw=$(openssl rand -hex 24); console_pw=$(openssl rand -hex 24)
    psql '<owner URL>' -v ON_ERROR_STOP=1 -v api_password=$api_pw -v console_password=$console_pw -f sql/login-roles.sql
-   add database-url "postgres://cendekia_api:$api_pw@<pooled host>/cendekia?sslmode=require"
-   add console-database-url "postgres://cendekia_console_login:$console_pw@<pooled host>/cendekia?sslmode=require"
+   add database-url "postgres://cendekia_api:$api_pw@<direct host>/cendekia?sslmode=require"
+   add console-database-url "postgres://cendekia_console_login:$console_pw@<direct host>/cendekia?sslmode=require"
    ```
 
    Check: `psql '<owner URL>' -c "select rolname, rolbypassrls from pg_roles where rolname like 'cendekia\_%login' or rolname='cendekia_api'"`
    shows both roles with `rolbypassrls` false.
+
+   Before real data: each module pools up to 4 connections per api instance and the api may run 5, which could pass
+   Neon's direct limit (112 on a 0.25 CU compute). Load test, and size the compute or the pools.
 
 6. Create the api service.
 
