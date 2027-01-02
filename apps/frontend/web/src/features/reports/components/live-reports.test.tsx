@@ -29,6 +29,7 @@ vi.mock("@cendekia/api-client/finance", () => ({
     status: 200,
     data: {
       asOfDate: "2026-01-02",
+      bankBalances: [],
       closeStatus: "locked",
       physicalDifference: -100,
       differenceAmount: 0,
@@ -84,10 +85,12 @@ it("allows a reader to open an empty statement without offering an export", asyn
   expect(screen.queryByText("Unduh laporan")).toBeNull();
 });
 it("distinguishes physical and ledger differences on the principal dashboard", async () => {
-  show(<CashStatus />);
+  show(<CashStatus unit="unit" today="2026-01-02" />);
   expect(await screen.findByText("Selisih kas fisik")).toBeVisible();
   expect(screen.getByText("Selisih pembukuan")).toBeVisible();
   expect(screen.getByText("Seimbang")).toBeVisible();
+  expect(screen.getByText("Kas dikunci sampai 2 Januari 2026")).toBeVisible();
+  expect(screen.queryByText("Terkunci")).toBeNull();
   expect(screen.getByText(/Kepala sekolah/)).toBeVisible();
 });
 it("keeps an unavailable unit visible without reporting a zero balance", async () => {

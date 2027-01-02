@@ -7,7 +7,7 @@ import { StatCard, type StatCardProps } from "./stat-card";
 
 export type FigureTopic = Pick<StatCardProps, "icon" | "route"> & {
   /** Where the figure lives in the query cache, so a change on its own page refreshes it here. */
-  key: readonly [area: string, topic: string];
+  key: readonly [area: string, topic: string, ...string[]];
   /** Whether this person may read it here. A topic they cannot read is never asked for. */
   shown: boolean;
   title: () => string;
@@ -17,20 +17,24 @@ export type FigureTopic = Pick<StatCardProps, "icon" | "route"> & {
   ) => Promise<Pick<StatCardProps, "value" | "money" | "of" | "facts" | "meter"> | null>;
 };
 
+export function figureKey(unit: string, [area, topic, ...scope]: FigureTopic["key"]) {
+  return [area, unit, "figure", topic, ...scope] as const;
+}
+
 /** One card per module, each read on its own: one that fails says so and leaves the others standing. */
 export function Figures({ unit, topics }: { unit: string; topics: readonly FigureTopic[] }) {
   const shown = topics.filter((topic) => topic.shown);
   const results = useQueries({
-    queries: shown.map(({ key: [area, topic], load }) => ({
-      queryKey: [area, unit, "figure", topic],
+    queries: shown.map(({ key, load }) => ({
+      queryKey: figureKey(unit, key),
       queryFn: () => load(unit),
     })),
   });
   const cards = shown.flatMap(({ key, icon, route, title }, at) => {
     const result = results[at];
-    if (result?.data === null) return [];
+    if (result?.isSuccess && result.data === null) return [];
     const id = key.join();
-    if (result?.data)
+    if (result?.isSuccess && result.data)
       return [<StatCard key={id} icon={icon} title={title()} route={route} {...result.data} />];
     if (result?.isError)
       return [

@@ -28,7 +28,7 @@ function useReads(route: string, permission: string) {
  * The school today (spec 0056): a figure from each module, then the classes and the coming two weeks. Every card is read from the
  * module that owns it, so it follows that module's permission, switch and scope.
  */
-export function SchoolToday({ unit }: { unit: string }) {
+export function SchoolToday({ unit, today }: { unit: string; today: string }) {
   const attendance = useReads("/attendance/students", "attendance.register.read");
   const topics: FigureTopic[] = [
     {
@@ -48,12 +48,11 @@ export function SchoolToday({ unit }: { unit: string }) {
       load: feeFigure,
     },
     {
-      key: ["cash", "held"],
+      ...savingsFigure(today),
       shown: useReads("/bookkeeping/reconciliation", "finance.reconciliation.read"),
       icon: WalletIcon,
       title: m.foundation_savings,
       route: "/bookkeeping/reconciliation",
-      load: savingsFigure,
     },
     {
       key: ["grading", "reports"],
