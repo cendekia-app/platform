@@ -125,6 +125,15 @@ func TestMidSemesterAttendance(t *testing.T) {
 		t.Skip("set CDK_LIVE=test")
 	}
 	dist := buildWeb(t)
+	for _, width := range []int{360, 1280} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			runMidSemesterAttendance(t, dist, width)
+		})
+	}
+}
+
+func runMidSemesterAttendance(t *testing.T, dist string, width int) {
+	t.Helper()
 	idp := newIdentity(t)
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL)
@@ -138,6 +147,7 @@ func TestMidSemesterAttendance(t *testing.T) {
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 	fixture := school.fixture()
 	fixture["attendanceDay"] = today.String()
+	fixture["attendanceWidth"] = width
 	runBrowser(t, t.Context(), roles, fixture, `zzzzzz-semester-attendance\.stack\.spec\.ts`)
 }
 
