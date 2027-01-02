@@ -6,7 +6,7 @@
 # Build from the repository root, where go.mod lives:
 #   docker build -f apps/backend/Dockerfile .
 
-FROM postgres:18-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d AS clients
+FROM postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS clients
 # Resolve symlinks in the source stage. Include the interpreter and transitive dependencies for this architecture.
 # /bin and /lib of the final image are links into /usr, and COPY cannot replace a link with a directory.
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
@@ -32,7 +32,7 @@ RUN set -eu; mkdir -p /clients/usr/share/cendekia; \
     done; \
     test "$(wc -l < "$inventory")" -eq "$(find /clients -type f ! -name postgres-clients.tsv | wc -l)"
 
-FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath
 COPY go.mod go.sum ./
