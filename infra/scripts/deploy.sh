@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Deploy one commit's backend to a Cloud Run environment by hand, until the deploy workflow in spec 0002 exists.
 # It follows that spec's order: build one image, run /job migrate, start a revision with no traffic, smoke test it,
-# then move traffic. A failed step leaves the previous revision serving.
+# then move traffic. A failed step leaves the previous revision serving. Staging builds with Cloud Build and reuses the
+# commit's image if it exists (build-image.sh).
 #
 #   infra/scripts/deploy.sh <development|staging|production> <version>
 #   infra/scripts/deploy.sh production v0.1.0
 #
-# Needs: gcloud signed in with deploy rights on the environment's project, docker with buildx, curl, and OpenTofu
-# applied for that environment (docs/runbooks/first-production-deploy.md). Run it from a clean checkout of the commit.
+# Needs: gcloud signed in with deploy rights on the environment's project, curl, and OpenTofu applied for that
+# environment (docs/runbooks/first-staging-deploy.md, first-production-deploy.md). Development and production also
+# need docker with buildx. Run it from a clean checkout of the commit.
 set -euo pipefail
 
 env_name="${1:?usage: deploy.sh <development|staging|production> <version>}"
@@ -45,12 +47,17 @@ echo "==> ${env_name} (${project}): ${version} at ${commit}"
 read -r -p "Type the environment name to continue: " answer
 [[ "$answer" == "$env_name" ]] || { echo "stopped"; exit 1; }
 
-echo "==> Build and push ${image}"
-gcloud auth configure-docker "${region}-docker.pkg.dev" --quiet
-docker buildx build --platform linux/amd64 -f apps/backend/Dockerfile \
-  --build-arg COMMIT="$commit" -t "$image" --push .
-digest="$(gcloud artifacts docker images describe "$image" --project "$project" --format 'value(image_summary.digest)')"
-image_at_digest="${image%:*}@${digest}"
+if [[ "$env_name" == "staging" ]]; then
+  image_at_digest="$(infra/scripts/build-image.sh "$commit")"
+  digest="${image_at_digest##*@}"
+else
+  echo "==> Build and push ${image}"
+  gcloud auth configure-docker "${region}-docker.pkg.dev" --quiet
+  docker buildx build --platform linux/amd64 -f apps/backend/Dockerfile \
+    --build-arg COMMIT="$commit" -t "$image" --push .
+  digest="$(gcloud artifacts docker images describe "$image" --project "$project" --format 'value(image_summary.digest)')"
+  image_at_digest="${image%:*}@${digest}"
+fi
 echo "    digest ${digest}"
 
 echo "==> Record what serves now (rollback target)"

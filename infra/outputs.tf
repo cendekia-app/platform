@@ -1,5 +1,5 @@
 output "api_url" {
-  description = "Cloud Run URL of the api service, for the api.cendekia.app domain mapping."
+  description = "Cloud Run URL of the api service, behind the environment's API domain (api-staging.cendekia.app, api.cendekia.app)."
   value       = google_cloud_run_v2_service.api.uri
 }
 

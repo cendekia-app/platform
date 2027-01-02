@@ -1,0 +1,21 @@
+# Builds and pushes staging's backend image. Submitted by scripts/build-image.sh, which uploads only the committed
+# go.mod, go.sum and apps/backend.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    # The Dockerfile uses cache mounts, which need BuildKit.
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - build
+      - --platform=linux/amd64
+      - --file=apps/backend/Dockerfile
+      - --build-arg=COMMIT=${_COMMIT}
+      - --tag=${_IMAGE}
+      - .
+images: ["${_IMAGE}"]
+serviceAccount: projects/cendekia-dev/serviceAccounts/cendekia-staging-build@cendekia-dev.iam.gserviceaccount.com
+timeout: 1200s
+options:
+  # A build with its own service account must choose where logs go. Storing them would need a project-wide logging
+  # role or write access to the bucket, so none are kept. To see why a build failed, run `docker build` on the same
+  # commit (docs/runbooks/first-staging-deploy.md).
+  logging: NONE
