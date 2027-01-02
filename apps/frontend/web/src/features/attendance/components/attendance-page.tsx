@@ -63,7 +63,7 @@ export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; 
     refetchOnWindowFocus: false,
   });
   return (
-    <Page className="max-sm:gap-2">
+    <Page className="max-sm:gap-2 [&_[data-slot=page-header]_span]:min-w-0">
       <LeaveGuard active={page.held} moved={page.moved} onStay={page.stay} onLeave={page.leave} />
       <PageHeader
         title={m.presence_title()}
@@ -73,6 +73,7 @@ export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; 
             ? [
                 <DatePicker
                   key="day"
+                  className="h-auto min-h-9 max-w-full pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:[&_button]:min-h-11 [&_button>span]:whitespace-normal"
                   label={m.presence_day()}
                   value={asked ?? query.data?.today ?? ""}
                   max={query.data?.today}
@@ -178,7 +179,7 @@ function Daily({
         onBack={only ? undefined : () => onOpen(null)}
       />
     );
-  return <ClassList data={data} day={day} overview={can.month} onOpen={onOpen} />;
+  return <ClassList data={data} overview={can.month} onOpen={onOpen} />;
 }
 
 /** The chosen view. The semester and review views read for themselves; the other two need the classes of the day. */

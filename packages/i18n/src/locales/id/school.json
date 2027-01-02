@@ -3400,7 +3400,7 @@
   "evs_active": "Aktif",
   "evs_waiting_approval": "Perlu persetujuan",
   "evs_select_date": "Pilih tanggal kegiatan.",
-  "gate_count": "{count} murid tiba",
+  "gate_count": "Gerbang: {count} murid tercatat",
   "gate_arrived_at": "Tiba {time}",
   "gate_family_time": "Tiba di sekolah pada {day} pukul {time}.",
   "gate_readers": "Perangkat gerbang",

@@ -200,7 +200,7 @@ for (const { width, index, role } of [
     await shots(office, width, "desk");
     const principal = await asRole(browser, "principal", { width });
     await principal.goto("/attendance/students?unit=" + unit);
-    await expect(principal.getByText(/^[1-9] murid tiba/).first()).toBeVisible();
+    await expect(principal.getByText(/^Gerbang: [1-9] murid tercatat$/).first()).toBeVisible();
     await shots(principal, width, "classes");
     await principal.context().close();
     const teacher = await asRole(browser, "homeroom_teacher", { width });

@@ -1053,6 +1053,7 @@
   "presence_excused_foot": "{sick} sakit, {excused} izin",
   "presence_alpa_foot": "tanpa keterangan",
   "presence_open_classes": "Belum mengisi",
+  "presence_open_count": "{count} belum mengisi",
   "presence_open_foot": "dari {count} rombel",
   "presence_month": "Bulan",
   "presence_pick_class": "Rombel",
