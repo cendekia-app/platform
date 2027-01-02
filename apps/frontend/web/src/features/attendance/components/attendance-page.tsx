@@ -73,7 +73,7 @@ export function AttendancePage({ unit: scopeUnit, can }: { unit: string | null; 
             ? [
                 <DatePicker
                   key="day"
-                  className="h-auto min-h-9 max-w-full pointer-coarse:h-auto pointer-coarse:min-h-11 [&_button>span]:whitespace-normal"
+                  className="h-auto min-h-9 max-w-full pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:[&_button]:min-h-11 [&_button>span]:whitespace-normal"
                   label={m.presence_day()}
                   value={asked ?? query.data?.today ?? ""}
                   max={query.data?.today}
