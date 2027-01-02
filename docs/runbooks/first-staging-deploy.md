@@ -135,8 +135,11 @@ two api instances stay well within the direct connection limit.
 
    Check: the execution succeeds. If it fails, read its log in Cloud Run.
 
-   - `the connection ignored search_path`: the `owner-database-url` secret is not a direct connection string. Add a new
-     version of it with the host without `-pooler`, then run the job again.
+   - `unsupported startup parameter in options: search_path`: the `owner-database-url` secret uses the pooled host. Add
+     a new version of it with the host without `-pooler`, then run the job again.
+   - `the connection ignored search_path`: something between the job and Postgres dropped the `options` parameter that
+     carries `search_path`. Nothing was created; keep the log and stop. (Neon's proxy drops a `search_path` parameter
+     sent on its own, direct hosts included, which is why the backend sends it in `options`.)
    - To run a fixed commit, build it (step 4), then point the existing job at the image. OpenTofu does not change the
      image of a job that already exists:
 

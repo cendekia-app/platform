@@ -23,7 +23,7 @@ func Migrate(ctx context.Context, url, schema string, migrations fs.FS) error {
 		return fmt.Errorf("migrate %s: %w", schema, err)
 	}
 	// Unqualified names in migrations land in the module's own schema.
-	cfg.RuntimeParams["search_path"] = schema
+	useSchema(&cfg.Config, schema)
 	conn := stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(requireSchema(schema)))
 	defer func() { _ = conn.Close() }()
 
@@ -40,8 +40,8 @@ func Migrate(ctx context.Context, url, schema string, migrations fs.FS) error {
 }
 
 // requireSchema fails a new connection whose unqualified names would not land in
-// schema. A connection pooler can drop search_path without an error, and the
-// migrations would then create their objects in public.
+// schema. A proxy or connection pooler can drop search_path without an error, and
+// the migrations would then create their objects in public.
 func requireSchema(schema string) func(context.Context, *pgx.Conn) error {
 	return func(ctx context.Context, conn *pgx.Conn) error {
 		var current string
@@ -49,7 +49,7 @@ func requireSchema(schema string) func(context.Context, *pgx.Conn) error {
 			return fmt.Errorf("read current schema: %w", err)
 		}
 		if current != schema {
-			return fmt.Errorf("the connection ignored search_path=%s (current schema %q): use a direct database URL, not a pooled one", schema, current)
+			return fmt.Errorf("the connection ignored search_path=%s (current schema %q): the server or a proxy dropped the options startup parameter", schema, current)
 		}
 		return nil
 	}
