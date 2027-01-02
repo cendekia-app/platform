@@ -91,7 +91,7 @@ export function creation(f: Fields, ack: boolean): CreateStudentRequest {
   };
 }
 export function changes(f: Fields, data: Student) {
-  const patch: UpdateStudentRequest = {};
+  const patch: Partial<UpdateStudentRequest> = {};
   if (f.fullName.trim() !== data.fullName) patch.fullName = f.fullName.trim();
   if ((f.gender === "female" || f.gender === "male") && f.gender !== data.gender)
     patch.gender = f.gender;

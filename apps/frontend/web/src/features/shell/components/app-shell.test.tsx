@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { apiRepositories, type Repositories } from "~/api/repositories";
 
+import { useMobileNavigation } from "../../../../tests/mobile-navigation";
 import { renderApp } from "../../../../tests/render-app";
 import type { Access } from "../model/lenses";
 import type { Workspace } from "../model/shell-repository";
@@ -296,6 +297,7 @@ describe("AppShell", () => {
   });
 
   it("opens the sidebar as a sheet from the menu button", async () => {
+    useMobileNavigation();
     renderApp("/finance/savings", repositories());
     await classDeposits();
     fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
@@ -305,6 +307,7 @@ describe("AppShell", () => {
   });
 
   it("closes the sheet when a system is picked, on that system's first page", async () => {
+    useMobileNavigation();
     const { router } = renderApp("/finance/savings", repositories());
     await classDeposits();
     fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));

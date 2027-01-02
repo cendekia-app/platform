@@ -65,11 +65,17 @@ export function StepDialog<T>({
     setAt(step);
   };
   function forward(form: HTMLFormElement) {
-    if (at === last) return command.run(new FormData(form));
+    if (at === last) {
+      command.run(new FormData(form));
+      return;
+    }
     const part = parts.current[at];
     if (part && !check(part)) return;
     const missing = steps[at]?.missing?.();
-    if (missing) return setGap(missing);
+    if (missing) {
+      setGap(missing);
+      return;
+    }
     if (at + 1 === last) setAnswers(review(new FormData(form)));
     open(at + 1);
   }

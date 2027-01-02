@@ -5,14 +5,15 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { CheckIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 
+import { hasValue } from "~/lib/has-value";
+
 import { useSubmission } from "../hooks/use-submission";
-import { draftProblem } from "../model/policy-draft";
+import { draftProblem, type PolicyDraft } from "../model/policy-draft";
 import { jakartaToday, policyLabel, valueText } from "../model/policy-text";
 import type {
   Policy,
   PolicyChange,
   PolicyChangeCreate,
-  PolicyValue,
   SettingsRepository,
 } from "../model/settings-repository";
 import { PolicyControl } from "./policy-control";
@@ -32,7 +33,7 @@ export interface ProposeFormProps {
 
 export function ProposeForm({ policy, unit, settings, close, done, refresh }: ProposeFormProps) {
   const today = jakartaToday();
-  const [draft, setDraft] = useState<PolicyValue>(policy.value);
+  const [draft, setDraft] = useState<PolicyDraft>(policy.value);
   const [from, setFrom] = useState(today);
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<{ value?: string; from?: string; text?: string }>({});
@@ -48,7 +49,7 @@ export function ProposeForm({ policy, unit, settings, close, done, refresh }: Pr
       text: reason.trim().length < 3 ? m.policy_need_reason() : undefined,
     };
     setErrors(found);
-    if (found.value || found.from || found.text) {
+    if (found.value || found.from || found.text || !hasValue(draft)) {
       focusProblem();
       return undefined;
     }

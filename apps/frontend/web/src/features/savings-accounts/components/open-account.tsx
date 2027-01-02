@@ -160,7 +160,10 @@ function Students({
               type="button"
               className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-subtle focus-visible:shadow-focus"
               onClick={() => {
-                if (account) return onOpen(account);
+                if (account) {
+                  onOpen(account);
+                  return;
+                }
                 onPick(student);
               }}
             >

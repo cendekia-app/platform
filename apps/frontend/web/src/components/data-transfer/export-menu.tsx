@@ -68,7 +68,10 @@ function download(f: Format, t: ExportTable, subject: string, name: string) {
     toast.success(m.kit_export_saved({ subject: cap(subject) }), {
       description: `${name}${f.ext}`,
     });
-  if (f.key === "pdf" && getLocale() === "ar") return printTable(cap(subject), t);
+  if (f.key === "pdf" && getLocale() === "ar") {
+    printTable(cap(subject), t);
+    return;
+  }
   if (f.key === "pdf") {
     downloadPdf(cap(subject), t, name);
     saved();
@@ -111,7 +114,10 @@ export function ExportMenu({
     download(f, t, subject, `${cap(subject)} ${formatIsoDate(new Date())}`);
   const run = (f: Format, shown: boolean) => {
     const t = table ? table(shown) : scrapeTable(origin.current);
-    if (!(t instanceof Promise)) return save(f, t);
+    if (!(t instanceof Promise)) {
+      save(f, t);
+      return;
+    }
     void t.then(
       (rows) => save(f, rows),
       () => toast.error(m.kit_export_failed(), { description: m.kit_export_failed_hint() }),

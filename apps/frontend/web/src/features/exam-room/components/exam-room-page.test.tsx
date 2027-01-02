@@ -267,7 +267,9 @@ it("starts a locked exam only in the locked browser, with its proof", async () =
   vi.unstubAllGlobals();
 });
 
-it("shows Arabic, a formula and a picture as a pupil reads them", async () => {
+it("shows Arabic, a formula and a picture as a pupil reads them", async ({ onTestFinished }) => {
+  const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:exam-picture");
+  onTestFinished(() => create.mockRestore());
   vi.mocked(openStudentExamFile).mockImplementation(async (_exam, _file, { seal }) =>
     ok({ mediaType: "image/png", sealed: await sealFor(seal, "a picture") }),
   );
@@ -294,4 +296,5 @@ it("shows Arabic, a formula and a picture as a pupil reads them", async () => {
   expect(await within(cake).findByAltText("Kue dibagi dua")).toBeVisible();
   // Read ahead together, once each.
   expect(openStudentExamFile).toHaveBeenCalledTimes(2);
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({ type: "image/png" }));
 });

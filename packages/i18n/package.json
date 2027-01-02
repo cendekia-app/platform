@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@cendekia/config": "workspace:*",
-    "@inlang/paraglide-js": "^3.2.2",
+    "@inlang/paraglide-js": "^3.5.1",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

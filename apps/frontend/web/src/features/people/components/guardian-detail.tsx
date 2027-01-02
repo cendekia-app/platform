@@ -13,6 +13,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { CustomFieldsCard } from "~/components/forms/custom-fields-card";
+import { hasValue } from "~/lib/has-value";
 import { pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
 
 import { editGuardian, guardian } from "../hooks/guardian-api";
@@ -190,7 +191,9 @@ function EditContact({
   const changes = contactChanges(value, person);
   const save = useMutation({
     gcTime: 0,
-    mutationFn: () => editGuardian(unit, person, changes),
+    mutationFn: async () => {
+      if (hasValue(changes)) await editGuardian(unit, person, changes);
+    },
     onSuccess: () => close("saved"),
   });
   return (
@@ -198,14 +201,14 @@ function EditContact({
       title={m.family_edit()}
       note={m.family_edit_note()}
       action={m.period_save()}
-      disabled={!Object.keys(changes).length}
+      disabled={!hasValue(changes)}
       busy={save.isPending}
       error={save.error}
       close={close}
       submit={() => {
         const wrong = checkContact(value);
         setProblems(wrong);
-        if (!Object.keys(wrong).length) save.mutate();
+        if (!Object.keys(wrong).length && hasValue(changes)) save.mutate();
       }}
     >
       <ContactFields
