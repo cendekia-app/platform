@@ -10,6 +10,46 @@ const journeys = [
   { width: 1280, group: "MI 6", other: "MI 5", guardian: "mi_second_guardian" },
 ] as const;
 
+async function printPaper(page: Page, width: number, who: string, original: string) {
+  await page.evaluate(() => {
+    window.print = () => undefined;
+  });
+  const print = page.getByRole("button", { name: "Cetak", exact: true });
+  await expect(print).toBeVisible();
+  expect((await print.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await print.click();
+  const output = page.locator(".doc-print article");
+  await expect(output).toContainText(original);
+  await expect(output).toContainText("Berlaku");
+  await page.emulateMedia({ media: "print" });
+  await expect(output.getByText(original, { exact: true })).toBeVisible();
+  await expect(output.getByText(/SYH-\d+/)).toBeVisible();
+  await expect(output.getByText("Kepala Contoh", { exact: true })).toBeVisible();
+  const dir = process.env.CDK_LIVE_SHOTS;
+  const pdf = await page.pdf({
+    preferCSSPageSize: true,
+    ...(dir && { path: `${dir}/${width}-${who}.pdf` }),
+  });
+  const text = pdf.toString("latin1");
+  expect(text.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  expect(text).toMatch(/\/MediaBox\s*\[0 0 84\d(?:\.\d+)? 59\d(?:\.\d+)?\]/);
+  await page.emulateMedia({ media: "screen" });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+}
+
+async function rename(page: Page, unit: string, student: string, fullName: string) {
+  const path = `/api/v1/people/students/${student}`;
+  const headers = { "X-Unit-ID": unit };
+  const current = await page.request.get(path, { headers });
+  expect(current.status()).toBe(200);
+  const { version } = (await current.json()) as { version: number };
+  const response = await page.request.patch(path, {
+    headers: { ...headers, "If-Match": `"${version}"` },
+    data: { fullName },
+  });
+  expect(response.status()).toBe(200);
+}
+
 for (const { width, group, other, guardian: role } of journeys) {
   test(`a circle for ${group} recites and is examined at ${width} px`, async ({ browser }) => {
     test.setTimeout(180_000);
@@ -69,7 +109,12 @@ for (const { width, group, other, guardian: role } of journeys) {
       { headers: { "X-Unit-ID": unit } },
     );
     expect(refused.status()).toBe(403);
-    await office.context().close();
+    const studentRole = width === 360 ? "mi_student" : "mi_second_student";
+    const invited = await office.request.post("/api/v1/auth/student-invitations", {
+      headers: { "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() },
+      data: { studentId: child!.studentId, email: `${studentRole}@example.test` },
+    });
+    expect(invited.status()).toBe(201);
 
     // The teacher notes what the pupil knew before, then what they recite today.
     const teacher = await asRole(browser, "mi_teacher", { width });
@@ -82,6 +127,19 @@ for (const { width, group, other, guardian: role } of journeys) {
     await main.getByRole("combobox", { name: "Halaqah atau rombel" }).press("Enter");
     await teacher.getByRole("option", { name: circle }).press("Enter");
     await expect(pupil).toContainText("Belum pernah");
+    if (width === 360) {
+      await teacher.setViewportSize({ width: 320, height: 800 });
+      const last = pupil
+        .getByText("Terakhir setor: Belum pernah", { exact: true })
+        .filter({ visible: true });
+      await expect(last).toBeVisible();
+      const row = await pupil.boundingBox();
+      const date = await last.boundingBox();
+      expect(row!.height).toBeGreaterThanOrEqual(44);
+      expect(date!.x + date!.width).toBeLessThanOrEqual(row!.x + row!.width);
+      await shoot(teacher, "tahfizh", 320, "03-kompak");
+      await teacher.setViewportSize({ width, height: 780 });
+    }
     await pupil.click();
     await sheet.getByRole("button", { name: "Sudah hafal" }).click();
     await sheet.getByRole("combobox", { name: "Isi satu juz penuh" }).press("Enter");
@@ -213,6 +271,68 @@ for (const { width, group, other, guardian: role } of journeys) {
     await gallery(teacher, width, "laporan");
     await teacher.context().close();
 
+    const principal = await asRole(browser, "mi_principal", { width });
+    principal.setDefaultTimeout(15000);
+    const original = `${child!.name} ${"Contoh ".repeat(10)}`
+      .slice(0, 60)
+      .trimEnd()
+      .padEnd(60, "A");
+    await rename(office, unit, child!.studentId, original);
+    await principal.goto(`/?unit=${unit}`);
+    await principal.getByRole("button", { name: "Cari", exact: true }).click();
+    await principal.getByRole("option", { name: /Setoran Al-Qur’an/ }).click();
+    await expect(principal).toHaveURL(/\/tahfizh\/memorisation/);
+    const desk = principal.getByRole("main");
+    const search = desk.getByRole("button", { name: "Cari nomor syahadah" });
+    await search.press("Enter");
+    const dialog = principal.getByRole("dialog").last();
+    const find = dialog.getByRole("textbox", { name: "Cari nomor syahadah" });
+    await find.fill("SYH-000000");
+    await find.press("Enter");
+    await expect(dialog.getByRole("alert")).toContainText("Syahadah tidak ditemukan");
+    await shot(principal, "10-tidak-ada");
+    await dialog.press("Escape");
+    await expect(search).toBeFocused();
+    const groups = desk.getByRole("combobox", { name: "Halaqah atau rombel" });
+    if (await groups.isVisible()) {
+      await groups.press("Enter");
+      await principal.getByRole("option", { name: circle }).press("Enter");
+    }
+    await desk.getByRole("button", { name: new RegExp(child!.name) }).click();
+    const detail = dialog.getByRole("button", { name: "Lihat perkembangan" });
+    if (await detail.isVisible()) await detail.click();
+    const certificate = dialog
+      .getByRole("listitem")
+      .filter({ hasText: "nilai 92" })
+      .getByRole("button", { name: "Syahadah" });
+    await certificate.press("Enter");
+    await expect(dialog).toContainText("Nomor dibuat saat diterbitkan.");
+    await expect(dialog).toContainText(original);
+    await shot(principal, "11-tinjau");
+    const issue = async (label: string) => {
+      await dialog.getByRole("button", { name: label }).click();
+      await principal.getByRole("alertdialog").getByRole("button", { name: label }).click();
+      await expect(dialog.getByRole("article")).toContainText("Berlaku");
+    };
+    await issue("Terbitkan syahadah");
+    const number = (await dialog.getByRole("article").innerText()).match(/SYH-\d+/)?.[0];
+    expect(number).toBeTruthy();
+    await shot(principal, "12-terbit");
+    await principal.evaluate(() => document.documentElement.classList.add("dark"));
+    await shot(principal, "12-terbit-dark");
+    await principal.evaluate(() => document.documentElement.classList.remove("dark"));
+    await rename(office, unit, child!.studentId, child!.name);
+    await office.context().close();
+    await printPaper(principal, width, "kepala", original);
+    await dialog.getByRole("button", { name: "Kembali" }).click();
+    await expect(certificate).toBeFocused();
+    await dialog.press("Escape");
+    await search.click();
+    await find.fill(number!);
+    await find.press("Enter");
+    await expect(dialog.getByRole("article")).toContainText(original);
+    await shot(principal, "13-cari");
+
     // The guardian reads the same progress, without the record that was taken back.
     const { page: guardian, link } = await openMail(browser, role, `${role}@example.test`, width);
     await guardian.goto(link);
@@ -230,6 +350,37 @@ for (const { width, group, other, guardian: role } of journeys) {
     await card.scrollIntoViewIfNeeded();
     await shot(guardian, "09-portal", true);
     await gallery(guardian, width, "portal-hafalan", true);
+    await card.getByRole("button", { name: "Syahadah" }).click();
+    await printPaper(guardian, width, "wali", original);
+    await shot(guardian, "14-wali");
+    const own = await openMail(browser, studentRole, `${studentRole}@example.test`, width);
+    await own.page.goto(own.link);
+    await own.page.getByLabel("Tanggal lahir").pressSequentially("06052016");
+    await own.page.getByRole("button", { name: "Buka data saya" }).click();
+    await own.page
+      .getByRole("region", { name: "Al-Qur’an" })
+      .getByRole("button", { name: "Syahadah" })
+      .click();
+    await printPaper(own.page, width, "murid", original);
+    await shot(own.page, "15-murid");
+    await own.page.context().close();
+    await dialog.getByRole("button", { name: "Batalkan syahadah" }).click();
+    await dialog.getByLabel("Alasan").fill("Salah pilih ujian");
+    await dialog.getByRole("button", { name: "Batalkan syahadah" }).click();
+    await expect(dialog.getByRole("article")).toContainText("Dibatalkan");
+    await shot(principal, "16-batal");
+    await guardian.getByRole("button", { name: "Cetak", exact: true }).click();
+    await expect(guardian.getByRole("alert")).toContainText("Syahadah tidak ditemukan");
+    await expect(guardian.locator(".doc-print")).toHaveCount(0);
+    await shot(guardian, "17-ditolak");
     await guardian.context().close();
+    await dialog.press("Escape");
+    await desk.getByRole("button", { name: new RegExp(child!.name) }).click();
+    if (await detail.isVisible()) await detail.click();
+    await certificate.click();
+    await issue("Terbitkan pengganti");
+    await expect(dialog.getByRole("article")).not.toContainText(number!);
+    await shot(principal, "18-pengganti");
+    await principal.context().close();
   });
 }

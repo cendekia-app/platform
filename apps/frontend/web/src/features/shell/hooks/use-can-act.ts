@@ -100,6 +100,13 @@ export function useScopeFoundation() {
   return scope?.kind === "foundation" ? (workspace?.foundationId ?? null) : null;
 }
 
+export function usePrincipalUnit() {
+  const { scope, context } = useShell();
+  return scope?.kind === "unit" && context?.access.roles.includes("principal")
+    ? scope.unit.id
+    : null;
+}
+
 /** Resolved scope, including the default unit when the URL omitted it. */
 export function useScopeUnit() {
   const { scope } = useShell();

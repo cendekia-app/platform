@@ -8,6 +8,7 @@ import { type ReactNode, useState } from "react";
 
 import { Facts } from "~/components/display/fact-list";
 import { JuzMap } from "~/components/display/juz-map";
+import { SyahadahButton } from "~/components/documents/syahadah";
 import { plainDay, shortDay } from "~/lib/day-text";
 import {
   examText,
@@ -18,6 +19,7 @@ import {
   readOnText,
   readsHere,
 } from "~/lib/memorisation";
+import { useRepositories } from "~/providers/repositories";
 
 import { childMemorisationQuery } from "../hooks/child-api";
 import { PartCard, PartNote } from "./part-card";
@@ -33,14 +35,14 @@ export function ChildMemorisation({ child }: { child: string }) {
         data.deposits.length === 0 && data.exams.length === 0 && !data.goal ? (
           <PartNote>{m.hafalan_none()}</PartNote>
         ) : (
-          <Progress {...data} />
+          <Progress key={child} child={child} {...data} />
         )
       }
     </PartCard>
   );
 }
 
-function Progress(progress: ChildTahfizh) {
+function Progress(progress: ChildTahfizh & { child: string }) {
   const { completeJuz, verses, goal, juz, deposits, exams, books, readOn } = progress;
   const [all, showAll] = useState(false);
   return (
@@ -68,7 +70,7 @@ function Progress(progress: ChildTahfizh) {
         <Part title={m.hafalan_exams()}>
           <ul className="divide-y">
             {exams.map((exam) => (
-              <Exam key={exam.id} exam={exam} books={books} />
+              <Exam key={exam.id} exam={exam} books={books} child={progress.child} />
             ))}
           </ul>
         </Part>
@@ -107,19 +109,39 @@ function Heard({ deposit: d, books }: { deposit: Deposit; books: Books }) {
   return <Line title={heardText(d, books)} facts={facts} note={d.note} />;
 }
 
-function Exam({ exam: e, books }: { exam: TahfizhExam; books: Books }) {
+function Exam({ exam: e, books, child }: { exam: TahfizhExam; books: Books; child: string }) {
   const facts = [
     e.passed ? m.hafalan_passed() : m.hafalan_failed(),
     m.hafalan_mark({ mark: formatNumber(e.mark) }),
     shortDay(e.heldOn),
   ];
-  return <Line title={examText(e, books)} facts={facts} note={e.note} />;
+  return (
+    <Line title={examText(e, books)} facts={facts} note={e.note}>
+      {e.certified && <ChildPaper child={child} exam={e.id} />}
+    </Line>
+  );
 }
 
-const Line = ({ title, facts, note }: { title: string; facts: string[]; note: string }) => (
+function ChildPaper({ child, exam }: { child: string; exam: string }) {
+  const { syahadah } = useRepositories();
+  return <SyahadahButton read={() => syahadah.child(child, exam)} />;
+}
+
+const Line = ({
+  title,
+  facts,
+  note,
+  children,
+}: {
+  title: string;
+  facts: string[];
+  note: string;
+  children?: ReactNode;
+}) => (
   <li className="flex flex-col gap-0.5 py-2.5 text-sm">
     <span className="font-medium wrap-anywhere tabular">{title}</span>
     <span className="text-muted-foreground tabular">{facts.join(", ")}</span>
     {note && <p className="wrap-anywhere whitespace-pre-line">{note}</p>}
+    {children}
   </li>
 );

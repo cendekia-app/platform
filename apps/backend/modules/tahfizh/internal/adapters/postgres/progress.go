@@ -8,6 +8,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	a "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/domain"
 )
 
@@ -101,6 +102,16 @@ func (s session) AddExam(ctx context.Context, e d.Exam, by value.ID, key string)
 }
 
 func (s session) VoidExam(ctx context.Context, id value.ID, reason string, by value.ID, at time.Time) error {
+	if _, err := s.LockExam(ctx, id); err != nil {
+		return err
+	}
+	last, err := s.Latest(ctx, id)
+	if err != nil {
+		return err
+	}
+	if last.Number != "" && last.Reason == "" {
+		return a.ErrActive
+	}
 	n, err := s.tx.Run(ctx, "void exam", `UPDATE tahfizh.exam SET voided_at=$2,voided_by=$3,void_reason=$4 WHERE unit_id=tenancy.current_unit() AND id=$1 AND voided_at IS NULL`, id, at, by, reason)
 	return voided(n, err)
 }

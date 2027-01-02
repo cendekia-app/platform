@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	a "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/domain"
@@ -19,6 +20,9 @@ type Trail interface {
 }
 
 type Store struct {
+	Numbers interface {
+		NextNumber(context.Context, pgx.Tx, string, value.Date) (string, error)
+	}
 	Pool  *pgxpool.Pool
 	Audit Trail
 }
@@ -40,6 +44,9 @@ func (s session) Record(ctx context.Context, c a.Change) error {
 	changes, err := audit.NewValues(c.Fields)
 	if err != nil {
 		return db.Doing("audit tahfizh", err)
+	}
+	for _, field := range c.Redacted {
+		changes = append(changes, audit.Change{Field: field, Secret: true})
 	}
 	return db.Doing("audit tahfizh", s.Audit.Record(ctx, s.tx, audit.Entry{Action: c.Action, TargetType: c.Target, TargetID: c.ID, Changes: changes}))
 }

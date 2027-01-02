@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/domain"
 )
@@ -31,6 +32,14 @@ func (s Store) Child(ctx context.Context) (r a.Records, goal *d.Goal, err error)
 				return e, db.Doing("scan exam", row.Scan(&e.ID, &e.On, &e.Book, &e.FirstJuz, &e.LastJuz, &e.Mark, &e.Passed, &e.Note, &e.RecordedAt))
 			}); err != nil {
 			return err
+		}
+		ids, err := db.List(ctx, tx, "read valid papers", `SELECT exam_id FROM tahfizh.family_syahadah()`, nil, pgx.RowTo[value.ID])
+		if err != nil {
+			return err
+		}
+		r.Certified = make(map[value.ID]bool, len(ids))
+		for _, id := range ids {
+			r.Certified[id] = true
 		}
 		goals, err := db.List(ctx, tx, "read goal", `SELECT `+goalColumns+` FROM tahfizh.family_goal()`, nil, pgx.RowToStructByPos[goalRow])
 		if len(goals) > 0 {

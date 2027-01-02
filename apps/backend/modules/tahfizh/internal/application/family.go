@@ -16,6 +16,7 @@ type FamilySchool interface {
 
 // FamilyStore reads through the family's own database role, for the child of the request.
 type FamilyStore interface {
+	ChildPaper(ctx context.Context, id value.ID) (Paper, error)
 	// Child returns the records in force, newest first.
 	Child(ctx context.Context) (Records, *d.Goal, error)
 }

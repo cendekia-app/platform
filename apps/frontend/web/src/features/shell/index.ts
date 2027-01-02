@@ -8,6 +8,7 @@ export {
   useBoardFoundation,
   useScopeFoundation,
   useScopeUnit,
+  usePrincipalUnit,
   useDataReports,
   useCanAct,
   useCanDecide,

@@ -16,9 +16,10 @@ const (
 
 // Records are what the school wrote down about pupils, newest first, and the books they are about.
 type Records struct {
-	Deposits []d.Deposit
-	Exams    []d.Exam
-	Books    []d.Book
+	Certified map[value.ID]bool
+	Deposits  []d.Deposit
+	Exams     []d.Exam
+	Books     []d.Book
 }
 
 // Learned is what the records of one pupil add up to, for staff and family alike.

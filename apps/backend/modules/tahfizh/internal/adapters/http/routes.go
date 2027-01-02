@@ -71,6 +71,7 @@ func (h Handler) contracts(c app.Contracts) {
 	h.halaqahContracts(c)
 	h.progressContracts(c)
 	h.recordContracts(c)
+	h.syahadahContracts(c)
 	app.Handle[struct{}, app.PrivateBody[ChildTahfizh]](c, app.ChildScope, application.ReadProgress, huma.Operation{
 		OperationID: "getChildTahfizh", Method: "GET", Path: "/family/progress", Summary: "Read how far one's own child is", Description: "Voided records are left out. The read is audited. Problems: child-not-found, tahfizh-off.",
 	}, h.childProgress)
